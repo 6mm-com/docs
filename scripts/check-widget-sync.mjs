@@ -205,11 +205,8 @@ assert.equal(appendedWidgetScript.dataset.appId, undefined, "Legacy appId must n
 assert.equal(appendedWidgetScript.dataset.lang, "en");
 assert.equal(appendedWidgetScript.dataset.theme, "light");
 assert.equal(widgetOpenCalls,0,'Background initialization must not open the support panel');
-const launcher = sandboxDocument.getElementById('sixmm-support-launcher');
-assert.ok(launcher,'A keyboard-accessible support entry must remain visible before SDK load');
-launcher.listeners.click(); launcher.listeners.click();
-assert.ok(appendedWidgetScript, 'An early support click reuses the SDK already loading');
-assert.equal(widgetScriptLoads,1,'Repeated clicks while loading must not duplicate the SDK');
+assert.equal(sandboxDocument.getElementById('sixmm-support-launcher'), null, 'The docs must leave the launcher to the SDK');
+assert.equal(widgetScriptLoads,1,'Background initialization loads one SDK');
 assert.equal(appendedWidgetScript.dataset.astroExec, "",
   "Astro's script runner must skip the already-executing retained SDK");
 appendedWidgetScript.onload();
@@ -403,7 +400,7 @@ sandboxDocument.body.appendChild(bubble);
 sandboxDocument.body.appendChild(container);
 sandboxDocument.head.appendChild(widgetStyle);
 observers.find((observer) => observer.target === sandboxDocument.body).listener();
-assert.equal(widgetOpenCalls,1,'The SDK opens automatically once the first requested panel becomes ready');
+assert.equal(widgetOpenCalls,0,'Mounting the SDK launcher must leave the panel closed');
 const status=container.children.find(node=>node.className==='sixmm-support-status');
 assert.equal(status.hidden,false,'Cover the empty iframe until the application mounts');
 listeners.message({origin:'https://untrusted.example',source:container.iframe.contentWindow,data:{type:'cs-widget-ready'}});
