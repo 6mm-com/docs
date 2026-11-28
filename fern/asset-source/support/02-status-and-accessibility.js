@@ -211,8 +211,6 @@ function setAttributeIfChanged(element, name, value) {
 function syncWidgetAccessibility() {
   var bubble = document.getElementById('cs-widget-bubble');
   var container = document.getElementById('cs-widget-container');
-  var launcher = document.getElementById('sixmm-support-launcher');
-  if (launcher) setAttributeIfChanged(launcher, 'aria-label', supportLabels[currentDocsLocale() || 'en'] || supportLabels.en);
   if (!bubble || !container) {
     if (widgetContainerObserver) widgetContainerObserver.disconnect();
     observedWidgetContainer = null;
@@ -220,11 +218,6 @@ function syncWidgetAccessibility() {
   }
   var frame = container.querySelector('iframe');
   if (frame) ensureSupportStatus(container, frame);
-  if (launcher) launcher.remove();
-  if (openWhenReady && window.CSWidget && typeof window.CSWidget.open === 'function') {
-    openWhenReady = false;
-    window.CSWidget.open();
-  }
   var open = container.style.display !== 'none';
   var label = supportLabels[currentDocsLocale() || 'en'] || supportLabels.en;
   setAttributeIfChanged(bubble, 'role', 'button');

@@ -20,7 +20,6 @@ function prepareWidgetSwap(event) {
     document.getElementById('cs-bubble-style'),
     document.querySelector('script[data-sixmm-support-widget="true"]'),
     document.getElementById('cs-widget-overlay'),
-    document.getElementById('sixmm-support-launcher'),
     document.getElementById('cs-widget-greeting'),
     document.getElementById('cs-widget-image-preview'),
   ];
@@ -68,13 +67,12 @@ function restoreWidgetAfterSwap() {
     });
     retainedModalStyles = null;
   }
-  if (widgetRequested) loadWidget();
-  else ensureLauncher();
+  loadWidget();
   syncWidgetAccessibility();
   if (pendingWidgetDocsLocale !== null) {
     confirmPendingWidgetDocsNavigation();
   } else {
-    if (widgetRequested) syncWidgetLanguageFromHost(20, false);
+    syncWidgetLanguageFromHost(20, false);
   }
-  if (widgetRequested) syncWidgetThemeFromHost(20, false);
+  syncWidgetThemeFromHost(20, false);
 }
