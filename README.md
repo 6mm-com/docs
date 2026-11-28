@@ -166,7 +166,7 @@ the job before browser installation. CI installs Chromium Headless Shell and Web
 
 ## Customer support integration
 
-`fern/support-widget.js` loads the SaaS SDK from `https://cs.6mm.com/widget/widget.js` using the 6MM tenant's public `data-app-key`. This is a public tenant identifier, not a signing secret. If the key changes, update the loader and its assertion in `scripts/check-widget-sync.mjs` together.
+`fern/support-widget.js` loads the SaaS SDK from `https://widget.chatvow.com/widget/widget.js` using the 6MM tenant's public `data-app-key`. This is a public tenant identifier, not a signing secret. If the key changes, update the loader and its assertion in `scripts/check-widget-sync.mjs` together.
 
 The tenant's website allowlist must include `https://docs.6mm.com` and, when used, the fixed Fern host `https://6mm.docs.buildwithfern.com`. Other preview domains are not implicitly allowed.
 
@@ -246,6 +246,6 @@ missing translations. The full `npm run check` validates all 20 locales.
 
 ## AI customer support tenant guide
 
-The `customer-support` section contains 18 tenant-facing pages covering the console, knowledge-grounded AI replies, multilingual translation, website integration, billing, and MCP authorization and tool calls. The homepage and Solutions overview provide entry cards. The live service addresses are `https://csadmin.6mm.com/` and `https://csadmin.6mm.com/api/v1/mcp`.
+The `customer-support` section contains 18 tenant-facing pages covering the console, knowledge-grounded AI replies, multilingual translation, website integration, billing, and MCP authorization and tool calls. The homepage and Solutions overview provide entry cards. The console is at `https://admin.chatvow.com/admin/`. It supplies `https://admin.chatvow.com/api/v1/mcp?profile=workflow` for MCP clients.
 
 English and Simplified Chinese are authored together; the other 18 documentation locales use the existing machine-assisted translation workflow and structural checks. API identifiers and JSON examples remain unchanged. Machine translation is not a substitute for native-language editorial review. See `docs/customer-support-content-review.md` for the verification boundary.

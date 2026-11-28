@@ -940,7 +940,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
               window.dispatchEvent(new MessageEvent('message', {
                 source: frame.contentWindow,
                 origin: trusted ? location.origin : 'https://untrusted.test',
-                data: { type: 'cs-widget-browser-theme' },
+                data: { type: 'cs-widget-ready' },
               }));
             }, trusted);
             await flush(page);

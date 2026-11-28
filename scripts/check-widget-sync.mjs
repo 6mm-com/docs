@@ -199,7 +199,7 @@ runInNewContext(supportScript, {
 });
 
 assert.ok(appendedWidgetScript,'The SDK starts loading on page initialization without a click');
-assert.equal(appendedWidgetScript.src, "https://cs.6mm.com/widget/widget.js");
+assert.equal(appendedWidgetScript.src, "https://widget.chatvow.com/widget/widget.js");
 assert.equal(appendedWidgetScript.dataset.appKey, "app_-ofLSy2QTO0xAI4pkAiQ3Jch");
 assert.equal(appendedWidgetScript.dataset.appId, undefined, "Legacy appId must not replace the SaaS tenant credential");
 assert.equal(appendedWidgetScript.dataset.lang, "en");
@@ -395,7 +395,7 @@ container.id = "cs-widget-container";
 container.style.display = "none";
 container.iframe = Object.assign(widgetNode("iframe"), {
   conversation: "active", draft: "unfinished",
-  src: 'https://csadmin.6mm.com/widget/?app_id=6mm-docs', contentWindow: {},
+  src: 'https://widget.chatvow.com/widget/?app_key=example', contentWindow: {},
 });
 const widgetStyle = widgetNode("style");
 widgetStyle.id = "cs-bubble-style";
@@ -406,8 +406,8 @@ observers.find((observer) => observer.target === sandboxDocument.body).listener(
 assert.equal(widgetOpenCalls,1,'The SDK opens automatically once the first requested panel becomes ready');
 const status=container.children.find(node=>node.className==='sixmm-support-status');
 assert.equal(status.hidden,false,'Cover the empty iframe until the application mounts');
-listeners.message({origin:'https://untrusted.example',source:container.iframe.contentWindow,data:{type:'cs-widget-browser-theme'}});
-listeners.message({origin:'https://csadmin.6mm.com',source:{},data:{type:'cs-widget-browser-theme'}});
+listeners.message({origin:'https://untrusted.example',source:container.iframe.contentWindow,data:{type:'cs-widget-ready'}});
+listeners.message({origin:'https://widget.chatvow.com',source:{},data:{type:'cs-widget-ready'}});
 assert.equal(status.hidden,false,'Ignore readiness messages from another origin or frame');
 const [expiredId,expiredCallback]=supportDeadlines.entries().next().value;
 supportDeadlines.delete(expiredId);
@@ -428,10 +428,13 @@ for (const locale of browserLocales) {
 }
 retry.listeners.click();
 assert.equal(status.dataset.state,'loading');
-listeners.message({origin:'https://csadmin.6mm.com',source:container.iframe.contentWindow,data:{type:'cs-widget-browser-theme'}});
+listeners.message({origin:'https://widget.chatvow.com',source:container.iframe.contentWindow,data:{type:'cs-widget-ready'}});
 assert.equal(status.hidden,true,'Reveal content only after the widget application mounts');
 assert.equal(supportDeadlines.size,0,'Readiness cancels the pending timeout');
 const originalFrame = container.iframe;
+const greeting = widgetNode('div');
+greeting.id = 'cs-widget-greeting';
+sandboxDocument.body.appendChild(greeting);
 let overlay;
 
 for (let navigation = 0; navigation < 3; navigation++) {
@@ -456,7 +459,7 @@ for (let navigation = 0; navigation < 3; navigation++) {
   };
   documentListeners["astro:before-swap"]({ newDocument: incoming });
   documentListeners["astro:before-swap"]({ newDocument: incoming });
-  assert.equal(incomingBody.length, navigation ? 4 : 3, "Repeated swap preparation must not duplicate placeholders");
+  assert.equal(incomingBody.length, navigation ? 5 : 4, "Repeated swap preparation must not duplicate placeholders");
   assert.equal(incomingHead.length, 1);
   for (const [live, next, parent] of [
     [widgetBodyNodes, incomingBody, sandboxDocument.body],
@@ -482,6 +485,7 @@ for (let navigation = 0; navigation < 3; navigation++) {
   assert.equal(sandboxDocument.getElementById("cs-widget-bubble"), bubble);
   assert.equal(sandboxDocument.getElementById("cs-widget-container"), container);
   assert.equal(sandboxDocument.getElementById("cs-bubble-style"), widgetStyle);
+  assert.equal(sandboxDocument.getElementById(greeting.id), greeting);
   assert.equal(container.iframe, originalFrame, "Navigation must retain the active iframe");
   assert.equal(container.iframe.draft, "unfinished");
   assert.equal(widgetScriptLoads, 1, "Page navigation must not reload the widget SDK");

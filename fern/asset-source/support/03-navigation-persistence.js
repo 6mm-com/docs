@@ -21,6 +21,8 @@ function prepareWidgetSwap(event) {
     document.querySelector('script[data-sixmm-support-widget="true"]'),
     document.getElementById('cs-widget-overlay'),
     document.getElementById('sixmm-support-launcher'),
+    document.getElementById('cs-widget-greeting'),
+    document.getElementById('cs-widget-image-preview'),
   ];
   retainedWidgetNodes = [];
   nodes.forEach(function (node, index) {

@@ -1,7 +1,7 @@
 ---
 title: "MCP Tool-Aufrufe und Beispiele"
-description: "MCP Tool-Aufrufe und Beispiele — Verwenden Sie nach der OAuth-Autorisierung einen MCP-Client mit Streamable HTTP, um die Verbindung zu initialisieren und Tools über tools/list abzurufen. Rufen Sie Tools über tools/call a"
-subtitle: "6MM AI-Kundensupport · Mieterleitfaden"
+description: "Verwenden Sie den Workflow-Endpunkt, um einen Arbeitsbereich auszuwählen, Tools zu entdecken und einen Entwurfs-Entzugsleitfaden zu aktualisieren."
+subtitle: "AI-Kundensupport · Mieterleitfaden"
 slug: customer-support/mcp-calls
 canonical-url: https://docs.6mm.com/de/customer-support/mcp-calls
 ---
@@ -10,9 +10,40 @@ canonical-url: https://docs.6mm.com/de/customer-support/mcp-calls
 
 ## Entdecken Sie verfügbare Tools
 
-Verwenden Sie nach der OAuth-Autorisierung einen MCP-Client mit Streamable HTTP, um die Verbindung zu initialisieren und Tools über `tools/list` abzurufen. Rufen Sie Tools über `tools/call` auf. Lesen Sie jedes zurückgegebene Eingabeschema, anstatt Parameter von REST-URLs abzuleiten. Aus Lesevorgängen entnommene IDs sind normalerweise Dezimalzeichenfolgen für Pfadargumente. Ein numerisches Feld innerhalb eines Textkörpers bleibt dort numerisch, wo das Schema dies erfordert.
+Stellen Sie über den Workflow-Endpunkt von der Konsole aus eine Verbindung her. Verwenden Sie nach der OAuth- und MCP-Initialisierung `tools/list`, um die Workflow-Tools anzuzeigen. Für eine persönliche Verbindung listen Sie zunächst Ihre Arbeitsbereiche auf.
 
-Die folgenden Beispiele sind JSON-RPC-Tool-Meldungen nach der Initialisierung, keine vollständigen eigenständigen HTTP-Anfragen. Der Client stellt das Zugriffstoken und die Protokollheader bereit. Ersetzen Sie illustrative IDs durch Datensätze, die für Ihren eigenen Mieter zurückgegeben wurden.
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "mcp_workspaces",
+    "arguments": {}
+  }
+}
+```
+
+Ersetzen Sie die Beispiel-Workspace-ID durch die ID des Austauschs aus dem Ergebnis. Übergeben Sie `workspaceId` in den äußeren Argumenten jedes Geschäftsaufrufs. Informieren Sie sich über die zulässigen Schemata für die Kategorie- und Artikeltools, bevor Sie diese verwenden.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "mcp_discover",
+    "arguments": {
+      "workspaceId": 42,
+      "names": [
+        "knowledge_get_categories",
+        "knowledge_create_article",
+        "knowledge_update_article"
+      ]
+    }
+  }
+}
+```
 
 <span id="read-categories" data-sixmm-canonical-anchor="read-categories" aria-hidden="true"></span>
 
@@ -21,11 +52,15 @@ Die folgenden Beispiele sind JSON-RPC-Tool-Meldungen nach der Initialisierung, k
 ```json
 {
   "jsonrpc": "2.0",
-  "id": 1,
+  "id": 3,
   "method": "tools/call",
   "params": {
-    "name": "knowledge_get_categories",
-    "arguments": {}
+    "name": "mcp_read",
+    "arguments": {
+      "workspaceId": 42,
+      "tool": "knowledge_get_categories",
+      "arguments": {}
+    }
   }
 }
 ```
@@ -34,22 +69,26 @@ Die folgenden Beispiele sind JSON-RPC-Tool-Meldungen nach der Initialisierung, k
 
 ## Erstellen Sie einen Entwurf
 
-Wählen Sie aus dem Leseergebnis eine vorhandene Kategorie aus. Die Kategorie ist erforderlich. Legen Sie keinen veröffentlichten Status fest, es sei denn, Sie möchten veröffentlichen und alle erforderlichen Bestätigungen abschließen.
+Verwenden Sie eine vom Lesevorgang zurückgegebene Kategorie-ID. Halten Sie den Auszahlungsleitfaden im Entwurf, während die Börse die Netzwerk- und Gebühreninformationen überprüft. Speichern Sie die bei der Erstellung zurückgegebene Artikel-ID.
 
 ```json
 {
   "jsonrpc": "2.0",
-  "id": 2,
+  "id": 4,
   "method": "tools/call",
   "params": {
-    "name": "knowledge_create_article",
+    "name": "mcp_write",
     "arguments": {
-      "requestId": "support-demo-create-001",
-      "body": {
-        "title": "Withdrawal guide draft",
-        "content": "Reviewed withdrawal instructions go here.",
-        "categoryId": 12,
-        "status": "draft"
+      "workspaceId": 42,
+      "tool": "knowledge_create_article",
+      "arguments": {
+        "requestId": "support-demo-create-001",
+        "body": {
+          "title": "Withdrawal guide",
+          "content": "Review the supported network before confirming a withdrawal.",
+          "categoryId": 12,
+          "status": "draft"
+        }
       }
     }
   }
@@ -60,51 +99,7 @@ Wählen Sie aus dem Leseergebnis eine vorhandene Kategorie aus. Die Kategorie is
 
 ## Vorschau einer Aktualisierung oder Löschung
 
-Lesen Sie zuerst den Artikel. Sehen Sie sich den genauen beabsichtigten Schreibvorgang in der Vorschau an, einschließlich einer neuen Anforderungs-ID. Die Vorschau führt es nicht aus.
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 3,
-  "method": "tools/call",
-  "params": {
-    "name": "mcp_preview",
-    "arguments": {
-      "tool": "knowledge_delete_article",
-      "arguments": {
-        "id": "123",
-        "requestId": "support-demo-delete-001"
-      }
-    }
-  }
-}
-```
-
-Kopieren Sie das zurückgegebene `version` nach `expectedVersion`, ohne das beabsichtigte Ziel oder die Parameter zu ändern:
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 4,
-  "method": "tools/call",
-  "params": {
-    "name": "knowledge_delete_article",
-    "arguments": {
-      "id": "123",
-      "requestId": "support-demo-delete-001",
-      "expectedVersion": "REPLACE_WITH_THE_64_CHARACTER_VERSION_FROM_PREVIEW"
-    }
-  }
-}
-```
-
-Der Platzhalter ist keine gültige Version. Verwenden Sie den tatsächlichen 64-stelligen Wert, der von der Vorschau zurückgegeben wird.
-
-<span id="confirm-and-check-the-result" data-sixmm-canonical-anchor="confirm-and-check-the-result" aria-hidden="true"></span>
-
-## Bestätigen und überprüfen Sie das Ergebnis
-
-Wenn das Ergebnis `awaiting_approval` meldet, öffnen Sie `approvalUrl`, melden Sie sich als autorisiertes Konto an und überprüfen Sie die Aktion. Nur wenn es genehmigt wird, wird der ausstehende Vorgang ausgeführt. Die Bestätigung läuft derzeit nach 15 Minuten ab. Bei Ablehnung oder Ablauf wird der Schreibvorgang nicht ausgeführt.
+Um den Entwurf zu überarbeiten, ersetzen Sie die Beispielartikel-ID durch die ID aus der Erstellung. Sehen Sie sich die Titeländerung in der Vorschau an, bevor Sie sie übermitteln.
 
 ```json
 {
@@ -112,8 +107,65 @@ Wenn das Ergebnis `awaiting_approval` meldet, öffnen Sie `approvalUrl`, melden 
   "id": 5,
   "method": "tools/call",
   "params": {
+    "name": "mcp_write",
+    "arguments": {
+      "workspaceId": 42,
+      "tool": "knowledge_update_article",
+      "arguments": {
+        "id": "123",
+        "requestId": "support-demo-update-001",
+        "body": {
+          "title": "Withdrawal networks and fees"
+        }
+      },
+      "preview": true
+    }
+  }
+}
+```
+
+Senden Sie dasselbe Ziel, dieselben Felder und dieselbe Anforderungs-ID. Kopieren Sie `version` der Vorschau nach `expectedVersion`.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 6,
+  "method": "tools/call",
+  "params": {
+    "name": "mcp_write",
+    "arguments": {
+      "workspaceId": 42,
+      "tool": "knowledge_update_article",
+      "arguments": {
+        "id": "123",
+        "requestId": "support-demo-update-001",
+        "body": {
+          "title": "Withdrawal networks and fees"
+        },
+        "expectedVersion": "REPLACE_WITH_64_CHARACTER_VERSION_FROM_PREVIEW"
+      }
+    }
+  }
+}
+```
+
+Verwenden Sie die aktuelle 64-Zeichen-Version aus der Vorschau.
+
+<span id="confirm-and-check-the-result" data-sixmm-canonical-anchor="confirm-and-check-the-result" aria-hidden="true"></span>
+
+## Bestätigen und überprüfen Sie das Ergebnis
+
+Wenn der Schreibvorgang `awaiting_approval` zurückgibt, öffnen Sie `approvalUrl` und überprüfen Sie es innerhalb von 15 Minuten. Durch die automatische Genehmigung können berechtigte Schreibvorgänge sofort ausgeführt werden. Verwenden Sie die zurückgegebene Vorgangs-ID, um das Ergebnis zu überprüfen.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 7,
+  "method": "tools/call",
+  "params": {
     "name": "mcp_operation",
     "arguments": {
+      "workspaceId": 42,
       "operationId": "REPLACE_WITH_RETURNED_OPERATION_ID"
     }
   }

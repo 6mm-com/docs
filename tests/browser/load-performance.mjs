@@ -21,7 +21,7 @@ try {
           observer.disconnect();
           const link = document.createElement('link');
           link.rel = 'preconnect';
-          link.href = 'https://cs.6mm.com';
+          link.href = 'https://widget.chatvow.com';
           document.head.appendChild(link);
         }
         const observer = new MutationObserver(hint);

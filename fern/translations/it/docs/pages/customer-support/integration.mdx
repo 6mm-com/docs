@@ -1,7 +1,7 @@
 ---
 title: "Integrazione di siti Web e app"
-description: "Integrazione di siti Web e app — Apri Impostazioni di sistema → Integrazione sito web. Configura i domini consentiti del sito web e copia il codice generato. La chiave dell'app identifica il tuo tenant; non è una passwor"
-subtitle: "6MM Assistenza clienti AI · Guida per l'inquilino"
+description: "Apri Impostazioni di sistema → Integrazione sito web. Configura i domini consentiti del sito web e copia il codice generato. La chiave dell'app identifica il tuo tenant; non è una password di accesso o un segreto per la firma dell'identità. Il widget dell'assistenza clienti è separato dal Trading Widget SDK."
+subtitle: "Assistenza clienti AI · Guida per l'inquilino"
 slug: customer-support/integration
 canonical-url: https://docs.6mm.com/it/customer-support/integration
 ---
@@ -15,7 +15,7 @@ Apri **Impostazioni di sistema → Integrazione sito web**. Configura i domini c
 Di seguito vengono illustrati gli attributi di script supportati. Sostituisci il segnaposto con la chiave app del tuo tenant e utilizza lo script URL generato dalla tua console.
 
 ```html
-<script src="https://cs.6mm.com/widget/widget.js"
+<script src="https://widget.chatvow.com/widget/widget.js"
         data-app-key="YOUR_TENANT_APP_KEY"></script>
 ```
 
@@ -23,10 +23,17 @@ Per un pulsante esistente:
 
 ```html
 <button id="support-button">Contact support</button>
-<script src="https://cs.6mm.com/widget/widget.js"
+<script src="https://widget.chatvow.com/widget/widget.js"
         data-app-key="YOUR_TENANT_APP_KEY"
         data-trigger="#support-button"></script>
 ```
+
+Scegli uno dei due esempi e carica lo script una volta per pagina. Se lo ospiti sul tuo server, imposta `data-server="https://widget.chatvow.com"`. Usa HTTPS e consenti le origini dello script e dell’iframe nella CSP. Verifica la chiave dell’app, l’origine consentita e, per gli utenti autenticati, la scadenza del token.
+
+| Impostazione | Attributo dello script | Dopo il caricamento | Evento di modifica |
+| --- | --- | --- | --- |
+| Lingua | `data-lang` | `CSWidget.setLang('en')` | `cs-widget-lang-change` |
+| Tema | `data-theme` | `CSWidget.setTheme('dark')` | `cs-widget-theme-change` |
 
 <span id="visitor-identity" data-sixmm-canonical-anchor="visitor-identity" aria-hidden="true"></span>
 
@@ -45,4 +52,4 @@ Per un'app o una WebView, utilizza la modalità di immissione e integrazione pre
 
 ## Verificare la voce
 
-Controlla i domini consentiti, la lingua, il tema chiaro/scuro, l'apertura e la chiusura, un messaggio di prova, il supporto umano e l'invio del ticket. Quando si cambia utente del sito Web, verificare che l'identità trasmessa al widget appartenga all'utente corrente. Se il widget non si apre, controlla la chiave dell'app, il caricamento dello script, le impostazioni del dominio e la disponibilità del servizio tenant.
+Quando l'utente che ha effettuato l'accesso cambia, ottieni un nuovo token firmato dal tuo backend e chiama `CSWidget.setIdentityToken(token, userId)`. Apri nuovamente il widget e verifica l'identità, la lingua e il tema del visitatore.

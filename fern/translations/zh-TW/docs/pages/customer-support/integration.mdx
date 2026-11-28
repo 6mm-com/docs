@@ -1,7 +1,7 @@
 ---
 title: "網站和應用程式集成"
-description: "網站和應用程式集成 — 開啟系統設定→網站整合。配置允許的網站網域並複製產生的程式碼。應用程式金鑰可識別您的租用戶；它不是登入密碼或身分簽名秘密。客戶支援小部件與 Trading Widget SDK 是分開的。"
-subtitle: "6MMAI客戶支援·租戶指南"
+description: "開啟系統設定→網站整合。配置允許的網站網域並複製產生的程式碼。應用程式金鑰可識別您的租用戶；它不是登入密碼或身分簽名秘密。客戶支援小部件與 Trading Widget SDK 是分開的。"
+subtitle: "AI客戶支援·租戶指南"
 slug: customer-support/integration
 canonical-url: https://docs.6mm.com/zh-TW/customer-support/integration
 ---
@@ -15,7 +15,7 @@ canonical-url: https://docs.6mm.com/zh-TW/customer-support/integration
 下面說明了支援的腳本屬性。將佔位符替換為租用戶的應用程式金鑰，並使用控制台產生的腳本 URL。
 
 ```html
-<script src="https://cs.6mm.com/widget/widget.js"
+<script src="https://widget.chatvow.com/widget/widget.js"
         data-app-key="YOUR_TENANT_APP_KEY"></script>
 ```
 
@@ -23,10 +23,17 @@ canonical-url: https://docs.6mm.com/zh-TW/customer-support/integration
 
 ```html
 <button id="support-button">Contact support</button>
-<script src="https://cs.6mm.com/widget/widget.js"
+<script src="https://widget.chatvow.com/widget/widget.js"
         data-app-key="YOUR_TENANT_APP_KEY"
         data-trigger="#support-button"></script>
 ```
+
+兩種範例擇一使用，每頁只載入一次腳本。自行託管腳本時，設定 `data-server="https://widget.chatvow.com"`。正式環境使用 HTTPS，並在 CSP 中允許腳本和 iframe 的來源。元件無法開啟時，核對 App Key 與網站來源白名單。登入驗證失敗時，檢查權杖有效期限。
+
+| 設定 | 腳本屬性 | 元件載入後呼叫 | 變更事件 |
+| --- | --- | --- | --- |
+| 語言 | `data-lang` | `CSWidget.setLang('en')` | `cs-widget-lang-change` |
+| 主題 | `data-theme` | `CSWidget.setTheme('dark')` | `cs-widget-theme-change` |
 
 <span id="visitor-identity" data-sixmm-canonical-anchor="visitor-identity" aria-hidden="true"></span>
 
@@ -45,4 +52,4 @@ canonical-url: https://docs.6mm.com/zh-TW/customer-support/integration
 
 ## 驗證條目
 
-檢查允許的網域、語言、淺色/深色主題、開啟和關閉、測試訊息、人工支援和票證提交。切換網站使用者時，驗證傳遞給小工具的身份是否屬於目前使用者。如果小工具未打開，請檢查應用程式金鑰、腳本載入、網域設定和租用戶服務可用性。
+當登入使用者發生變化時，從後端取得新的簽名令牌並呼叫 `CSWidget.setIdentityToken(token, userId)`。再次開啟小工具並驗證訪客身分、語言和主題。

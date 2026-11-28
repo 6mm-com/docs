@@ -1,7 +1,7 @@
 ---
 title: "MCP Araç Çağrıları ve Örnekler"
-description: "MCP Araç Çağrıları ve Örnekler — OAuth yetkilendirmesinden sonra, bağlantıyı başlatmak ve tools/list yoluyla araçlar elde etmek için Streamable HTTP içeren bir MCP istemcisi kullanın. Araçları tools/call aracılığıyla çağ"
-subtitle: "6MM Yapay Zeka Müşteri Desteği · Kiracı kılavuzu"
+description: "Bir çalışma alanı seçmek, araçları keşfetmek ve taslak geri çekme kılavuzunu güncellemek için iş akışı uç noktasını kullanın."
+subtitle: "Yapay Zeka Müşteri Desteği · Kiracı kılavuzu"
 slug: customer-support/mcp-calls
 canonical-url: https://docs.6mm.com/tr/customer-support/mcp-calls
 ---
@@ -10,9 +10,40 @@ canonical-url: https://docs.6mm.com/tr/customer-support/mcp-calls
 
 ## Mevcut araçları keşfedin
 
-OAuth yetkilendirmesinden sonra, bağlantıyı başlatmak ve `tools/list` yoluyla araçlar elde etmek için Streamable HTTP içeren bir MCP istemcisi kullanın. Araçları `tools/call` aracılığıyla çağırın. Parametreleri REST URL'lerinden türetmek yerine, döndürülen her giriş şemasını okuyun. Okumalardan alınan kimlikler genellikle yol bağımsız değişkenleri için ondalık dizelerdir; gövde içindeki sayısal alan, şemanın gerektirdiği yerde sayısal kalır.
+Konsoldaki iş akışı uç noktasını kullanarak bağlanın. OAuth ve MCP başlatıldıktan sonra iş akışı araçlarını görmek için `tools/list` kullanın. Kişisel bir bağlantı için önce çalışma alanlarınızı listeleyin.
 
-Aşağıdaki örnekler, başlatma sonrasındaki JSON-RPC araç mesajlarıdır, bağımsız HTTP istekleri tamamlamaz. İstemci erişim belirtecini ve protokol başlıklarını sağlar. Açıklayıcı kimlikleri kendi kiracınız için döndürülen kayıtlarla değiştirin.
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "mcp_workspaces",
+    "arguments": {}
+  }
+}
+```
+
+Örnek çalışma alanı kimliğini sonuçtaki borsa kimliğiyle değiştirin. Her iş görüşmesinin dış argümanlarına `workspaceId` iletin. Kullanmadan önce kategori ve makale araçları için izin verilen şemaları keşfedin.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "mcp_discover",
+    "arguments": {
+      "workspaceId": 42,
+      "names": [
+        "knowledge_get_categories",
+        "knowledge_create_article",
+        "knowledge_update_article"
+      ]
+    }
+  }
+}
+```
 
 <span id="read-categories" data-sixmm-canonical-anchor="read-categories" aria-hidden="true"></span>
 
@@ -21,11 +52,15 @@ Aşağıdaki örnekler, başlatma sonrasındaki JSON-RPC araç mesajlarıdır, b
 ```json
 {
   "jsonrpc": "2.0",
-  "id": 1,
+  "id": 3,
   "method": "tools/call",
   "params": {
-    "name": "knowledge_get_categories",
-    "arguments": {}
+    "name": "mcp_read",
+    "arguments": {
+      "workspaceId": 42,
+      "tool": "knowledge_get_categories",
+      "arguments": {}
+    }
   }
 }
 ```
@@ -34,22 +69,26 @@ Aşağıdaki örnekler, başlatma sonrasındaki JSON-RPC araç mesajlarıdır, b
 
 ## Taslak oluştur
 
-Okuma sonucundan mevcut bir kategoriyi seçin. Kategori gereklidir. Gerekli herhangi bir onayı yayınlamayı ve tamamlamayı düşünmüyorsanız, yayınlanma durumunu ayarlamayın.
+Okumanın döndürdüğü bir kategori kimliğini kullanın. Borsa ağı ve ücret bilgilerini incelerken para çekme kılavuzunu taslak halinde tutun. Oluşturma işleminin döndürdüğü makale kimliğini kaydedin.
 
 ```json
 {
   "jsonrpc": "2.0",
-  "id": 2,
+  "id": 4,
   "method": "tools/call",
   "params": {
-    "name": "knowledge_create_article",
+    "name": "mcp_write",
     "arguments": {
-      "requestId": "support-demo-create-001",
-      "body": {
-        "title": "Withdrawal guide draft",
-        "content": "Reviewed withdrawal instructions go here.",
-        "categoryId": 12,
-        "status": "draft"
+      "workspaceId": 42,
+      "tool": "knowledge_create_article",
+      "arguments": {
+        "requestId": "support-demo-create-001",
+        "body": {
+          "title": "Withdrawal guide",
+          "content": "Review the supported network before confirming a withdrawal.",
+          "categoryId": 12,
+          "status": "draft"
+        }
       }
     }
   }
@@ -60,51 +99,7 @@ Okuma sonucundan mevcut bir kategoriyi seçin. Kategori gereklidir. Gerekli herh
 
 ## Bir güncellemeyi veya silme işlemini önizleme
 
-Önce makaleyi okuyun. Yeni istek kimliği de dahil olmak üzere tam olarak amaçlanan yazmayı önizleyin. Önizleme bunu yürütmüyor.
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 3,
-  "method": "tools/call",
-  "params": {
-    "name": "mcp_preview",
-    "arguments": {
-      "tool": "knowledge_delete_article",
-      "arguments": {
-        "id": "123",
-        "requestId": "support-demo-delete-001"
-      }
-    }
-  }
-}
-```
-
-Döndürülen `version` değerini, amaçlanan hedefi veya parametreleri değiştirmeden `expectedVersion` içine kopyalayın:
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 4,
-  "method": "tools/call",
-  "params": {
-    "name": "knowledge_delete_article",
-    "arguments": {
-      "id": "123",
-      "requestId": "support-demo-delete-001",
-      "expectedVersion": "REPLACE_WITH_THE_64_CHARACTER_VERSION_FROM_PREVIEW"
-    }
-  }
-}
-```
-
-Yer tutucu geçerli bir sürüm değil. Önizlemenin döndürdüğü gerçek 64 karakterlik değeri kullanın.
-
-<span id="confirm-and-check-the-result" data-sixmm-canonical-anchor="confirm-and-check-the-result" aria-hidden="true"></span>
-
-## Sonucu onaylayın ve kontrol edin
-
-Sonuç `awaiting_approval` rapor ediyorsa, `approvalUrl` açın, yetki veren hesap olarak oturum açın ve işlemi inceleyin. Yalnızca onaylamak, bekleyen işlemi çalıştırır. Onay şu anda 15 dakika sonra sona ermektedir. Reddetme veya sürenin dolması yazma işlemini gerçekleştirmez.
+Taslağı gözden geçirmek için örnek makale kimliğini, oluşturma sırasındaki kimlikle değiştirin. Göndermeden önce başlık değişikliğini önizleyin.
 
 ```json
 {
@@ -112,8 +107,65 @@ Sonuç `awaiting_approval` rapor ediyorsa, `approvalUrl` açın, yetki veren hes
   "id": 5,
   "method": "tools/call",
   "params": {
+    "name": "mcp_write",
+    "arguments": {
+      "workspaceId": 42,
+      "tool": "knowledge_update_article",
+      "arguments": {
+        "id": "123",
+        "requestId": "support-demo-update-001",
+        "body": {
+          "title": "Withdrawal networks and fees"
+        }
+      },
+      "preview": true
+    }
+  }
+}
+```
+
+Aynı hedefi, alanları ve istek kimliğini gönderin. Önizlemenin `version` öğesini `expectedVersion` içine kopyalayın.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 6,
+  "method": "tools/call",
+  "params": {
+    "name": "mcp_write",
+    "arguments": {
+      "workspaceId": 42,
+      "tool": "knowledge_update_article",
+      "arguments": {
+        "id": "123",
+        "requestId": "support-demo-update-001",
+        "body": {
+          "title": "Withdrawal networks and fees"
+        },
+        "expectedVersion": "REPLACE_WITH_64_CHARACTER_VERSION_FROM_PREVIEW"
+      }
+    }
+  }
+}
+```
+
+Önizlemedeki gerçek 64 karakterlik sürümü kullanın.
+
+<span id="confirm-and-check-the-result" data-sixmm-canonical-anchor="confirm-and-check-the-result" aria-hidden="true"></span>
+
+## Sonucu onaylayın ve kontrol edin
+
+Yazma işlemi `awaiting_approval` değerini döndürürse, `approvalUrl` dosyasını açın ve 15 dakika içinde inceleyin. Otomatik onay, uygun yazma işlemlerini anında gerçekleştirebilir. Sonucu kontrol etmek için döndürülen işlem kimliğini kullanın.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 7,
+  "method": "tools/call",
+  "params": {
     "name": "mcp_operation",
     "arguments": {
+      "workspaceId": 42,
       "operationId": "REPLACE_WITH_RETURNED_OPERATION_ID"
     }
   }

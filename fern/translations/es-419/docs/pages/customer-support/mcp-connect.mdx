@@ -1,13 +1,13 @@
 ---
 title: "Conecte un asistente de IA con MCP"
-description: "Conecte un asistente de IA con MCP — Utilice una aplicación de IA que admita este flujo de autorización y transporte remoto. No se necesita ninguna implementación del servidor MCP específica del inquilino ni una configur"
-subtitle: "6MM Atención al cliente de IA · Guía para inquilinos"
+description: "Conecte un asistente de IA externo, elija un espacio de trabajo y establezca cómo se aprueban las escrituras."
+subtitle: "Atención al cliente de IA · Guía para inquilinos"
 slug: customer-support/mcp-connect
 canonical-url: https://docs.6mm.com/es-419/customer-support/mcp-connect
 ---
 
 ```text
-https://csadmin.6mm.com/api/v1/mcp
+https://admin.chatvow.com/api/v1/mcp?profile=workflow
 ```
 
 <span id="connection-details" data-sixmm-canonical-anchor="connection-details" aria-hidden="true"></span>
@@ -16,23 +16,23 @@ https://csadmin.6mm.com/api/v1/mcp
 
 | Artículo | Valor |
 | --- | --- |
-| Consola de inquilino | [Consola de inquilino](https://csadmin.6mm.com/) |
+| Consola de inquilino | [Consola de inquilino](https://admin.chatvow.com/admin/) |
 | Transporte | Transmitible HTTP |
 | Autorización | OAuth código de autorización con PKCE; registro dinámico de clientes |
 | Cuenta | Su cuenta de atención al cliente existente |
 
-Utilice una aplicación de IA que admita este flujo de autorización y transporte remoto. No se necesita ninguna implementación del servidor MCP específica del inquilino ni una configuración de permisos MCP separada. No agregue una ruta SSE ni use la clave de aplicación como un token de portador OAuth.
+Copie el punto final de la consola, incluido `?profile=workflow`. Este perfil expone herramientas de flujo de trabajo. El punto final sin la consulta también admite nombres de herramientas directos y devuelve una lista de herramientas diferente.
 
 <span id="connect-step-by-step" data-sixmm-canonical-anchor="connect-step-by-step" aria-hidden="true"></span>
 
 ## Conéctate paso a paso
 
-1. Inicie sesión en la consola y abra **Configuración del sistema → MCP Conexión**.
-2. Copie el punto final y agréguelo como servidor MCP remoto en su aplicación de IA. Un nombre para mostrar como 6MM Atención al cliente es suficiente.
+1. Inicie sesión en la consola y abra **Mi cuenta → MCP connections**.
+2. Copie el punto final y agréguelo como servidor MCP remoto en su aplicación de IA. Un nombre para mostrar como Atención al cliente es suficiente.
 3. Deje que la aplicación inicie la autorización. En el navegador, inicie sesión y complete la verificación requerida.
 4. Verifique la solicitud, el inquilino, la cuenta y la dirección del remitente antes de permitir la conexión. El nombre de una aplicación proporcionada no es una marca de certificación.
-5. Regrese a la aplicación de IA y actualice sus herramientas si es necesario. Pídale que enumere las categorías de conocimiento como una primera prueba de solo lectura.
-6. Marque Aplicaciones conectadas en la consola. Revoque la conexión allí cuando ya no sea necesaria.
+5. Para una conexión personal, llame a `mcp_workspaces`, seleccione el espacio de trabajo de la plataforma de intercambio y pase su `workspaceId` numérico en cada llamada comercial.
+6. En Aplicaciones conectadas, verifique la configuración de aprobación por conexión. Con la aprobación automática, las escrituras elegibles pueden ejecutarse inmediatamente. Revocar conexiones no utilizadas.
 
 Nunca le dé a la IA su contraseña, código de verificación o secreto de firma de identidad. Autorice únicamente a través de las páginas de inicio de sesión y consentimiento.
 
@@ -40,7 +40,7 @@ Nunca le dé a la IA su contraseña, código de verificación o secreto de firma
 
 ## ¿Qué acceso recibe la IA?
 
-Solo las herramientas compatibles y los datos del inquilino de la cuenta actual. Los permisos se verifican nuevamente durante las llamadas; La suspensión de la cuenta, la indisponibilidad del inquilino o la autorización revocada pueden bloquear el acceso. Cerrar sesión en la consola no revoca automáticamente la conexión AI.
+Las conexiones personales utilizan sus permisos en cada espacio de trabajo seleccionado. Una conexión heredada de un único espacio de trabajo permanece vinculada a su espacio de trabajo original. Los cambios en la membresía o los permisos pueden afectar las llamadas posteriores.
 
 La implementación actual utiliza una autorización de conexión de 30 días y tokens de acceso de corta duración con tokens de actualización rotativos. Siga el vencimiento que se muestra en Aplicaciones conectadas y vuelva a conectarse cuando sea necesario. Las aplicaciones de IA manejan el intercambio y la renovación de tokens; Los inquilinos no pegan contraseñas manualmente en las llamadas a herramientas.
 
