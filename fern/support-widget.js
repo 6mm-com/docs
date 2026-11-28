@@ -3,7 +3,7 @@
   if (window.__sixmmSupportWidgetLoader) return;
   window.__sixmmSupportWidgetLoader = true;
 
-  var WIDGET_SRC = 'https://cs.6mm.com/widget/widget.js';
+  var WIDGET_SRC = 'https://widget.chatvow.com/widget/widget.js';
   // Public SaaS tenant identifier, not a signing secret.
   var APP_KEY = 'app_-ofLSy2QTO0xAI4pkAiQ3Jch';
   var locales = window.__sixmmDocsLocales || [];
@@ -244,9 +244,8 @@
     if (!supportFrame || event.source !== supportFrame.contentWindow) return;
     var origin;
     try { origin = new URL(supportFrame.src).origin; } catch (_) { return; }
-    // This existing SDK message is emitted by the widget's React theme effect
-    // after its interface mounts. An iframe load event alone is not app ready.
-    if (event.origin !== origin || !event.data || event.data.type !== 'cs-widget-browser-theme') return;
+    if (event.origin !== origin || !event.data) return;
+    if (event.data.type !== 'cs-widget-ready' && event.data.type !== 'cs-widget-browser-theme') return;
     supportFrameReady = true;
     if (supportDeadline !== null) window.clearTimeout(supportDeadline);
     supportDeadline = null;
@@ -331,6 +330,8 @@
       document.querySelector('script[data-sixmm-support-widget="true"]'),
       document.getElementById('cs-widget-overlay'),
       document.getElementById('sixmm-support-launcher'),
+      document.getElementById('cs-widget-greeting'),
+      document.getElementById('cs-widget-image-preview'),
     ];
     retainedWidgetNodes = [];
     nodes.forEach(function (node, index) {

@@ -1,7 +1,7 @@
 ---
 title: "Integración de sitios web y aplicaciones"
-description: "Integración de sitios web y aplicaciones — Abra Configuración del sistema → Integración del sitio web. Configure los dominios del sitio web permitidos y copie el código generado. La clave de la aplicación identifica a su"
-subtitle: "6MM Atención al cliente de IA · Guía para inquilinos"
+description: "Abra Configuración del sistema → Integración del sitio web. Configure los dominios del sitio web permitidos y copie el código generado. La clave de la aplicación identifica a su inquilino; no es una contraseña de inicio de sesión ni un secreto de firma de identidad. El widget de atención al cliente está separado del Trading Widget SDK."
+subtitle: "Atención al cliente de IA · Guía para inquilinos"
 slug: customer-support/integration
 canonical-url: https://docs.6mm.com/es-ES/customer-support/integration
 ---
@@ -15,7 +15,7 @@ Abra **Configuración del sistema → Integración del sitio web**. Configure lo
 A continuación se ilustran los atributos de script admitidos. Reemplace el marcador de posición con la clave de aplicación de su inquilino y use el script URL generado por su consola.
 
 ```html
-<script src="https://cs.6mm.com/widget/widget.js"
+<script src="https://widget.chatvow.com/widget/widget.js"
         data-app-key="YOUR_TENANT_APP_KEY"></script>
 ```
 
@@ -23,10 +23,17 @@ Para un botón existente:
 
 ```html
 <button id="support-button">Contact support</button>
-<script src="https://cs.6mm.com/widget/widget.js"
+<script src="https://widget.chatvow.com/widget/widget.js"
         data-app-key="YOUR_TENANT_APP_KEY"
         data-trigger="#support-button"></script>
 ```
+
+Elige uno de los dos ejemplos y carga el script una vez por página. Si lo alojas en tu propio servidor, configura `data-server="https://widget.chatvow.com"`. Usa HTTPS y permite los orígenes del script y del iframe en la CSP. Comprueba la App Key, el origen permitido y, para los usuarios que han iniciado sesión, la caducidad del token.
+
+| Ajuste | Atributo del script | Tras la carga | Evento de cambio |
+| --- | --- | --- | --- |
+| Idioma | `data-lang` | `CSWidget.setLang('en')` | `cs-widget-lang-change` |
+| Tema | `data-theme` | `CSWidget.setTheme('dark')` | `cs-widget-theme-change` |
 
 <span id="visitor-identity" data-sixmm-canonical-anchor="visitor-identity" aria-hidden="true"></span>
 
@@ -45,4 +52,4 @@ Para una aplicación o WebView, utilice el modo de entrada e integración propor
 
 ## Verificar la entrada
 
-Verifique los dominios permitidos, el idioma, el tema claro/oscuro, la apertura y el cierre, un mensaje de prueba, el soporte humano y el envío de tickets. Al cambiar de usuario del sitio web, verifique que la identidad pasada al widget pertenezca al usuario actual. Si el widget no se abre, inspeccione la clave de la aplicación, la carga del script, la configuración del dominio y la disponibilidad del servicio del inquilino.
+Cuando el usuario que inició sesión cambie, obtenga un token firmado nuevo de su backend y llame a `CSWidget.setIdentityToken(token, userId)`. Abra el widget nuevamente y verifique la identidad, el idioma y el tema del visitante.

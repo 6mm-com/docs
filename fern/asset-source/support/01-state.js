@@ -1,4 +1,4 @@
-var WIDGET_SRC = 'https://cs.6mm.com/widget/widget.js';
+var WIDGET_SRC = 'https://widget.chatvow.com/widget/widget.js';
 // Public SaaS tenant identifier, not a signing secret.
 var APP_KEY = 'app_-ofLSy2QTO0xAI4pkAiQ3Jch';
 var locales = window.__sixmmDocsLocales || [];

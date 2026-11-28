@@ -1,7 +1,7 @@
 ---
 title: "ウェブサイトとアプリの統合"
-description: "ウェブサイトとアプリの統合 — [システム設定] → [Web サイトの統合] を開きます。許可された Web サイトのドメインを構成し、生成されたコードをコピーします。アプリ キーはテナントを識別します。これは、ログイン パスワードや ID 署名秘密ではありません。カスタマー サポート ウィジェットは Trading Widget SDK とは別のものです。"
-subtitle: "6MM AI カスタマー サポート · テナント ガイド"
+description: "[システム設定] → [Web サイトの統合] を開きます。許可された Web サイトのドメインを構成し、生成されたコードをコピーします。アプリ キーはテナントを識別します。これは、ログイン パスワードや ID 署名秘密ではありません。カスタマー サポート ウィジェットは Trading Widget SDK とは別のものです。"
+subtitle: "AI カスタマー サポート · テナント ガイド"
 slug: customer-support/integration
 canonical-url: https://docs.6mm.com/ja/customer-support/integration
 ---
@@ -15,7 +15,7 @@ canonical-url: https://docs.6mm.com/ja/customer-support/integration
 以下に、サポートされているスクリプト属性を示します。プレースホルダーをテナントのアプリ キーに置き換え、コンソールによって生成されたスクリプト URL を使用します。
 
 ```html
-<script src="https://cs.6mm.com/widget/widget.js"
+<script src="https://widget.chatvow.com/widget/widget.js"
         data-app-key="YOUR_TENANT_APP_KEY"></script>
 ```
 
@@ -23,10 +23,17 @@ canonical-url: https://docs.6mm.com/ja/customer-support/integration
 
 ```html
 <button id="support-button">Contact support</button>
-<script src="https://cs.6mm.com/widget/widget.js"
+<script src="https://widget.chatvow.com/widget/widget.js"
         data-app-key="YOUR_TENANT_APP_KEY"
         data-trigger="#support-button"></script>
 ```
+
+いずれか一方の例を選び、スクリプトは各ページで一度だけ読み込みます。自分のサーバーで配信する場合は `data-server="https://widget.chatvow.com"` を指定します。本番環境では HTTPS を使用し、CSP でスクリプトと iframe の配信元を許可します。表示できない場合は App Key と許可済みオリジンを、ログイン認証に失敗する場合はトークンの有効期限を確認してください。
+
+| 設定 | スクリプト属性 | 読み込み後の呼び出し | 変更イベント |
+| --- | --- | --- | --- |
+| 言語 | `data-lang` | `CSWidget.setLang('en')` | `cs-widget-lang-change` |
+| テーマ | `data-theme` | `CSWidget.setTheme('dark')` | `cs-widget-theme-change` |
 
 <span id="visitor-identity" data-sixmm-canonical-anchor="visitor-identity" aria-hidden="true"></span>
 
@@ -45,4 +52,4 @@ canonical-url: https://docs.6mm.com/ja/customer-support/integration
 
 ## エントリを確認してください
 
-許可されているドメイン、言語、ライト/ダーク テーマ、開始と終了、テスト メッセージ、人間によるサポート、チケットの送信を確認します。 Web サイトのユーザーを切り替えるときは、ウィジェットに渡された ID が現在のユーザーのものであることを確認してください。ウィジェットが開かない場合は、アプリ キー、スクリプトの読み込み、ドメイン設定、およびテナント サービスの可用性を調べてください。
+サインインしているユーザーが変更された場合は、バックエンドから新しい署名付きトークンを取得し、`CSWidget.setIdentityToken(token, userId)` を呼び出します。ウィジェットを再度開き、訪問者の ID、言語、テーマを確認します。

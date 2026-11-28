@@ -1,7 +1,7 @@
 ---
 title: "MCP Panggilan Alat dan Contohnya"
-description: "MCP Panggilan Alat dan Contohnya — Setelah otorisasi OAuth, gunakan klien MCP dengan Streamable HTTP untuk menginisialisasi koneksi dan mendapatkan alat melalui tools/list. Panggil alat melalui tools/call. Baca setiap sk"
-subtitle: "6MM Dukungan Pelanggan AI · Panduan penyewa"
+description: "Gunakan titik akhir alur kerja untuk memilih ruang kerja, menemukan alat, dan memperbarui draf panduan penarikan."
+subtitle: "Dukungan Pelanggan AI · Panduan penyewa"
 slug: customer-support/mcp-calls
 canonical-url: https://docs.6mm.com/id/customer-support/mcp-calls
 ---
@@ -10,9 +10,40 @@ canonical-url: https://docs.6mm.com/id/customer-support/mcp-calls
 
 ## Temukan alat yang tersedia
 
-Setelah otorisasi OAuth, gunakan klien MCP dengan Streamable HTTP untuk menginisialisasi koneksi dan mendapatkan alat melalui `tools/list`. Panggil alat melalui `tools/call`. Baca setiap skema masukan yang dikembalikan daripada mengambil parameter dari URL REST. ID yang diambil dari pembacaan biasanya berupa string desimal untuk argumen jalur; bidang numerik di dalam badan tetap numerik jika skema memerlukannya.
+Hubungkan menggunakan titik akhir alur kerja dari konsol. Setelah inisialisasi OAuth dan MCP, gunakan `tools/list` untuk melihat alat alur kerja. Untuk koneksi pribadi, daftarkan ruang kerja Anda terlebih dahulu.
 
-Contoh di bawah ini adalah pesan alat JSON-RPC setelah inisialisasi, bukan permintaan HTTP mandiri yang lengkap. Klien menyediakan token akses dan header protokol. Ganti ID ilustratif dengan catatan yang dikembalikan untuk penyewa Anda sendiri.
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "mcp_workspaces",
+    "arguments": {}
+  }
+}
+```
+
+Ganti contoh ID ruang kerja dengan ID bursa dari hasilnya. Berikan `workspaceId` pada argumen luar setiap panggilan bisnis. Temukan skema yang diizinkan untuk kategori dan alat artikel sebelum menggunakannya.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "mcp_discover",
+    "arguments": {
+      "workspaceId": 42,
+      "names": [
+        "knowledge_get_categories",
+        "knowledge_create_article",
+        "knowledge_update_article"
+      ]
+    }
+  }
+}
+```
 
 <span id="read-categories" data-sixmm-canonical-anchor="read-categories" aria-hidden="true"></span>
 
@@ -21,11 +52,15 @@ Contoh di bawah ini adalah pesan alat JSON-RPC setelah inisialisasi, bukan permi
 ```json
 {
   "jsonrpc": "2.0",
-  "id": 1,
+  "id": 3,
   "method": "tools/call",
   "params": {
-    "name": "knowledge_get_categories",
-    "arguments": {}
+    "name": "mcp_read",
+    "arguments": {
+      "workspaceId": 42,
+      "tool": "knowledge_get_categories",
+      "arguments": {}
+    }
   }
 }
 ```
@@ -34,22 +69,26 @@ Contoh di bawah ini adalah pesan alat JSON-RPC setelah inisialisasi, bukan permi
 
 ## Buat draf
 
-Pilih kategori yang ada dari hasil baca. Kategori ini wajib diisi. Jangan tetapkan status penerbitan kecuali Anda bermaksud menerbitkan dan melengkapi konfirmasi apa pun yang diperlukan.
+Gunakan ID kategori yang dikembalikan oleh pembacaan. Simpan panduan penarikan dalam draft sementara bursa meninjau informasi jaringan dan biaya. Simpan ID artikel yang dikembalikan oleh pembuatan.
 
 ```json
 {
   "jsonrpc": "2.0",
-  "id": 2,
+  "id": 4,
   "method": "tools/call",
   "params": {
-    "name": "knowledge_create_article",
+    "name": "mcp_write",
     "arguments": {
-      "requestId": "support-demo-create-001",
-      "body": {
-        "title": "Withdrawal guide draft",
-        "content": "Reviewed withdrawal instructions go here.",
-        "categoryId": 12,
-        "status": "draft"
+      "workspaceId": 42,
+      "tool": "knowledge_create_article",
+      "arguments": {
+        "requestId": "support-demo-create-001",
+        "body": {
+          "title": "Withdrawal guide",
+          "content": "Review the supported network before confirming a withdrawal.",
+          "categoryId": 12,
+          "status": "draft"
+        }
       }
     }
   }
@@ -60,51 +99,7 @@ Pilih kategori yang ada dari hasil baca. Kategori ini wajib diisi. Jangan tetapk
 
 ## Pratinjau pembaruan atau penghapusan
 
-Baca artikelnya terlebih dahulu. Pratinjau penulisan yang diinginkan, termasuk ID permintaan baru. Pratinjau tidak menjalankannya.
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 3,
-  "method": "tools/call",
-  "params": {
-    "name": "mcp_preview",
-    "arguments": {
-      "tool": "knowledge_delete_article",
-      "arguments": {
-        "id": "123",
-        "requestId": "support-demo-delete-001"
-      }
-    }
-  }
-}
-```
-
-Salin `version` yang dikembalikan ke `expectedVersion` tanpa mengubah target atau parameter yang diinginkan:
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 4,
-  "method": "tools/call",
-  "params": {
-    "name": "knowledge_delete_article",
-    "arguments": {
-      "id": "123",
-      "requestId": "support-demo-delete-001",
-      "expectedVersion": "REPLACE_WITH_THE_64_CHARACTER_VERSION_FROM_PREVIEW"
-    }
-  }
-}
-```
-
-Placeholder bukan versi yang valid. Gunakan nilai 64 karakter sebenarnya yang dikembalikan oleh pratinjau.
-
-<span id="confirm-and-check-the-result" data-sixmm-canonical-anchor="confirm-and-check-the-result" aria-hidden="true"></span>
-
-## Konfirmasikan dan periksa hasilnya
-
-Jika hasilnya melaporkan `awaiting_approval`, buka `approvalUrl`, masuk sebagai akun otorisasi dan tinjau tindakannya. Hanya menyetujuinya yang menjalankan operasi yang tertunda. Konfirmasi saat ini kedaluwarsa setelah 15 menit. Penolakan atau kadaluwarsa tidak mengeksekusi penulisan.
+Untuk merevisi draf, ganti ID artikel contoh dengan ID dari pembuatan. Pratinjau perubahan judul sebelum mengirimkannya.
 
 ```json
 {
@@ -112,8 +107,65 @@ Jika hasilnya melaporkan `awaiting_approval`, buka `approvalUrl`, masuk sebagai 
   "id": 5,
   "method": "tools/call",
   "params": {
+    "name": "mcp_write",
+    "arguments": {
+      "workspaceId": 42,
+      "tool": "knowledge_update_article",
+      "arguments": {
+        "id": "123",
+        "requestId": "support-demo-update-001",
+        "body": {
+          "title": "Withdrawal networks and fees"
+        }
+      },
+      "preview": true
+    }
+  }
+}
+```
+
+Kirimkan target, bidang, dan ID permintaan yang sama. Salin `version` pratinjau ke `expectedVersion`.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 6,
+  "method": "tools/call",
+  "params": {
+    "name": "mcp_write",
+    "arguments": {
+      "workspaceId": 42,
+      "tool": "knowledge_update_article",
+      "arguments": {
+        "id": "123",
+        "requestId": "support-demo-update-001",
+        "body": {
+          "title": "Withdrawal networks and fees"
+        },
+        "expectedVersion": "REPLACE_WITH_64_CHARACTER_VERSION_FROM_PREVIEW"
+      }
+    }
+  }
+}
+```
+
+Gunakan versi 64 karakter sebenarnya dari pratinjau.
+
+<span id="confirm-and-check-the-result" data-sixmm-canonical-anchor="confirm-and-check-the-result" aria-hidden="true"></span>
+
+## Konfirmasikan dan periksa hasilnya
+
+Jika penulisan mengembalikan `awaiting_approval`, buka `approvalUrl` dan tinjau dalam 15 menit. Persetujuan otomatis dapat segera mengeksekusi penulisan yang memenuhi syarat. Gunakan ID operasi yang dikembalikan untuk memeriksa hasilnya.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 7,
+  "method": "tools/call",
+  "params": {
     "name": "mcp_operation",
     "arguments": {
+      "workspaceId": 42,
       "operationId": "REPLACE_WITH_RETURNED_OPERATION_ID"
     }
   }

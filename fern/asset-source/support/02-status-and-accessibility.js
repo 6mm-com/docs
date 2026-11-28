@@ -196,9 +196,8 @@ function onSupportFrameMessage(event) {
   if (!supportFrame || event.source !== supportFrame.contentWindow) return;
   var origin;
   try { origin = new URL(supportFrame.src).origin; } catch (_) { return; }
-  // This existing SDK message is emitted by the widget's React theme effect
-  // after its interface mounts. An iframe load event alone is not app ready.
-  if (event.origin !== origin || !event.data || event.data.type !== 'cs-widget-browser-theme') return;
+  if (event.origin !== origin || !event.data) return;
+  if (event.data.type !== 'cs-widget-ready' && event.data.type !== 'cs-widget-browser-theme') return;
   supportFrameReady = true;
   if (supportDeadline !== null) window.clearTimeout(supportDeadline);
   supportDeadline = null;

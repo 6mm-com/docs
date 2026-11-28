@@ -29,18 +29,29 @@ const examples=content=>Array.from(content.matchAll(/```json\n([\s\S]*?)```/g), 
  return parsedExamples.get(text);
 });
 const expected=examples(source);
-assert.equal(expected.length,5,'Expected read, create, preview, delete and operation examples');
-const [readCall,create,preview,remove,status]=expected;
-assert.equal(readCall.params.name,'knowledge_get_categories');
-assert.equal(create.params.name,'knowledge_create_article');
-assert(Number.isInteger(create.params.arguments.body.categoryId),'Article category must be numeric');
-assert.equal(create.params.arguments.body.status,'draft');
-assert.equal(preview.params.name,'mcp_preview');
-assert.equal(preview.params.arguments.tool,remove.params.name);
-assert.equal(preview.params.arguments.arguments.requestId,remove.params.arguments.requestId);
-assert.equal(preview.params.arguments.arguments.id,remove.params.arguments.id);
-assert.equal(status.params.name,'mcp_operation');
-for(const message of expected){assert.equal(message.jsonrpc,'2.0');assert.equal(message.method,'tools/call');}
+assert.deepEqual(expected.map(message => message.params.name), [
+ 'mcp_workspaces', 'mcp_discover', 'mcp_read', 'mcp_write', 'mcp_write', 'mcp_write', 'mcp_operation',
+]);
+const [directory, discover, readCall, create, preview, update, status] = expected.map(message => message.params.arguments);
+assert.deepEqual(directory, {});
+assert(Number.isSafeInteger(discover.workspaceId) && discover.workspaceId > 0);
+for (const message of expected.slice(1)) assert.equal(message.params.arguments.workspaceId, discover.workspaceId);
+assert.deepEqual(discover.names, [readCall.tool, create.tool, update.tool]);
+assert.equal(readCall.tool, 'knowledge_get_categories');
+assert.equal(create.tool, 'knowledge_create_article');
+assert.equal(create.arguments.body.status, 'draft');
+assert(Number.isInteger(create.arguments.body.categoryId));
+assert.equal(update.tool, 'knowledge_update_article');
+assert.equal(preview.tool, update.tool);
+assert.equal(preview.preview, true);
+const { expectedVersion, ...submitted } = update.arguments;
+assert(expectedVersion);
+assert.deepEqual(preview.arguments, submitted);
+assert(status.operationId);
+for (const message of expected) {
+ assert.equal(message.jsonrpc, '2.0');
+ assert.equal(message.method, 'tools/call');
+}
 const sourceHeadingCounts = new Map();
 for(const locale of config.translations){
  const base=locale.default?'fern':`fern/translations/${locale.lang}`;
@@ -66,8 +77,23 @@ for(const locale of config.translations){
  }
  const calls=await read(`${base}/docs/pages/customer-support/mcp-calls.mdx`);
  assert.deepEqual(examples(calls),expected,`${locale.lang}: protocol examples changed`);
+ const overview = await read(`${base}/docs/pages/customer-support/overview.mdx`);
+ for (const url of [
+  'https://admin.chatvow.com/admin/',
+  'https://admin.chatvow.com/downloads/ChatVow.dmg',
+  'https://admin.chatvow.com/downloads/ChatVow.exe',
+ ]) {
+  assert(overview.includes(`href="${url}"`), `${locale.lang}: missing support button for ${url}`);
+ }
+ const integration = await read(`${base}/docs/pages/customer-support/integration.mdx`);
+ const snippets = [...integration.matchAll(/```html\n([\s\S]*?)```/g)].map(match => match[1]);
+ assert.equal(snippets.length, 2, `${locale.lang}: expected a floating button and a custom trigger example`);
+ for (const snippet of snippets) {
+  assert(snippet.includes('src="https://widget.chatvow.com/widget/widget.js"'));
+  assert(snippet.includes('data-app-key="YOUR_TENANT_APP_KEY"'));
+ }
  const connect=await read(`${base}/docs/pages/customer-support/mcp-connect.mdx`);
- assert(connect.includes('https://csadmin.6mm.com/api/v1/mcp'),`${locale.lang}: wrong MCP endpoint`);
+ assert(connect.includes('https://admin.chatvow.com/api/v1/mcp?profile=workflow'),`${locale.lang}: wrong MCP endpoint`);
  for(const file of ['home','solutions/overview']){
   const entry=await read(`${base}/docs/pages/${file}.mdx`);
   assert(entry.includes(`href="${prefix}/customer-support/overview"`),`${locale.lang}: missing product entry`);

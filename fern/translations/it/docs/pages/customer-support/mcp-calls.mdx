@@ -1,7 +1,7 @@
 ---
 title: "MCP Chiamate degli strumenti ed esempi"
-description: "MCP Chiamate degli strumenti ed esempi — Dopo l'autorizzazione OAuth, utilizzare un client MCP con Streamable HTTP per inizializzare la connessione e ottenere strumenti tramite tools/list. Chiama gli strumenti tramite to"
-subtitle: "6MM Assistenza clienti AI · Guida per l'inquilino"
+description: "Utilizza l'endpoint del flusso di lavoro per selezionare un'area di lavoro, scoprire strumenti e aggiornare una bozza di guida ai prelievi."
+subtitle: "Assistenza clienti AI · Guida per l'inquilino"
 slug: customer-support/mcp-calls
 canonical-url: https://docs.6mm.com/it/customer-support/mcp-calls
 ---
@@ -10,9 +10,40 @@ canonical-url: https://docs.6mm.com/it/customer-support/mcp-calls
 
 ## Scopri gli strumenti disponibili
 
-Dopo l'autorizzazione OAuth, utilizzare un client MCP con Streamable HTTP per inizializzare la connessione e ottenere strumenti tramite `tools/list`. Chiama gli strumenti tramite `tools/call`. Leggere ogni schema di input restituito anziché derivare parametri dagli URL REST. Gli ID presi dalle letture sono in genere stringhe decimali per gli argomenti del percorso; un campo numerico all'interno di un corpo rimane numerico laddove lo schema lo richiede.
+Connettiti utilizzando l'endpoint del flusso di lavoro dalla console. Dopo l'inizializzazione di OAuth e MCP, utilizzare `tools/list` per visualizzare gli strumenti del flusso di lavoro. Per una connessione personale, elenca prima i tuoi spazi di lavoro.
 
-Gli esempi seguenti sono messaggi dello strumento JSON-RPC dopo l'inizializzazione, non richieste complete HTTP autonome. Il client fornisce il token di accesso e le intestazioni del protocollo. Sostituisci gli ID illustrativi con i record restituiti per il tuo tenant.
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "mcp_workspaces",
+    "arguments": {}
+  }
+}
+```
+
+Sostituisci l'ID dell'area di lavoro di esempio con l'ID dell'exchange dal risultato. Passa `workspaceId` negli argomenti esterni di ogni chiamata di lavoro. Scopri gli schemi consentiti per gli strumenti categoria e articolo prima di utilizzarli.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "mcp_discover",
+    "arguments": {
+      "workspaceId": 42,
+      "names": [
+        "knowledge_get_categories",
+        "knowledge_create_article",
+        "knowledge_update_article"
+      ]
+    }
+  }
+}
+```
 
 <span id="read-categories" data-sixmm-canonical-anchor="read-categories" aria-hidden="true"></span>
 
@@ -21,11 +52,15 @@ Gli esempi seguenti sono messaggi dello strumento JSON-RPC dopo l'inizializzazio
 ```json
 {
   "jsonrpc": "2.0",
-  "id": 1,
+  "id": 3,
   "method": "tools/call",
   "params": {
-    "name": "knowledge_get_categories",
-    "arguments": {}
+    "name": "mcp_read",
+    "arguments": {
+      "workspaceId": 42,
+      "tool": "knowledge_get_categories",
+      "arguments": {}
+    }
   }
 }
 ```
@@ -34,22 +69,26 @@ Gli esempi seguenti sono messaggi dello strumento JSON-RPC dopo l'inizializzazio
 
 ## Crea una bozza
 
-Scegli una categoria esistente dal risultato della lettura. La categoria è obbligatoria. Non impostare uno stato pubblicato a meno che non intendi pubblicare e completare l'eventuale conferma richiesta.
+Utilizza un ID di categoria restituito dalla lettura. Mantieni la guida ai prelievi in ​​bozza mentre l'exchange esamina la rete e le informazioni sulle commissioni. Salva l'ID articolo restituito dalla creazione.
 
 ```json
 {
   "jsonrpc": "2.0",
-  "id": 2,
+  "id": 4,
   "method": "tools/call",
   "params": {
-    "name": "knowledge_create_article",
+    "name": "mcp_write",
     "arguments": {
-      "requestId": "support-demo-create-001",
-      "body": {
-        "title": "Withdrawal guide draft",
-        "content": "Reviewed withdrawal instructions go here.",
-        "categoryId": 12,
-        "status": "draft"
+      "workspaceId": 42,
+      "tool": "knowledge_create_article",
+      "arguments": {
+        "requestId": "support-demo-create-001",
+        "body": {
+          "title": "Withdrawal guide",
+          "content": "Review the supported network before confirming a withdrawal.",
+          "categoryId": 12,
+          "status": "draft"
+        }
       }
     }
   }
@@ -60,51 +99,7 @@ Scegli una categoria esistente dal risultato della lettura. La categoria è obbl
 
 ## Anteprima di un aggiornamento o di un'eliminazione
 
-Leggi prima l'articolo. Visualizza in anteprima l'esatta scrittura prevista, incluso un nuovo ID richiesta. L'anteprima non lo esegue.
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 3,
-  "method": "tools/call",
-  "params": {
-    "name": "mcp_preview",
-    "arguments": {
-      "tool": "knowledge_delete_article",
-      "arguments": {
-        "id": "123",
-        "requestId": "support-demo-delete-001"
-      }
-    }
-  }
-}
-```
-
-Copia il `version` restituito in `expectedVersion` senza modificare la destinazione o i parametri previsti:
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 4,
-  "method": "tools/call",
-  "params": {
-    "name": "knowledge_delete_article",
-    "arguments": {
-      "id": "123",
-      "requestId": "support-demo-delete-001",
-      "expectedVersion": "REPLACE_WITH_THE_64_CHARACTER_VERSION_FROM_PREVIEW"
-    }
-  }
-}
-```
-
-Il segnaposto non è una versione valida. Utilizza il valore effettivo di 64 caratteri restituito dall'anteprima.
-
-<span id="confirm-and-check-the-result" data-sixmm-canonical-anchor="confirm-and-check-the-result" aria-hidden="true"></span>
-
-## Conferma e controlla il risultato
-
-Se il risultato riporta `awaiting_approval`, apri `approvalUrl`, accedi come account di autorizzazione ed esamina l'azione. Solo approvandolo viene eseguita l'operazione in sospeso. La conferma attualmente scade dopo 15 minuti. Il rifiuto o la scadenza non eseguono la scrittura.
+Per rivedere la bozza, sostituisci l'ID dell'articolo di esempio con l'ID della creazione. Visualizza l'anteprima della modifica del titolo prima di inviarla.
 
 ```json
 {
@@ -112,8 +107,65 @@ Se il risultato riporta `awaiting_approval`, apri `approvalUrl`, accedi come acc
   "id": 5,
   "method": "tools/call",
   "params": {
+    "name": "mcp_write",
+    "arguments": {
+      "workspaceId": 42,
+      "tool": "knowledge_update_article",
+      "arguments": {
+        "id": "123",
+        "requestId": "support-demo-update-001",
+        "body": {
+          "title": "Withdrawal networks and fees"
+        }
+      },
+      "preview": true
+    }
+  }
+}
+```
+
+Invia lo stesso target, campi e ID richiesta. Copia il `version` dell'anteprima in `expectedVersion`.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 6,
+  "method": "tools/call",
+  "params": {
+    "name": "mcp_write",
+    "arguments": {
+      "workspaceId": 42,
+      "tool": "knowledge_update_article",
+      "arguments": {
+        "id": "123",
+        "requestId": "support-demo-update-001",
+        "body": {
+          "title": "Withdrawal networks and fees"
+        },
+        "expectedVersion": "REPLACE_WITH_64_CHARACTER_VERSION_FROM_PREVIEW"
+      }
+    }
+  }
+}
+```
+
+Utilizza la versione effettiva di 64 caratteri dall'anteprima.
+
+<span id="confirm-and-check-the-result" data-sixmm-canonical-anchor="confirm-and-check-the-result" aria-hidden="true"></span>
+
+## Conferma e controlla il risultato
+
+Se la scrittura restituisce `awaiting_approval`, apri `approvalUrl` e rivedila entro 15 minuti. L'approvazione automatica può eseguire immediatamente scritture idonee. Utilizzare l'ID operazione restituito per verificare il risultato.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 7,
+  "method": "tools/call",
+  "params": {
     "name": "mcp_operation",
     "arguments": {
+      "workspaceId": 42,
       "operationId": "REPLACE_WITH_RETURNED_OPERATION_ID"
     }
   }
