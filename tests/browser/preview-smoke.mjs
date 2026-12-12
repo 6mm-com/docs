@@ -9,6 +9,10 @@ assert.ok(base.origin === 'https://docs.6mm.com' ||
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1400, height: 950 } });
+  if (base.hostname !== 'docs.6mm.com') {
+    // A local renderer check should not contact the live support tenant.
+    await page.route('https://widget.chatvow.com/**', route => route.abort());
+  }
   const route = '/developer-api/rest-api/order';
   const response = await page.goto(new URL(`/zh-CN${route}?source=preview-smoke`, base).href);
   assert.equal(response?.status(), 200);
@@ -34,6 +38,7 @@ try {
   const canonical = await page.evaluate(anchor => {
     const target = document.getElementById(anchor);
     return target.dataset.sixmmAnchorTarget || target.dataset.sixmmCanonicalAnchor ||
+      target.previousElementSibling?.dataset.sixmmAnchorTarget ||
       target.previousElementSibling?.dataset.sixmmCanonicalAnchor || anchor;
   }, anchor);
 
@@ -42,19 +47,36 @@ try {
   await page.waitForFunction(previous => document.documentElement.classList.contains('dark') !== previous, previousTheme);
 
   // Local Fern preview can use a full navigation instead of a client swap.
-  const navigated = page.waitForURL(url => url.pathname.replace(/\/$/, '') === `/ja${route}`, { waitUntil: 'commit' });
-  await Promise.all([
-    navigated,
-    page.evaluate(() => { void window.__sixmmNavigateDocsLocale('ja'); }).catch(error => {
-      if (!error.message.includes('Execution context was destroyed')) throw error;
-    }),
-  ]).catch(error => { throw new Error(`Locale navigation ended at ${page.url()}`, { cause: error }); });
-  await page.waitForFunction(() => document.documentElement.lang === 'ja');
-  const localized = new URL(page.url());
-  assert.equal(localized.pathname.replace(/\/$/, ''), `/ja${route}`);
-  assert.equal(localized.search, '?source=preview-smoke');
-  assert.equal(decodeURIComponent(localized.hash.slice(1)), canonical, 'Keep the selected chapter');
+  async function switchSection(locale, path, id) {
+    const navigated = page.waitForURL(url => url.pathname.replace(/\/$/, '') === path, { waitUntil: 'commit' });
+    await Promise.all([
+      navigated,
+      page.evaluate(locale => { void window.__sixmmNavigateDocsLocale(locale); }, locale).catch(error => {
+        if (!error.message.includes('Execution context was destroyed')) throw error;
+      }),
+    ]);
+    await page.waitForFunction(lang => document.documentElement.lang === lang, locale || 'en');
+    const localized = new URL(page.url());
+    assert.equal(localized.search, '?source=preview-smoke');
+    assert.equal(decodeURIComponent(localized.hash.slice(1)), id);
+    await page.waitForFunction(id => {
+      const target = document.getElementById(id);
+      if (!target || scrollY === 0) return false;
+      const top = target.getBoundingClientRect().top;
+      return top >= 0 && top < innerHeight;
+    }, id);
+  }
+
+  await switchSection('ja', `/ja${route}`, canonical);
   assert.notEqual(await title.textContent(), chinese);
+
+  const java = '/sdk/agent-sdk/java/overview';
+  await page.goto(new URL(`${java}?source=preview-smoke#configuration`, base).href);
+  await page.waitForFunction(() => typeof window.__sixmmNavigateDocsLocale === 'function');
+  await switchSection('zh-CN', '/zh-CN' + java, 'configuration');
+  assert.equal(await page.locator('#configuration + h2').textContent(), '接入前准备');
+  await page.evaluate(() => { location.hash = '接入前准备'; });
+  await switchSection('', java, 'configuration');
   console.log(`Fern renderer smoke passed: ${base.origin}, long-page wheel, TOC jump, theme, locale, query and chapter preserved.`);
 } finally {
   await browser.close();

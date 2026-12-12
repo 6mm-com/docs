@@ -26,30 +26,57 @@ locales with `npm run translations:generate -- --locales=<locale>`. For a delibe
 manual translation, refresh its source hash with
 `npm run translations:refresh-manifest -- --locales=<locale>`.
 
-Incremental generation reuses an existing navigation overlay once its English
-navigation has been cached. Review navigation changes when the English tabs or
-sidebar change, or run `npm run translations:generate -- --labels-only --locales=<locale>`
-to regenerate navigation labels explicitly.
+Incremental generation caches navigation separately from article content.
+After editing labels manually, review each affected overlay and run
+`npm run translations:refresh-navigation -- --locales=ja,fr` for those locales.
+This records the reviewed navigation without changing article hashes or calling
+a provider. To replace labels with machine translations, run
+`npm run translations:generate -- --locales=ja,fr` after a navigation change.
+The `--labels-only` option rebuilds the overlay without touching the manifest.
 
-After translation generation, run `npm run translations:polish`. The repository
-checks verify all 20 public locales, canonical URLs, internal links, code
-samples, and locale configuration.
+### Shared sections and examples
+
+Use the English `data-sixmm-canonical-anchor` values in the same order in
+translated pages. Keep translated Markdown headings so local bookmarks still
+work. For a subsection unique to a translation, give its marker a local ID
+and add `data-sixmm-anchor-target` with the closest shared English section ID.
+For example, a translated guide may split a single setup section into parts.
+
+```mdx
+<span data-sixmm-canonical-anchor="准备工作" data-sixmm-anchor-target="setup" aria-hidden="true"></span>
+
+### 准备工作
+```
+
+Run `node scripts/stabilize-heading-anchors.mjs` to rebuild aliases after
+editing headings, then `npm run anchors:check`. Review the actual chapter
+mapping when combining or splitting sections. The check can detect missing
+IDs and changes in order, but cannot infer the meaning of a translation.
+
+After translation generation, run `npm run translations:polish`. The checks
+cover all 20 locales, canonical URLs, links, code samples and prediction
+example amounts. Simplified Chinese is edited separately and may include
+additional references. It should retain the English guide's internal links.
 
 ### Front-end assets
 
 Edit the numbered CSS sections in `fern/asset-source/css/`, the host and menu
 sources in `fern/asset-source/js/`, and the customer-support sources in
-`fern/asset-source/support/`. Language codes, display names, and widget aliases
-are defined in `scripts/locale-config.mjs`.
+`fern/asset-source/support/`. The Fern interface labels (snapshot 2026-09-30)
+and synchronization logic live in `fern/asset-source/interface/`. Keep the
+locale and label order in `labels.json` to preserve reverse lookup precedence.
+Language codes, display names, and widget aliases are defined in
+`scripts/locale-config.mjs`.
 
 Run `npm run assets:build` and include the resulting changes to `fern/styles.css`,
-`fern/language-modal.js`, and `fern/support-widget.js`. Do not edit those
-generated files directly. `npm run check` verifies that the artifacts match their
+`fern/language-modal.js`, `fern/support-widget.js`, and `fern/docs-interface.js`.
+Do not edit those generated files directly.
+`npm run check` verifies that the artifacts match their
 sources, and `npm run fern:dev` rebuilds them before starting the preview.
 
 CSS files are concatenated in numeric order to preserve the existing cascade.
-The JavaScript sources are built into the existing host and support scripts, so
-the browser loads the same stylesheet and scripts in the same order.
+The build groups interface labels by their ordered keys. The browser loads the
+same stylesheet and scripts in the same order.
 
 ## Validation
 

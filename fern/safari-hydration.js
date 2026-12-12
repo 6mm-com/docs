@@ -26,11 +26,14 @@
       if (!url) return start.apply(island, args);
       var ready = rendererLoads.get(url);
       if (!ready) {
-        ready = Promise.resolve().then(function () { return island.importWithRetry(url); });
+        // All islands wait for the same attempt. On failure, let Astro start
+        // normally and allow the next attempt to load the renderer again.
+        ready = Promise.resolve()
+          .then(function () { return island.importWithRetry(url); })
+          .catch(function () { rendererLoads.delete(url); });
         rendererLoads.set(url, ready);
-        ready.catch(function () { rendererLoads.delete(url); });
       }
-      return ready.catch(function () {}).then(function () {
+      return ready.then(function () {
         if (island.isConnected) return start.apply(island, args);
       });
     };
@@ -71,7 +74,7 @@
   }
 
   function criticalFailure() {
-    return Array.from(document.querySelectorAll(criticalSelector)).some(broken);
+    return Array.prototype.some.call(document.querySelectorAll(criticalSelector), broken);
   }
 
   function removeNotice() {
@@ -117,22 +120,26 @@
     window.location.reload();
   }
 
-  function check() {
-    timer = null;
-    if (document.readyState !== 'complete' || document.hidden) return;
+  function needsRecovery() {
     if (!criticalFailure()) {
       removeNotice();
-      return;
+      return false;
     }
     if (navigator.onLine === false) {
       showNotice();
-      return;
+      return false;
     }
+    return true;
+  }
+
+  function check() {
+    timer = null;
+    if (document.readyState !== 'complete' || document.hidden || !needsRecovery()) return;
     var currentRevision = revision;
     var currentUrl = window.location.href;
     // Retry through Astro's own loader, preserving its props/slots and normal
     // hydration lifecycle. Do not replace DOM, React handlers or module URLs.
-    Array.from(document.querySelectorAll('astro-island[ssr]')).forEach(function (island) {
+    document.querySelectorAll('astro-island[ssr]').forEach(function (island) {
       if (!broken(island) || retried.has(island) || typeof island.start !== 'function') return;
       retried.add(island);
       try {
@@ -142,13 +149,7 @@
     timer = window.setTimeout(function () {
       timer = null;
       if (revision !== currentRevision || window.location.href !== currentUrl || document.hidden) return;
-      if (!criticalFailure()) {
-        removeNotice();
-      } else if (navigator.onLine === false) {
-        showNotice();
-      } else {
-        recoverPage();
-      }
+      if (needsRecovery()) recoverPage();
     }, 1500);
   }
 
@@ -174,7 +175,7 @@
     else schedule();
   });
   document.addEventListener('fern:island-hydrated', function () {
-    if (!criticalFailure()) removeNotice();
+    if (notice && !criticalFailure()) removeNotice();
   });
   if (document.readyState === 'complete') schedule();
 })();

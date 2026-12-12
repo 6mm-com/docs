@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtemp, mkdir, copyFile, symlink, writeFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, copyFile, symlink, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
 import { inspectNavigationIcons, mergeNavigationOverlay } from "./check-navigation-icons.mjs";
-import { linkDirectory, linkFixtureDependencies } from "./test-fixture-paths.mjs";
+import { withFixtureRoot, runFixtureNode, linkDirectory, linkFixtureDependencies } from "./test-fixture-paths.mjs";
 
 const page = (name, glyph, family = "fa-duotone") => ({ page: name, icon: `${family} ${glyph}` });
 const section = (name, contents) => ({ section: name, contents });
@@ -76,9 +74,8 @@ test("rejects a misaligned locale overlay instead of skipping source pages", () 
   assert.throws(() => mergeNavigationOverlay([tab("home", [])], []), /shape differs/);
 });
 
-test("CLI path aliases execute validation while imports remain side-effect free", async () => {
-  const root = await mkdtemp(path.join(tmpdir(), "sixmm-navigation-entry-"));
-  try {
+test("CLI path aliases execute validation while imports remain side-effect free", () =>
+  withFixtureRoot("sixmm-navigation-entry-", async root => {
     await mkdir(path.join(root, "scripts"));
     await mkdir(path.join(root, "fern"));
     await copyFile(new URL("./check-navigation-icons.mjs", import.meta.url), path.join(root, "scripts/check.mjs"));
@@ -103,7 +100,7 @@ test("CLI path aliases execute validation while imports remain side-effect free"
       }));
       let reference;
       for (const args of entries) {
-        const result = spawnSync(process.execPath, args, { cwd: root, encoding: "utf8", timeout: 10_000 });
+        const result = runFixtureNode(root, args);
         assert.equal(result.status, valid ? 0 : 1, `${args.join(" ")}: ${result.stderr}`);
         assert.match(result.stdout + result.stderr, valid ? /Navigation icons verified/ : /duplicate fa-house/);
         const output = { stdout: result.stdout, stderr: result.stderr };
@@ -116,10 +113,9 @@ test("CLI path aliases execute validation while imports remain side-effect free"
     const consumer = 'import { inspectNavigationIcons } from "./scripts/check.mjs"; console.log(typeof inspectNavigationIcons);';
     await writeFile(path.join(root, "consumer.mjs"), consumer);
     for (const args of [["consumer.mjs"], ["--input-type=module", "--eval", consumer], ["--input-type=module", "-"]]) {
-      const result = spawnSync(process.execPath, args, { cwd: root, encoding: "utf8", input: consumer, timeout: 10_000 });
+      const result = runFixtureNode(root, args, { input: consumer });
       assert.equal(result.status, 0, result.stderr);
       assert.equal(result.stdout, "function\n");
       assert.equal(result.stderr, "");
     }
-  } finally { await rm(root, { recursive: true, force: true }); }
-});
+  }));

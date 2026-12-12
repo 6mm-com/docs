@@ -7,7 +7,7 @@ canonical-url: https://docs.6mm.com/zh-CN/sdk/agent-sdk/java/environments
 
 本文对应 **Agent Java SDK `v0.3.0`**、Java 8+ 与该标签的公开契约。示例在合作方后端运行；先按[快速开始](/zh-CN/sdk/agent-sdk/java/quick-start)初始化 `client`。
 
-<span data-sixmm-canonical-anchor="对接模拟盘" aria-hidden="true"></span>
+<span id="choose-both-the-frontend-mode-and-the-funds-environment" data-sixmm-canonical-anchor="choose-both-the-frontend-mode-and-the-funds-environment" aria-hidden="true"></span>
 
 ## 对接模拟盘
 
@@ -23,16 +23,41 @@ canonical-url: https://docs.6mm.com/zh-CN/sdk/agent-sdk/java/environments
 | 余额及资金查单 | 实盘钱包、实盘原单 | 模拟钱包、模拟原单 |
 | 本指南六类永续查询 | 查询正式环境数据 | 当前不提供模拟环境选择 |
 
+<span id="supported-java-request-models" data-sixmm-canonical-anchor="supported-java-request-models" aria-hidden="true"></span>
+
+## 支持环境选择的 Java 请求
+
 Java `v0.3.0` 支持环境的请求类型包括 `TransferRequest`、`TransferAllOutRequest`、`ReverseOrderRequest`、`QueryOrderRequest`、`ListOrdersRequest`、`QueryUserAssetsRequest`、`WalletTransferRequest`、`WalletTransferQueryRequest`，均可使用 `withEnvironment(ExecutionEnvironment.SIMULATED)`。
+
+以下示例使用绑定时保存的平台用户 ID 查询模拟盘资产。
+
+```java
+import com.sixmm.agent.model.ExecutionEnvironment;
+import com.sixmm.agent.model.QueryUserAssetsRequest;
+import com.sixmm.agent.model.QueryUserAssetsResponse;
+
+QueryUserAssetsResponse assets = client.queryUserAssets(
+        QueryUserAssetsRequest.of("1188041528")
+                .withFunding()
+                .withEnvironment(ExecutionEnvironment.SIMULATED));
+```
+
+<span id="preserve-the-original-environment" data-sixmm-canonical-anchor="preserve-the-original-environment" aria-hidden="true"></span>
+
+## 保留原单环境
 
 商户后端须在发起、查询、恢复和对账中保持原单环境一致。模式由后端受控配置或授权选择，不能在超时后回退到省略环境。建议单号带 `SIM-` 前缀，数据库保存明确环境，并让模拟业务使用商户自己的虚拟账务流程。
 
 `isSimulatedUser` 是账户性质；它不负责将请求路由到模拟盘。发起新资金划转或查询余额时，即使该字段为 true，省略 `environment` 仍按实盘目标处理。Funding 原单查单的环境恢复规则见相关指南。
 
+<span id="simulated-integration-sequence" data-sixmm-canonical-anchor="simulated-integration-sequence" aria-hidden="true"></span>
+
+## 模拟盘联调顺序
+
 模拟秒合约联调顺序：绑定 → 显式模拟余额查询 → 小额模拟 Funding 转入 → 查询原单确认成功 → 跳转或内嵌模拟秒合约页面 → 查询模拟余额 → 需要退出资金时按模拟 Funding 单独划回。模拟永续联调可将模拟 Funding 转至模拟 Contract，然后在模拟合约页面交易；业务数据验收使用平台支持的模拟交易前端/用户接口，本指南六类商户查询不能替代它。
 
 
-<span data-sixmm-canonical-anchor="商户联调验收" aria-hidden="true"></span>
+<span id="acceptance-checklist" data-sixmm-canonical-anchor="acceptance-checklist" aria-hidden="true"></span>
 
 ## 商户联调验收
 
@@ -52,7 +77,7 @@ Java `v0.3.0` 支持环境的请求类型包括 `TransferRequest`、`TransferAll
 
 资金联调使用商户确认的模拟用户与模拟账务。正式切换时同时调整后端钱包目标和前端交易模式，并核对存量待确认单仍按其原环境恢复。
 
-<span data-sixmm-canonical-anchor="来源与相关指南" aria-hidden="true"></span>
+<span id="source-and-related-guides" data-sixmm-canonical-anchor="source-and-related-guides" aria-hidden="true"></span>
 
 ## 来源与相关指南
 

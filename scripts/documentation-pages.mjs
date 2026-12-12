@@ -14,20 +14,24 @@ export function activeDocumentationPages(config) {
   return [...pages];
 }
 
-export async function assertSourcePagesListed(fernRoot, activePages, directory = "docs/pages") {
-  const listed = new Set(activePages);
-  const unlisted = [];
+// Keep paths in navigation format on every platform, in directory traversal order.
+export async function listDocumentationFiles(root, include, start = "") {
+  const files = [];
   async function scan(directory) {
-    for (const entry of await readdir(path.join(fernRoot, directory), { withFileTypes: true })) {
-      const relative = `${directory}/${entry.name}`;
-      if (entry.isDirectory()) {
-        await scan(relative);
-      } else if (/\.mdx?$/.test(entry.name) && !listed.has(relative)) {
-        unlisted.push(relative);
-      }
+    for (const entry of await readdir(path.join(root, directory), { withFileTypes: true })) {
+      const relative = directory ? `${directory}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) await scan(relative);
+      else if (include(entry.name)) files.push(relative);
     }
   }
-  await scan(directory);
+  await scan(start);
+  return files;
+}
+
+export async function assertSourcePagesListed(fernRoot, activePages, directory = "docs/pages") {
+  const listed = new Set(activePages);
+  const files = await listDocumentationFiles(fernRoot, name => /\.mdx?$/.test(name), directory);
+  const unlisted = files.filter(file => !listed.has(file));
   if (unlisted.length) {
     throw new Error(`English documentation pages missing from navigation:\n${unlisted.sort().join("\n")}`);
   }

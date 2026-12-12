@@ -7,7 +7,7 @@ canonical-url: https://docs.6mm.com/zh-CN/sdk/agent-sdk/java/seconds-trading
 
 本文对应 **Agent Java SDK `v0.3.0`**、Java 8+ 与该标签的公开契约。示例在合作方后端运行；先按[快速开始](/zh-CN/sdk/agent-sdk/java/quick-start)初始化 `client`。
 
-<span data-sixmm-canonical-anchor="示例前提" aria-hidden="true"></span>
+<span id="prepare-identity-authentication-and-funds" data-sixmm-canonical-anchor="prepare-identity-authentication-and-funds" aria-hidden="true"></span>
 
 ## 示例前提
 
@@ -19,11 +19,11 @@ import com.sixmm.agent.model.*;
 import java.util.*;
 ```
 
-<span data-sixmm-canonical-anchor="秒合约页面接入" aria-hidden="true"></span>
+<span data-sixmm-canonical-anchor="秒合约页面接入" data-sixmm-anchor-target="prepare-identity-authentication-and-funds" aria-hidden="true"></span>
 
 ## 秒合约页面接入
 
-<span data-sixmm-canonical-anchor="跳转进入" aria-hidden="true"></span>
+<span id="redirect-entry" data-sixmm-canonical-anchor="redirect-entry" aria-hidden="true"></span>
 
 ### 跳转进入
 
@@ -50,7 +50,7 @@ String webUrl = entry.webUrl;
 
 `redirectPath` 是前端内部相对路径，必须以 `/` 开头；`returnUrl` 是商户绝对 HTTP/HTTPS 地址。`expireAt` 为 Unix 秒。一次性 ticket 过期或已消费后重新签发，不能长期缓存或共享给其他用户。Agent 保存目标路径；页面模式由前端处理，不会因签发入口链接自动执行资金划转。
 
-<span data-sixmm-canonical-anchor="sdk-内嵌进入" aria-hidden="true"></span>
+<span id="embedded-entry" data-sixmm-canonical-anchor="embedded-entry" aria-hidden="true"></span>
 
 ### SDK 内嵌进入
 
@@ -79,7 +79,7 @@ long expireAt = auth.expireAt;
 
 token 为短期一次性凭据，不放入 URL query，不当作用户永久登录凭据。签发或续签 token 不会充值、划转或改变余额。Java Agent SDK 负责后端认证；浏览器端另行加载 Trading Widget SDK。
 
-<span data-sixmm-canonical-anchor="前端完整示例" aria-hidden="true"></span>
+<span id="complete-frontend-example" data-sixmm-canonical-anchor="complete-frontend-example" aria-hidden="true"></span>
 
 #### 前端完整示例
 
@@ -146,6 +146,10 @@ token 为短期一次性凭据，不放入 URL query，不当作用户永久登�
 | `tradingMode` | `real` / `demo` | 实盘 / 模拟盘；省略时默认为 `real`，建议始终显式传入 |
 | `baseUrl` | `https://app.6mm.com` | 平台前端地址；SDK 自动生成 `/embed/trading` 及页面、模式和通道参数 |
 
+<span id="partner-backend-response" data-sixmm-canonical-anchor="partner-backend-response" aria-hidden="true"></span>
+
+### 合作方后端响应
+
 商户后端 `/api/seconds/embed-token` 接收 `{ "channelId": "tw_xxx" }`，校验当前登录会话并调用前面的 `createEmbedToken`，成功后返回以下**顶层结构**：
 
 ```json
@@ -158,9 +162,15 @@ token 为短期一次性凭据，不放入 URL query，不当作用户永久登�
 
 `expireAt` 使用 Agent 返回的实际 Unix 秒时间戳，不要使用示例值；`channelId` 由商户后端原样带回当前请求值，Agent 的 token 响应本身不包含该字段。如果商户接口使用 `{ "data": ... }` 包装，前端须先取 `data` 再返回上述对象给 `tokenProvider`。业务失败应返回失败 HTTP 状态或在解析包装层时显式抛错。
 
-SDK 在初始化和续签时调用 `tokenProvider`，每次都应请求新的 token；不要缓存并重复兑换同一个 token。用户切换或实盘/模拟盘切换时销毁旧实例，再以目标模式创建新实例。模拟页面的资金接口另行传 `environment=SIMULATED`；设置 `tradingMode` 或签 token 都不会替商户切换钱包请求的环境。
+SDK 在初始化和续签时调用 `tokenProvider`，每次都应请求新的 token；不要缓存并重复兑换同一个 token。
 
-<span data-sixmm-canonical-anchor="来源与相关指南" aria-hidden="true"></span>
+<span id="match-the-funds-environment" data-sixmm-canonical-anchor="match-the-funds-environment" aria-hidden="true"></span>
+
+### 匹配资金环境
+
+用户切换或实盘/模拟盘切换时销毁旧实例，再以目标模式创建新实例。模拟页面的资金接口另行传 `environment=SIMULATED`；设置 `tradingMode` 或签 token 都不会替商户切换钱包请求的环境。参见[实盘与模拟盘](/zh-CN/sdk/agent-sdk/java/environments)。
+
+<span id="source-and-related-guides" data-sixmm-canonical-anchor="source-and-related-guides" aria-hidden="true"></span>
 
 ## 来源与相关指南
 

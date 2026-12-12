@@ -39,9 +39,12 @@ The production documentation source of truth is the `fern/` directory.
 ## SDK documentation baseline
 
 Agent Java SDK documentation targets `v0.3.0`, with documentation verified against commit `54aa3c1`. The Java
-sidebar contains 17 pages covering installation, identity, assets, Contract and
+sidebar contains 18 pages covering installation, identity, assets, Contract and
 Funding transfers, entry authentication, seconds trading, execution environments,
-six perpetual queries, response fields, fiat reference rates and upgrades.
+six perpetual queries, response fields, fiat reference rates, webhook events,
+liquidation warnings and upgrades. The webhook guide also follows
+[`WEBHOOKS.md` at `fa6c7b6`](https://github.com/6mm-com/agent-java-sdk/blob/fa6c7b65124f1346f815b3b73eb8a7729466c3dc/WEBHOOKS.md).
+That documentation update did not publish a new SDK artifact.
 
 Sources: [tagged README](https://github.com/6mm-com/agent-java-sdk/blob/54aa3c1/README.md),
 [partner integration contract](https://github.com/6mm-com/agent-java-sdk/blob/54aa3c1/docs/merchant-integration.md),
@@ -168,6 +171,12 @@ the job before browser installation. CI installs Chromium Headless Shell and Web
 
 `fern/support-widget.js` loads the SaaS SDK from `https://widget.chatvow.com/widget/widget.js` using the 6MM tenant's public `data-app-key`. This is a public tenant identifier, not a signing secret. If the key changes, update the loader and its assertion in `scripts/check-widget-sync.mjs` together.
 
+The SDK owns the launcher. If the script fails to download, the site offers a
+localized contact link and a retry button. After 12 seconds without a launcher,
+the contact link is also available during a slow load. Only a confirmed failure
+enables a second request. The fallback disappears when the launcher mounts.
+The in-panel retry handles iframe failures separately.
+
 The tenant's website allowlist must include `https://docs.6mm.com` and, when used, the fixed Fern host `https://6mm.docs.buildwithfern.com`. Other preview domains are not implicitly allowed.
 
 The documentation site uses anonymous visitor access. Never embed identity-signing secrets or administrator passwords. The loader preserves bidirectional language and light/dark theme synchronization, with English as the fallback for unsupported widget languages.
@@ -220,7 +229,7 @@ documentation, downloads, or brand materials.
 
 ## Local prediction content review
 
-The Prediction section adds 17 pages across all 20 configured languages.
+The Prediction section contains 17 pages in each of the 20 configured languages.
 English and Simplified Chinese are authored together; Traditional Chinese is converted from the Chinese draft, and the other 17 locales use
 machine-assisted translation and need native-language editorial review before release.
 Review the business-rule checklist in `docs/prediction-content-review.md` before publication.

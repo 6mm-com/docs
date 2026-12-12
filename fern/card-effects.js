@@ -19,7 +19,6 @@
   var pointer = null;
   var frame = 0;
   var scanFrame = 0;
-  var radius = 300;
   var observedBody = null;
   var bodyObserver = null;
   var measuredRects = [];
@@ -52,18 +51,25 @@
     var group = card.closest(groupSelector) || card;
     var className = effectClass === "sixmm-language-option-effect" ? effectClass : "sixmm-content-card";
     if (!card.classList.contains(className)) card.classList.add(className);
-    if (!groups.has(group)) groups.set(group, []);
     var cards = groups.get(group);
-    if (cards.indexOf(card) === -1) cards.push(card);
+    if (!cards) groups.set(group, [card]);
+    else if (cards.indexOf(card) === -1) cards.push(card);
   }
 
   function scan() {
     scanFrame = 0;
-    groups.forEach(function (_, group) {
+    groups.forEach(function (cards, group) {
       if (!group.isConnected) {
         if (activeGroup === group) reset();
         groups.delete(group);
+        return;
       }
+      // Compact surviving groups before registering newly discovered cards.
+      var count = 0;
+      for (var index = 0; index < cards.length; index++) {
+        if (cards[index].isConnected) cards[count++] = cards[index];
+      }
+      cards.length = count;
     });
     document.querySelectorAll("article").forEach(function (article) {
       article.querySelectorAll(cardSelector).forEach(function (card) {
@@ -75,14 +81,6 @@
     // Only the footer's page-switching cards opt in; feedback and edit controls do not.
     document.querySelectorAll(footerCardSelector).forEach(register);
     document.querySelectorAll(languageOptionSelector).forEach(function (option) { register(option, "sixmm-language-option-effect"); });
-    groups.forEach(function (cards) {
-      // Compact private group lists without allocating replacements on every scan.
-      var count = 0;
-      for (var index = 0; index < cards.length; index++) {
-        if (cards[index].isConnected) cards[count++] = cards[index];
-      }
-      cards.length = count;
-    });
   }
 
   function scheduleScan() {
@@ -92,7 +90,9 @@
   function render() {
     frame = 0;
     if (!pointer || !activeGroup || !enabled()) return;
-    var glowRadius = activeGroup.matches(languageGroups) ? 160 : radius;
+    var glowRadius = activeGroup.matches(languageGroups) ? 160 : 300;
+    var near = glowRadius * 0.5;
+    var far = glowRadius * 0.75;
     var cards = groups.get(activeGroup) || [];
     // Measure the whole group before style writes can invalidate its geometry.
     measuredRects.length = cards.length;
@@ -102,20 +102,20 @@
     cards.forEach(function (card, index) {
       var rect = measuredRects[index];
       if (!rect.width || !rect.height) return;
-      var distance = Math.max(0, Math.hypot(
-        pointer.x - rect.left - rect.width / 2,
-        pointer.y - rect.top - rect.height / 2
-      ) - Math.max(rect.width, rect.height) / 2);
-      var near = glowRadius * 0.5;
-      var far = glowRadius * 0.75;
-      var intensity = (distance <= near ? 1 : Math.max(0, (far - distance) / (far - near))).toFixed(3);
+      var x = pointer.x - rect.left;
+      var y = pointer.y - rect.top;
+      var distance = Math.hypot(x - rect.width / 2, y - rect.height / 2)
+        - Math.max(rect.width, rect.height) / 2;
+      // Only cards in the transition band need a new decimal string.
+      var intensity = distance <= near ? "1.000" :
+        distance >= far ? darkIntensity : ((far - distance) / (far - near)).toFixed(3);
       var previous = lastIntensity.get(card);
       // An untouched card is already transparent in CSS. Previously lit cards
       // still follow the pointer at zero target opacity while their glow fades.
       if (previous === undefined && intensity === darkIntensity) return;
       var style = card.style;
-      style.setProperty("--sixmm-card-x", (pointer.x - rect.left) + "px");
-      style.setProperty("--sixmm-card-y", (pointer.y - rect.top) + "px");
+      style.setProperty("--sixmm-card-x", x + "px");
+      style.setProperty("--sixmm-card-y", y + "px");
       if (previous !== intensity) {
         style.setProperty("--sixmm-card-intensity", intensity);
         lastIntensity.set(card, intensity);
@@ -142,15 +142,20 @@
   }
 
   function containsTarget(nodes, selector) {
-    return Array.prototype.some.call(nodes, function (node) {
-      return node.nodeType === 1 && (node.matches(selector) || node.querySelector(selector));
-    });
+    for (var i = 0; i < nodes.length; i++) {
+      var node = nodes[i];
+      if (node.nodeType !== 1) continue;
+      if (node.matches(selector) || (node.firstElementChild && node.querySelector(selector))) return true;
+    }
+    return false;
   }
 
   function observeBody() {
     if (observedBody === document.body) return;
     if (bodyObserver) bodyObserver.disconnect();
     else bodyObserver = new MutationObserver(function (records) {
+      // A queued scan already covers all changes up to the next frame.
+      if (scanFrame) return;
       // Search results, support messages and ordinary article markup do not
       // change effect targets. Inspect only changed subtrees before scheduling
       // a full scan. Removed targets retain their effect class even after losing

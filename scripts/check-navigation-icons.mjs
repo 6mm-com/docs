@@ -6,29 +6,27 @@ import { parse } from "yaml";
 
 const scriptPath = realpathSync(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(path.dirname(scriptPath), "..");
-const iconFamilies = new Set(["fa-duotone", "fa-brands", "fa-solid", "fa-regular", "fa-light", "fa-thin"]);
+const iconClasses = /^\s*fa-(?:duotone|brands|solid|regular|light|thin)\s+(fa-[a-z0-9-]+)\s*$/;
 
 // Translation overlays inherit icons by position, just as they inherit paths.
 // Reject shape changes rather than silently dropping or misaligning pages.
 export function mergeNavigationOverlay(base, overlay, location = "navigation") {
   if (overlay === undefined) return base;
+  if (!base || typeof base !== "object") return overlay;
   if (Array.isArray(base)) {
     if (!Array.isArray(overlay) || base.length !== overlay.length) {
       throw new Error(`${location}: translation navigation shape differs from the source`);
     }
     return base.map((item, index) => mergeNavigationOverlay(item, overlay[index], `${location}[${index}]`));
   }
-  if (base && typeof base === "object") {
-    if (!overlay || typeof overlay !== "object" || Array.isArray(overlay)) {
-      throw new Error(`${location}: expected a translation navigation object`);
-    }
-    const merged = { ...base };
-    for (const [key, value] of Object.entries(overlay)) {
-      merged[key] = mergeNavigationOverlay(base[key], value, `${location}.${key}`);
-    }
-    return merged;
+  if (!overlay || typeof overlay !== "object" || Array.isArray(overlay)) {
+    throw new Error(`${location}: expected a translation navigation object`);
   }
-  return overlay;
+  const merged = { ...base };
+  for (const key of Object.keys(overlay)) {
+    merged[key] = mergeNavigationOverlay(base[key], overlay[key], `${location}.${key}`);
+  }
+  return merged;
 }
 
 export function inspectNavigationIcons(navigation) {
@@ -44,31 +42,27 @@ export function inspectNavigationIcons(navigation) {
     }
     if (!tabs.has(tab)) tabs.set(tab, new Map());
     const seen = tabs.get(tab);
-    function visit(nodes, sections = []) {
-      for (const node of nodes ?? []) {
-        const sectionPath = node.section ? [...sections, node.section] : sections;
+    function visit(nodes, parent) {
+      for (const node of nodes) {
+        const section = node.section ? `${parent} / ${node.section}` : parent;
         if (node.page) {
           pageCount++;
-          const label = [tab, ...sectionPath, node.page].join(" / ");
-          const classes = typeof node.icon === "string" ? node.icon.trim().split(/\s+/) : [];
-          if (classes.length !== 2 || !iconFamilies.has(classes[0]) || !/^fa-[a-z0-9-]+$/.test(classes[1])) {
+          const label = `${section} / ${node.page}`;
+          // Families and weights do not distinguish repeated glyphs.
+          const glyph = typeof node.icon === "string" && iconClasses.exec(node.icon)?.[1];
+          if (!glyph) {
             errors.push(`${label}: missing or invalid Font Awesome icon; use a family and one glyph, e.g. fa-duotone fa-book-open`);
+          } else if (seen.has(glyph)) {
+            errors.push(`${label}: duplicate ${glyph}; already used by ${seen.get(glyph)}`);
           } else {
-            // Compare the glyph, not the complete CSS class string: a different
-            // Font Awesome weight/family does not make the same glyph unique.
-            const glyph = classes[1];
-            if (seen.has(glyph)) {
-              errors.push(`${label}: duplicate ${glyph}; already used by ${seen.get(glyph)}`);
-            } else {
-              seen.set(glyph, label);
-            }
+            seen.set(glyph, label);
           }
         }
-        visit(node.contents, sectionPath);
-        visit(node.layout, sectionPath);
+        if (node.contents != null) visit(node.contents, section);
+        if (node.layout != null) visit(node.layout, section);
       }
     }
-    visit(item.layout);
+    if (item.layout != null) visit(item.layout, tab);
   }
   return { errors, tabCount: tabs.size, pageCount };
 }

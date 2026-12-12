@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readAsset } from './assets.mjs';
+import { frames } from './performance-metrics.mjs';
 import { parse } from 'yaml';
 import { locales } from '../../scripts/locale-config.mjs';
 
-const fern = new URL('../../fern/', import.meta.url);
-const config = parse(await readFile(new URL('docs.yml', fern), 'utf8'));
+const config = parse(await readAsset('docs.yml'));
 const strategies = ['beforeInteractive', 'afterInteractive', 'lazyOnload'];
 for (const { path, strategy } of config.js) {
   assert.ok(strategies.includes(strategy), `Unsupported script strategy ${strategy}: ${path}`);
 }
 const scripts = await Promise.all(strategies
   .flatMap(strategy => config.js.filter(script => script.strategy === strategy))
-  .map(({ path }) => readFile(new URL(path, fern), 'utf8')));
-const css = await readFile(new URL('styles.css', fern), 'utf8');
+  .map(({ path }) => readAsset(path)));
+const css = await readAsset('styles.css');
 export const origin = 'https://docs-regression.test';
 export { locales };
 
@@ -25,10 +25,22 @@ const defaultMarkup = `
   <main><article><h1 id="section">Guide</h1></article></main>
   <div class="fern-language-dropdown-content"><div class="fern-language-selector-radio-group"></div></div>`;
 
-export async function flush(page) {
-  await page.evaluate(async () => {
-    for (let i = 0; i < 4; i++) await new Promise(resolve => requestAnimationFrame(resolve));
-  });
+export function flush(page) {
+  return frames(page, 4);
+}
+
+// Isolated script checks supply their own HTML and control when scripts run.
+// In particular, inline scripts must still execute during document parsing.
+export async function withDocument(browser, { body, pathname = '/guide', script }, exercise) {
+  const page = await browser.newPage();
+  try {
+    await page.route(origin + '/**', route => route.fulfill({ contentType: 'text/html', body }));
+    await page.goto(origin + pathname);
+    if (script) await page.addScriptTag({ content: await readAsset(script) });
+    await exercise(page);
+  } finally {
+    await page.close();
+  }
 }
 
 // Fern routing/theme state and the external customer-support SDK are simulated.

@@ -1,8 +1,8 @@
 import { spawn } from "node:child_process";
 import { constants } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+import { projectRoot as root } from "./documentation-config.mjs";
+
 const args = [...new Set(process.argv.slice(2))];
 if (args.some((argument) => !/^--(?:port|backend-port)=/.test(argument))) {
   throw new Error("Unknown argument; use --port=3010 and --backend-port=3011");

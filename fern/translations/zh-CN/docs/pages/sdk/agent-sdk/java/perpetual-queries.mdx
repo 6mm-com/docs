@@ -7,7 +7,7 @@ canonical-url: https://docs.6mm.com/zh-CN/sdk/agent-sdk/java/perpetual-queries
 
 本文对应 **Agent Java SDK `v0.3.0`**、Java 8+ 与该标签的公开契约。示例在合作方后端运行；先按[快速开始](/zh-CN/sdk/agent-sdk/java/quick-start)初始化 `client`。
 
-<span data-sixmm-canonical-anchor="示例前提" aria-hidden="true"></span>
+<span id="example-prerequisites" data-sixmm-canonical-anchor="example-prerequisites" aria-hidden="true"></span>
 
 ## 示例前提
 
@@ -19,11 +19,11 @@ import com.sixmm.agent.model.*;
 import java.util.*;
 ```
 
-<span data-sixmm-canonical-anchor="查询永续合约数据" aria-hidden="true"></span>
+<span id="query-perpetual-contract-data" data-sixmm-canonical-anchor="query-perpetual-contract-data" aria-hidden="true"></span>
 
 ## 查询永续合约数据
 
-<span data-sixmm-canonical-anchor="六类接口与-java-方法" aria-hidden="true"></span>
+<span id="six-types-of-interfaces-and-java-methods" data-sixmm-canonical-anchor="six-types-of-interfaces-and-java-methods" aria-hidden="true"></span>
 
 ### 六类接口与 Java 方法
 
@@ -44,7 +44,7 @@ import java.util.*;
 
 委托查询必传 `orderCategory=NORMAL` 或 `CONDITIONAL`。普通委托使用 `orderId`，条件委托使用 `conditionId`，不能跨类别混用。条件单与其触发生成的普通委托分别按实体处理。
 
-<span data-sixmm-canonical-anchor="过滤条件" aria-hidden="true"></span>
+<span id="filter-conditions" data-sixmm-canonical-anchor="filter-conditions" aria-hidden="true"></span>
 
 ### 过滤条件
 
@@ -61,7 +61,7 @@ import java.util.*;
 
 `limit` 默认 500，范围 1～1000；页大小不保证每次返回相同数量。六接口当前共享每商户 2 次/秒、突发 4 次的查询额度，实例内每商户并发上限 2。商户侧使用统一队列，建议从顺序分页和较小历史窗口开始。
 
-<span data-sixmm-canonical-anchor="java-查询示例" aria-hidden="true"></span>
+<span id="java-query-examples" data-sixmm-canonical-anchor="java-query-examples" aria-hidden="true"></span>
 
 ### Java 查询示例
 
@@ -103,7 +103,7 @@ while (true) {
 }
 ```
 
-<span data-sixmm-canonical-anchor="返回结构与保存规则" aria-hidden="true"></span>
+<span id="return-structure-and-saving-rules" data-sixmm-canonical-anchor="return-structure-and-saving-rules" aria-hidden="true"></span>
 
 ### 返回结构与保存规则
 
@@ -129,7 +129,7 @@ while (true) {
 
 游标是一次查询的分页位置，不是可靠增量订阅，也不保证跨页原子快照。当前游标从首轮生成起有效 24 小时；后续分页保留相同商户、资源、玩家集合和过滤条件。历史拉取固定窗口，重复拉取时幂等覆盖；当前委托/持仓重新查询后刷新状态。需要实时界面时使用平台前端的数据机制，不能把轮询六接口当作高频行情接口。
 
-<span data-sixmm-canonical-anchor="错误与恢复" aria-hidden="true"></span>
+<span id="errors-and-recovery" data-sixmm-canonical-anchor="errors-and-recovery" aria-hidden="true"></span>
 
 ### 错误与恢复
 
@@ -148,7 +148,7 @@ HTTP 成功不代表业务成功，必须检查 `code`。Java SDK 会以 `AgentA
 限流、超时或暂时故障后保留原失败页的 `cursor` 和所有筛选条件；每次重新调用 SDK 会生成新 `timestamp`、`nonce`、`sign`。不能直接跳到下一页，也不能把故障当作空结果。SDK 不负责自动重试资金业务。
 
 
-<span data-sixmm-canonical-anchor="公共响应与分页" aria-hidden="true"></span>
+<span id="common-response-and-pagination" data-sixmm-canonical-anchor="common-response-and-pagination" aria-hidden="true"></span>
 
 ## 公共响应与分页
 
@@ -181,7 +181,7 @@ HTTP 成功不代表业务成功，必须检查 `code`。Java SDK 会以 `AgentA
 同一个 `ledgerId` 可以拆出手续费、盈亏等多条明细；按 ledgerId 去重会丢数据。不同资源的 ID 不能混用。分页和字段保存规则见接入指南相关指南。
 
 
-<span data-sixmm-canonical-anchor="类型单位与缺省行为" aria-hidden="true"></span>
+<span id="types-units-and-omitted-fields" data-sixmm-canonical-anchor="types-units-and-omitted-fields" aria-hidden="true"></span>
 
 ## 类型、单位与缺省行为
 
@@ -193,7 +193,7 @@ HTTP 成功不代表业务成功，必须检查 `code`。Java SDK 会以 `AgentA
 - 下表“当前提供”指读取逻辑具有字段来源；可选字段仍可能因没有值而省略。模型里存在的字段不保证每个接口都会填充。
 
 
-<span data-sixmm-canonical-anchor="状态与保证金模式的区别" aria-hidden="true"></span>
+<span id="the-difference-between-status-and-margin-mode" data-sixmm-canonical-anchor="the-difference-between-status-and-margin-mode" aria-hidden="true"></span>
 
 ## 状态与保证金模式的区别
 
@@ -211,7 +211,7 @@ HTTP 成功不代表业务成功，必须检查 `code`。Java SDK 会以 `AgentA
 条件委托 marginMode 返回 CROSS / ISOLATED；历史普通委托及持仓目前返回 "1" / "2"，分别为全仓/逐仓。当前普通委托不提供 marginMode。商户可以在自己的展示层按资源归一化，原始值仍需保存。
 
 
-<span data-sixmm-canonical-anchor="模型中声明但本次查询不提供的字段" aria-hidden="true"></span>
+<span id="fields-declared-in-the-model-but-not-provided-in-this-query" data-sixmm-canonical-anchor="fields-declared-in-the-model-but-not-provided-in-this-query" aria-hidden="true"></span>
 
 ## 模型中声明但本次查询不提供的字段
 
@@ -230,7 +230,7 @@ HTTP 成功不代表业务成功，必须检查 `code`。Java SDK 会以 `AgentA
 
 实际字段适用范围以上述各资源表为准；平台更新字段或枚举时，按新的接口说明和 SDK 版本适配。
 
-<span data-sixmm-canonical-anchor="来源与相关指南" aria-hidden="true"></span>
+<span id="source-and-related-guides" data-sixmm-canonical-anchor="source-and-related-guides" aria-hidden="true"></span>
 
 ## 来源与相关指南
 

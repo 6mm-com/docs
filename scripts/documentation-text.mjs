@@ -9,15 +9,23 @@ export function frontmatter(content) {
   return result;
 }
 
-const internalLinkPatterns = [
-  /\bhref=["'](\/[^"']+)["']/g,
-  /\]\((\/[^)\s]+)[^)]*\)/g,
-];
-
 export function internalDestinations(content) {
   const destinations = [];
-  for (const pattern of internalLinkPatterns) {
-    for (const match of content.matchAll(pattern)) destinations.push(match[1]);
+  // Keep href targets before Markdown links, including duplicates, for repair output.
+  if (content.includes("href=")) {
+    for (const match of content.matchAll(/\bhref=["'](\/[^"']+)["']/g)) destinations.push(match[1]);
+  }
+  if (content.includes("](/")) {
+    for (const match of content.matchAll(/\]\((\/[^)\s]+)[^)]*\)/g)) destinations.push(match[1]);
   }
   return destinations;
+}
+
+// Prediction examples use whole USDT amounts. Normalize thousands separators
+// across locales while preserving signs, repeated values and the order of cells.
+export function predictionAmounts(content) {
+  return Array.from(
+    content.matchAll(/([+−-]?\d+(?:[.,\u00a0\u202f ]\d{3})*)[ \u00a0\u202f]*USDT/g),
+    ([, amount]) => amount.replace(/[.,\u00a0\u202f ]/g, "").replace("−", "-"),
+  );
 }

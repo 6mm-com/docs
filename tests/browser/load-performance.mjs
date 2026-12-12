@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { frames } from './performance-metrics.mjs';
 
 // Cold desktop loads of the public site; kept out of offline CI and regression.
 const origin = 'https://docs.6mm.com';
@@ -53,9 +54,7 @@ try {
       await session.send('Network.setCacheDisabled', { cacheDisabled: true });
       const response = await page.goto(url.href, { waitUntil: 'load' });
       assert.equal(response?.status(), 200);
-      await page.evaluate(async () => {
-        for (let i = 0; i < 90; i++) await new Promise(requestAnimationFrame);
-      });
+      await frames(page, 90);
       const navigation = await page.evaluate(() => {
         const nav = performance.getEntriesByType('navigation')[0];
         return {
@@ -65,31 +64,31 @@ try {
             .map(link => link.pathname).slice(0, 10),
         };
       });
+      const completed = [];
       const bytes = {}, summarize = ({ url, type, initiator, bytes }) => ({
-        path: new URL(url).pathname, type, via: initiator.startsWith('https://') ? new URL(initiator).pathname : initiator, bytes,
+        path: url.pathname, type, via: initiator.startsWith('https://') ? new URL(initiator).pathname : initiator, bytes,
       });
       for (const request of requests.values()) {
-        const host = new URL(request.url).hostname;
-        const key = `${host} ${request.type}`;
+        const url = new URL(request.url);
+        const key = `${url.hostname} ${request.type}`;
         bytes[key] = (bytes[key] || 0) + (request.bytes || 0);
+        if (request.bytes > 0) completed.push({ ...request, url });
       }
-      const completed = [...requests.values()].filter(request => request.bytes > 0);
       console.log(path, JSON.stringify(navigation));
       console.log('transfer bytes:', JSON.stringify(bytes));
       const widget = completed.find(request => request.widgetTiming);
       if (widget) console.log(useWidgetHint ? 'widget (preconnect):' : 'widget:', JSON.stringify(widget.widgetTiming));
       console.log('largest:', JSON.stringify(completed.sort((a, b) => b.bytes - a.bytes).slice(0, 8).map(summarize)));
-      const htmlFetches = completed.filter(request => {
-        const resource = new URL(request.url);
-        return resource.origin === origin && ['Fetch', 'Other'].includes(request.type) &&
-          !/^\/(?:_astro|_fern-files|api)\b/.test(resource.pathname);
-      }).map(summarize);
+      const htmlFetches = completed.filter(({ url, type }) =>
+        url.origin === origin && ['Fetch', 'Other'].includes(type) &&
+        !/^\/(?:_astro|_fern-files|api)\b/.test(url.pathname)).map(summarize);
       console.log('same-origin HTML fetches:', JSON.stringify(htmlFetches));
       if (htmlFetches.length) {
         const links = await page.evaluate(({ html, paths }) => {
           const source = new DOMParser().parseFromString(html, 'text/html');
+          const fetched = new Set(paths);
           return [...source.querySelectorAll('a[href]')].filter(link =>
-            paths.includes(new URL(link.getAttribute('href'), location.href).pathname)).map(link => ({
+            fetched.has(new URL(link.getAttribute('href'), location.href).pathname)).map(link => ({
             href: link.getAttribute('href'), prefetch: link.getAttribute('data-astro-prefetch'),
             area: ['#fern-sidebar-static', 'article', 'nav'].find(selector => link.closest(selector)),
             island: link.closest('astro-island')?.getAttribute('component-url'),

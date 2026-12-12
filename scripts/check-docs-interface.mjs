@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { runInNewContext } from "node:vm";
+import { readBrowserScript } from "./test-browser-host.mjs";
 
-const script = await readFile(new URL("../fern/docs-interface.js", import.meta.url), "utf8");
-const hostState = await readFile(new URL("../fern/asset-source/js/host-state.js", import.meta.url), "utf8");
+const [script, hostState] = await Promise.all([
+  readBrowserScript("docs-interface.js"),
+  readBrowserScript("asset-source/js/host-state.js"),
+]);
 const callbacks = [];
 const tasks = [];
 const listeners = {};
-let observerCount = 0;
 const observerCallbacks = [];
 let fullWalks = 0;
 let labelIndexWrites = 0;
@@ -31,12 +31,11 @@ const nodes = [
 ];
 const attributes = new Map([["aria-label", "Search"]]);
 const input = {
-  classList: { contains: () => false },
   closest: hydratedAncestor,
   getAttribute: (name) => attributes.get(name) ?? null,
   setAttribute: (name, value) => attributes.set(name, value),
 };
-const uiRoot = { isConnected: true, classList: { contains: () => false }, closest: hydratedAncestor, querySelectorAll: () => [input], getAttribute: () => null };
+const uiRoot = { isConnected: true, closest: hydratedAncestor, querySelectorAll: () => [input], getAttribute: () => null };
 let disabled = "true";
 const window = {
   location: { pathname: "/ar/prediction/overview" },
@@ -46,7 +45,7 @@ const window = {
   addEventListener: (name, callback) => { listeners[name] = callback; },
 };
 const document = {
-  readyState: "complete", documentElement: { lang:"ar" }, body: {},
+  readyState: "complete", documentElement: {},
   getElementById: () => ({ getAttribute: () => disabled }),
   querySelectorAll: (selector) => {
     if (selector.startsWith('#fern-header')) { fullWalks++; return [uiRoot]; }
@@ -64,7 +63,7 @@ const sandbox = {
     set(key, value) { labelIndexWrites++; return super.set(key, value); }
   },
   MutationObserver: class {
-    constructor(callback) { observerCount++; observerCallbacks.push(callback); }
+    constructor(callback) { observerCallbacks.push(callback); }
     observe() {} disconnect() {}
   },
 };
@@ -75,8 +74,13 @@ function flush() {
     while (tasks.length) tasks.shift()();
   }
 }
-runInNewContext(hostState, sandbox);
-runInNewContext(script, sandbox);
+function loadPage(pathname) {
+  window.location.pathname = pathname;
+  listeners["astro:page-load"]();
+  flush();
+}
+hostState.runInNewContext(sandbox);
+script.runInNewContext(sandbox);
 flush();
 assert.equal(labelIndexWrites, 0, "Do not index all languages on the initial, not-ready pass");
 assert.equal(nodes[0].nodeValue, "Search", "Do not mutate text while React hydration is pending");
@@ -107,40 +111,47 @@ assert.equal(heading.dataset.sixmmAnchorTarget, undefined);
 assert.equal(sectionHref, "#" + encodeURIComponent(heading.id), "Keep Fern's native TOC markup and click handlers unchanged");
 assert.equal(link.href, "https://github.com/6mm-com/docs/blob/main/fern/translations/ar/docs/pages/prediction/overview.mdx?plain=1");
 for (const [prefix, expected] of [["zh-CN", "translations/zh-CN/"], ["ja", "translations/ja/"], ["", ""]]) {
-  window.location.pathname = "/" + (prefix ? prefix + "/" : "") + "prediction/overview";
-  listeners["astro:page-load"]();
-  flush();
+  loadPage("/" + (prefix ? prefix + "/" : "") + "prediction/overview");
   assert.equal(link.href, "https://github.com/6mm-com/docs/blob/main/fern/" + expected + "docs/pages/prediction/overview.mdx?plain=1");
 }
-runInNewContext(script, sandbox);
-assert.equal(observerCount, 2, 'Keep one scoped UI observer and one portal discovery observer');
-window.location.pathname = '/zh-CN/sdk/overview';
-listeners['astro:page-load'](); flush();
+script.runInNewContext(sandbox);
+assert.equal(observerCallbacks.length, 2, 'Keep one scoped UI observer and one portal discovery observer');
+loadPage('/zh-CN/sdk/overview');
 assert.equal(nodes[0].nodeValue, '搜索', 'Cross-locale navigation updates previously localized labels');
 assert.equal(nodes[2].nodeValue, 'Search', 'Article text is never translated by the UI bridge');
-window.location.pathname = '/sdk/overview';
-listeners['astro:page-load'](); flush();
+loadPage('/sdk/overview');
 assert.equal(nodes[0].nodeValue, 'Search', 'Returning to English must restore labels');
 for (const label of ['编辑此页面', '在仪表板中编辑']) {
   nodes[4].nodeValue = label;
-  window.location.pathname = '/sdk/overview';
-  listeners['astro:page-load'](); flush();
+  loadPage('/sdk/overview');
   assert.equal(nodes[4].nodeValue, 'Edit this page', 'Both edit label variants remain localized after hydration');
 }
 nodes.push({ nodeValue: 'Light', parentElement: { closest: hydratedAncestor } });
 window.__sixmmDocsLocales.push({ code: 'de' }, { code: 'id' }, { code: 'uk' }, { code: 'vi' });
-window.location.pathname = '/de/sdk/overview'; listeners['astro:page-load'](); flush();
+loadPage('/de/sdk/overview');
 assert.equal(nodes.at(-1).nodeValue, 'Hell', 'Hydrated theme controls use the selected locale');
-window.location.pathname = '/sdk/overview'; listeners['astro:page-load'](); flush();
+loadPage('/sdk/overview');
 assert.equal(nodes.at(-1).nodeValue, 'Light', 'Returning to English restores hydrated theme labels');
 for (const [lang, expected] of [['id', 'Asisten'], ['uk', 'Помічник'], ['vi', 'Trợ lý']]) {
   nodes[1].nodeValue = 'Assistant';
-  window.location.pathname = '/' + lang + '/sdk/overview'; listeners['astro:page-load'](); flush();
+  loadPage('/' + lang + '/sdk/overview');
   assert.equal(nodes[1].nodeValue, expected);
 }
 const previousWalks = fullWalks;
 nodes[0].nodeValue = 'Search';
-observerCallbacks[0]([{ target: { nodeType: 1, closest: selector => selector.includes('#fern-header') ? uiRoot : null } }]); flush();
+let rootLookups = 0;
+const control = {
+  nodeType: 1,
+  closest(selector) {
+    if (!selector.includes('#fern-header')) return null;
+    rootLookups++;
+    return uiRoot;
+  },
+};
+const mutations = [{ target: control }, { target: { nodeType: 3, parentElement: control } }];
+observerCallbacks[0](mutations);
+flush();
+assert.equal(rootLookups, 1, 'Adjacent attribute and text changes share the same root lookup');
 assert.equal(fullWalks, previousWalks, 'A changed control must not trigger another whole-document lookup');
 assert.equal(nodes[0].nodeValue, 'Tìm kiếm');
 const excludedElement = { nodeType: 1, closest: selector => selector.startsWith('pre,') ? {} : uiRoot };
@@ -149,10 +160,22 @@ observerCallbacks[0]([
   { target: { nodeType: 3, parentElement: excludedElement } },
 ]);
 assert.equal(callbacks.length, 0, 'Changes within excluded content must not schedule a UI translation pass');
+const leaf = {
+  nodeType: 1, firstElementChild: null, matches: () => false,
+  querySelector: () => assert.fail('Leaf nodes cannot contain controls'),
+};
+observerCallbacks[1]([{ addedNodes: [leaf, { nodeType: 3 }] }, { addedNodes: [] }]);
+assert.equal(callbacks.length, 0);
+const branch = { ...leaf, firstElementChild: uiRoot, querySelector: () => uiRoot };
+observerCallbacks[1]([{ addedNodes: [leaf, branch] }]);
+assert.equal(callbacks.length, 1, 'Nested controls must schedule a full pass');
+flush();
 const beforeLocaleWalks = fullWalks;
 window.location.pathname = '/zh-CN/sdk/overview';
 listeners['astro:page-load']();
-observerCallbacks[0]([{ target: { nodeType: 1, closest: selector => selector.includes('#fern-header') ? uiRoot : null } }]);
+observerCallbacks[0](mutations);
+observerCallbacks[1]([{ addedNodes: [{ ...leaf, matches: () => assert.fail('Full sync already covers new controls') }] }]);
+assert.equal(rootLookups, 1, 'A queued full sync already covers the changed control');
 flush();
 assert.ok(fullWalks > beforeLocaleWalks, 'A control mutation cannot downgrade a pending full locale update');
 assert.equal(nodes[0].nodeValue, '搜索');

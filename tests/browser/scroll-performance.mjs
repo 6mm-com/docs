@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { elapsedMs, frames, medianMetrics, readDurations } from './performance-metrics.mjs';
 import { readScopedTocCss, sampleTocMotion } from './toc.mjs';
 
 // Profile rendered public pages with real wheel input. No timing thresholds or
@@ -72,25 +73,20 @@ try {
           if (probeTocScope) await setTocScope(page, variant === 'toc-motion-scoped');
           await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
           await frames(page, 8);
-          const before = await metrics(cdp);
+          const before = await readDurations(cdp);
           await cdp.send('Profiler.start');
           const end = await sweep(page);
           const { profile } = await cdp.send('Profiler.stop');
-          const after = await metrics(cdp);
+          const after = await readDurations(cdp);
           assert.ok(end > 2000, `Wheel input reached only ${end}px`);
-          const delta = key => (after[key] - before[key]) * 1000;
           samples.get(variant).push({
-            wheelEnd: end, taskMs: delta('TaskDuration'), scriptMs: delta('ScriptDuration'),
-            styleMs: delta('RecalcStyleDuration'), layoutMs: delta('LayoutDuration'),
-            ...sampleScripts(profile),
+            wheelEnd: end, ...elapsedMs(before, after), ...sampleScripts(profile),
           });
         }
       }
       for (const [variant, rows] of samples) {
         console.log(variant, 'samples:', JSON.stringify(rows));
-        console.log(variant, 'median:', JSON.stringify(Object.fromEntries(Object.keys(rows[0]).map(key => [
-          key, rows.map(row => row[key]).sort((a, b) => a - b)[1],
-        ]))));
+        console.log(variant, 'median:', JSON.stringify(medianMetrics(rows)));
       }
       if (probeArticleRules) await setUnusedArticleRules(page, false);
       if (probeTocMotion) await setTocMotion(page, false);
@@ -121,16 +117,6 @@ async function sweep(page) {
   }
   await frames(page, 4);
   return page.evaluate(() => scrollY);
-}
-
-async function frames(page, count) {
-  await page.evaluate(async count => {
-    for (let i = 0; i < count; i++) await new Promise(requestAnimationFrame);
-  }, count);
-}
-
-async function metrics(cdp) {
-  return Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(({ name, value }) => [name, value]));
 }
 
 async function setUnusedArticleRules(page, disable) {

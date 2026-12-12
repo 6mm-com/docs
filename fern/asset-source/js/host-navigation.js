@@ -2,30 +2,25 @@ function createHostNavigation(locales) {
   var cancelLocaleWait = null;
   var themeNavigationId = 0;
 
-  function waitForTheme(resolveValue) {
+  function waitForHostChange(ready, timeout, observe) {
     return new Promise(function (resolve) {
-      var initial = resolveValue();
-      if (initial) { resolve(initial); return; }
-      var finished = false;
+      if (ready()) { resolve(true); return; }
       var observer = new MutationObserver(check);
-      var timer = window.setTimeout(function () {
-        finish(null);
-      }, 2500);
-
-      function finish(value) {
-        if (finished) return;
-        finished = true;
-        observer.disconnect();
-        window.clearTimeout(timer);
-        resolve(value);
-      }
+      var timer = window.setTimeout(cancel, timeout);
+      var cleanup = observe(observer, check, cancel);
 
       function check() {
-        var value = resolveValue();
-        if (value) finish(value);
+        if (ready()) finish(true);
       }
-
-      observer.observe(document.documentElement, { attributeFilter: ["class", "data-theme"] });
+      function cancel() { finish(false); }
+      function finish(result) {
+        if (!observer) return;
+        observer.disconnect();
+        observer = null;
+        window.clearTimeout(timer);
+        if (cleanup) cleanup();
+        resolve(result);
+      }
     });
   }
 
@@ -41,18 +36,14 @@ function createHostNavigation(locales) {
     return localeForSegment(firstPathSegment(pathname));
   }
 
-  function currentDocsLocale() {
-    return localeForPathname(window.location.pathname);
-  }
-
   function currentRoute() {
-    var segments = window.location.pathname.split("/").filter(Boolean);
-    var locale = localeForSegment(segments[0] || "");
-    if (locale) segments.shift();
-    return {
-      locale: locale,
-      pagePath: segments.length ? "/" + segments.join("/") : "/",
-    };
+    var path = window.location.pathname;
+    if (!path.startsWith("/")) path = "/" + path;
+    if (path.includes("//")) path = path.replace(/\/{2,}/g, "/");
+    var locale = localeForPathname(path);
+    if (locale) path = path.slice(locale.length + 1);
+    if (path.endsWith("/")) path = path.slice(0, -1);
+    return { locale: locale, pagePath: path || "/" };
   }
 
   function localizedPath(locale, pagePath) {
@@ -73,14 +64,11 @@ function createHostNavigation(locales) {
   }
 
   function waitForLocale(pathname, previousArticle, previousText) {
-    return new Promise(function (resolve) {
-      function arrived() {
-        return window.location.pathname === pathname && pageContentChanged(previousArticle, previousText);
-      }
-      if (arrived()) { resolve(true); return; }
+    function arrived() {
+      return window.location.pathname === pathname && pageContentChanged(previousArticle, previousText);
+    }
 
-      var observer = new MutationObserver(check);
-      var timer = window.setTimeout(cancel, 15000);
+    return waitForHostChange(arrived, 15000, function (observer, check, cancel) {
       cancelLocaleWait = cancel;
       document.addEventListener("astro:page-load", check);
       // The native router normally signals the commit. The fallback watches
@@ -95,18 +83,10 @@ function createHostNavigation(locales) {
         observer.observe(document.documentElement, { childList: true, subtree: true });
       }
 
-      function check() {
-        if (arrived()) finish(true);
-      }
-      function cancel() { finish(false); }
-      function finish(result) {
-        if (cancelLocaleWait !== cancel) return;
-        cancelLocaleWait = null;
-        observer.disconnect();
-        window.clearTimeout(timer);
+      return function () {
+        if (cancelLocaleWait === cancel) cancelLocaleWait = null;
         document.removeEventListener("astro:page-load", check);
-        resolve(result);
-      }
+      };
     });
   }
 
@@ -118,10 +98,10 @@ function createHostNavigation(locales) {
     ) {
       return false;
     }
-    if (currentDocsLocale() === locale) return true;
+    var route = currentRoute();
+    if (route.locale === locale) return true;
 
     if (cancelLocaleWait) cancelLocaleWait();
-    var route = currentRoute();
     var hash = window.location.hash;
     // Old shared links can still point at a translated alias. Navigate to the
     // canonical section so changing languages preserves that chapter.
@@ -130,7 +110,8 @@ function createHostNavigation(locales) {
         var anchor = document.getElementById(decodeURIComponent(hash.slice(1)));
         var canonical = anchor && (anchor.dataset.sixmmAnchorTarget || anchor.dataset.sixmmCanonicalAnchor);
         if (!canonical && anchor && anchor.previousElementSibling) {
-          canonical = anchor.previousElementSibling.dataset.sixmmCanonicalAnchor;
+          var marker = anchor.previousElementSibling;
+          canonical = marker.dataset.sixmmAnchorTarget || marker.dataset.sixmmCanonicalAnchor;
         }
         if (canonical) hash = "#" + canonical;
       } catch (error) { /* Preserve malformed incoming fragments verbatim. */ }
@@ -181,10 +162,12 @@ function createHostNavigation(locales) {
       return false;
     }
 
-    var changed = await waitForTheme(function () {
-      return readTheme(document.documentElement) === theme ? true : null;
+    var changed = await waitForHostChange(function () {
+      return readTheme(document.documentElement) === theme;
+    }, 2500, function (observer) {
+      observer.observe(document.documentElement, { attributeFilter: ["class", "data-theme"] });
     });
-    return navigationId === themeNavigationId && Boolean(changed);
+    return navigationId === themeNavigationId && changed;
   }
 
   return { currentRoute, localizedPath, localeForPathname, navigateDocsLocale, navigateDocsTheme };

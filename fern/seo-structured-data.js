@@ -3,60 +3,6 @@
   window.__sixmmSeoStructuredData = true;
 
   var siteUrl = "https://docs.6mm.com";
-  var fallbackLocales = [
-    { code: "", htmlLang: "en" },
-    { code: "ja" },
-    { code: "ru" },
-    { code: "es-419" },
-    { code: "it" },
-    { code: "fr" },
-    { code: "de" },
-    { code: "zh-CN" },
-    { code: "zh-TW" },
-    { code: "pt-BR" },
-    { code: "id" },
-    { code: "pl" },
-    { code: "vi" },
-    { code: "uk" },
-    { code: "pt-PT" },
-    { code: "es-ES" },
-    { code: "tr" },
-    { code: "ko" },
-    { code: "el" },
-    { code: "ar" },
-  ];
-  var configuredLocales =
-    window.__sixmmDocsLocales && window.__sixmmDocsLocales.length
-      ? window.__sixmmDocsLocales
-      : fallbackLocales;
-  var localeRoutes = new Map();
-  configuredLocales.forEach(function (locale) {
-    var route = locale.code || "";
-    var key = route.toLowerCase();
-    if (!localeRoutes.has(key)) localeRoutes.set(key, route);
-  });
-  var homeNames = {
-    en: "Home",
-    ja: "ホーム",
-    ru: "Главная",
-    "es-419": "Inicio",
-    it: "Pagina iniziale",
-    fr: "Accueil",
-    de: "Startseite",
-    "zh-CN": "首页",
-    "zh-TW": "首頁",
-    "pt-BR": "Início",
-    id: "Beranda",
-    pl: "Strona główna",
-    vi: "Trang chủ",
-    uk: "Головна",
-    "pt-PT": "Início",
-    "es-ES": "Inicio",
-    ko: "홈",
-    tr: "Ana Sayfa",
-    el: "Αρχική",
-    ar: "الرئيسية",
-  };
   var productBreadcrumbLabels = {
     developerApi: "Developer API",
     restApi: "REST API",
@@ -68,139 +14,146 @@
     phpSdk: "PHP SDK",
   };
 
-  function breadcrumbLabels(solutions, trading, security, resources) {
-    return {
-      solutions: solutions,
-      trading: trading,
-      developerApi: productBreadcrumbLabels.developerApi,
-      restApi: productBreadcrumbLabels.restApi,
-      websocket: productBreadcrumbLabels.websocket,
-      sdk: productBreadcrumbLabels.sdk,
-      tradingWidget: productBreadcrumbLabels.tradingWidget,
-      agentSdk: productBreadcrumbLabels.agentSdk,
-      javaSdk: productBreadcrumbLabels.javaSdk,
-      phpSdk: productBreadcrumbLabels.phpSdk,
-      security: security,
-      resources: resources,
-    };
+  function breadcrumbLabels(home, solutions, trading, security, resources) {
+    return { home, solutions, trading, security, resources };
   }
 
   var breadcrumbLabelsByLocale = {
     en: breadcrumbLabels(
+      "Home",
       "Solutions",
       "Trading",
       "Security & Compliance",
       "Integration & Support",
     ),
     ja: breadcrumbLabels(
+      "ホーム",
       "ソリューション",
       "取引ガイド",
       "セキュリティとコンプライアンス",
       "連携とサポート",
     ),
     ru: breadcrumbLabels(
+      "Главная",
       "Решения",
       "Торговля",
       "Безопасность и соответствие требованиям",
       "Интеграция и поддержка",
     ),
     "es-419": breadcrumbLabels(
+      "Inicio",
       "Soluciones",
       "Operaciones",
       "Seguridad y cumplimiento normativo",
       "Integración y soporte",
     ),
     it: breadcrumbLabels(
+      "Pagina iniziale",
       "Soluzioni",
       "Operatività",
       "Sicurezza e conformità",
       "Integrazione e supporto",
     ),
     fr: breadcrumbLabels(
+      "Accueil",
       "Solutions",
       "Opérations de marché",
       "Sécurité et conformité",
       "Intégration et assistance",
     ),
     de: breadcrumbLabels(
+      "Startseite",
       "Lösungen",
       "Handel",
       "Sicherheit und Compliance",
       "Integration und Support",
     ),
     "zh-CN": breadcrumbLabels(
+      "首页",
       "解决方案",
       "交易指南",
       "安全与合规",
       "集成与支持",
     ),
     "zh-TW": breadcrumbLabels(
+      "首頁",
       "解決方案",
       "交易指南",
       "安全與合規",
       "整合與支援",
     ),
     "pt-BR": breadcrumbLabels(
+      "Início",
       "Soluções",
       "Negociação",
       "Segurança e conformidade",
       "Integração e suporte",
     ),
     id: breadcrumbLabels(
+      "Beranda",
       "Solusi",
       "Perdagangan",
       "Keamanan dan Kepatuhan",
       "Integrasi dan Dukungan",
     ),
     pl: breadcrumbLabels(
+      "Strona główna",
       "Rozwiązania",
       "Handel",
       "Bezpieczeństwo i zgodność",
       "Integracja i wsparcie",
     ),
     vi: breadcrumbLabels(
+      "Trang chủ",
       "Giải pháp",
       "Giao dịch",
       "Bảo mật và tuân thủ",
       "Tích hợp và hỗ trợ",
     ),
     uk: breadcrumbLabels(
+      "Головна",
       "Рішення",
       "Торгівля",
       "Безпека та відповідність вимогам",
       "Інтеграція та підтримка",
     ),
     "pt-PT": breadcrumbLabels(
+      "Início",
       "Soluções",
       "Negociação",
       "Segurança e conformidade",
       "Integração e suporte",
     ),
     "es-ES": breadcrumbLabels(
+      "Inicio",
       "Soluciones",
       "Operativa",
       "Seguridad y cumplimiento normativo",
       "Integración y asistencia",
     ),
     ko: breadcrumbLabels(
+      "홈",
       "솔루션",
       "거래",
       "보안 및 준수",
       "통합 및 지원",
     ),
     tr: breadcrumbLabels(
+      "Ana Sayfa",
       "Çözümler",
       "Ticaret",
       "Güvenlik ve Uyum",
       "Entegrasyon ve Destek",
     ),
     el: breadcrumbLabels(
+      "Αρχική",
       "Λύσεις",
       "Συναλλαγές",
       "Ασφάλεια & Συμμόρφωση",
       "Ενσωμάτωση & Υποστήριξη",
     ),
     ar: breadcrumbLabels(
+      "الرئيسية",
       "الحلول",
       "التداول",
       "الأمان والامتثال",
@@ -208,47 +161,42 @@
     ),
   };
 
-  function normalizedPathname(pathname) {
-    var normalized = (pathname || "/").replace(/\/{2,}/g, "/");
-    normalized = normalized.replace(/\/+$/, "");
-    return normalized || "/";
+  var localeRoutes = new Map();
+  function registerRoute(route) {
+    var key = route.toLowerCase();
+    if (!localeRoutes.has(key)) localeRoutes.set(key, route);
+  }
+  var configuredLocales = window.__sixmmDocsLocales;
+  if (configuredLocales && configuredLocales.length) {
+    configuredLocales.forEach(function (locale) { registerRoute(locale.code || ""); });
+  } else {
+    // Standalone loads use the built-in breadcrumb languages. English has no URL prefix.
+    Object.keys(breadcrumbLabelsByLocale).forEach(function (code) { registerRoute(code === "en" ? "" : code); });
   }
 
-  function localeForPathname(pathname) {
-    var firstSegment = pathname.split("/").find(Boolean) || "";
-    var route = localeRoutes.get(firstSegment.toLowerCase()) || "";
+  function pageRoute(pathname) {
+    var route = "";
+    var pagePath = "";
+    // Keep the first locale and skip repeated locale prefixes only at the start.
+    for (var segment of (pathname || "/").split("/")) {
+      if (!segment) continue;
+      var locale = !pagePath && localeRoutes.get(segment.toLowerCase());
+      if (locale) route = route || locale;
+      else pagePath += "/" + segment;
+    }
     return {
       code: route || "en",
-      route: route,
       prefix: route ? "/" + route : "",
+      pagePath: pagePath || "/",
     };
   }
 
-  function pagePathForPathname(pathname) {
-    var segments = normalizedPathname(pathname).split("/").filter(Boolean);
-
-    while (segments.length > 0 && localeRoutes.has(segments[0].toLowerCase())) {
-      segments.shift();
-    }
-
-    return segments.length > 0 ? "/" + segments.join("/") : "/";
-  }
-
-  function localizedUrl(route, pagePath) {
-    if (pagePath === "/") {
-      return siteUrl + (route ? "/" + route : "");
-    }
-    return siteUrl + (route ? "/" + route : "") + pagePath;
-  }
-
-  function upsertStructuredData(key, value) {
+  function upsertStructuredData(key, serialized) {
     var selector = 'script[data-sixmm-schema="' + key + '"]';
     var script = document.head.querySelector(selector);
 
-    if (!value) {
-      if (script) {
-        script.remove();
-      }
+    if (!serialized) {
+      if (script) script.remove();
       return;
     }
 
@@ -259,10 +207,7 @@
       document.head.appendChild(script);
     }
 
-    var serialized = JSON.stringify(value);
-    if (script.textContent !== serialized) {
-      script.textContent = serialized;
-    }
+    if (script.textContent !== serialized) script.textContent = serialized;
   }
 
   function pageTitle() {
@@ -284,85 +229,61 @@
     ["resources", "resources", "/resources/overview"],
   ];
 
-  function addBreadcrumbs(pagePath, locale, canonicalUrl) {
-    var route = pagePath.replace(/^\//, "");
-    var localePrefix = locale.prefix;
-    var labels =
-      breadcrumbLabelsByLocale[locale.code] || breadcrumbLabelsByLocale.en;
-    var items = [
-      {
-        name: homeNames[locale.code] || "Home",
-        item: siteUrl + localePrefix,
-      },
-    ];
+  function serializeBreadcrumbs(locale, canonicalUrl, title) {
+    var route = locale.pagePath.slice(1);
+    var baseUrl = siteUrl + locale.prefix;
+    var labels = breadcrumbLabelsByLocale[locale.code] || breadcrumbLabelsByLocale.en;
+    var items = [];
 
-    breadcrumbLevels.forEach(function (level) {
-      var prefix = level[0];
-
-      if (route === prefix || route.indexOf(prefix + "/") === 0) {
-        items.push({
-          name: labels[level[1]],
-          item: siteUrl + localePrefix + level[2],
-        });
-      }
-    });
-
-    if (items[items.length - 1].item === canonicalUrl) {
-      items[items.length - 1].name = pageTitle();
-    } else {
+    function append(name, url) {
       items.push({
-        name: pageTitle(),
-        item: canonicalUrl,
+        "@type": "ListItem",
+        position: items.length + 1,
+        name: name,
+        item: url,
       });
     }
 
-    upsertStructuredData("breadcrumb", {
+    append(labels.home, baseUrl);
+    breadcrumbLevels.forEach(function (level) {
+      var prefix = level[0];
+      if (route === prefix || route.startsWith(prefix + "/")) {
+        var key = level[1];
+        append(labels[key] || productBreadcrumbLabels[key], baseUrl + level[2]);
+      }
+    });
+
+    var last = items[items.length - 1];
+    if (last.item === canonicalUrl) last.name = title;
+    else append(title, canonicalUrl);
+
+    return JSON.stringify({
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
-      itemListElement: items.map(function (item, index) {
-        return {
-          "@type": "ListItem",
-          position: index + 1,
-          name: item.name,
-          item: item.item,
-        };
-      }),
+      itemListElement: items,
     });
   }
 
-  function syncStructuredData() {
-    lastStructuredPath = window.location.pathname;
-    var pathname = normalizedPathname(lastStructuredPath);
-    var pagePath = pagePathForPathname(pathname);
-    var locale = localeForPathname(pathname);
-    var isHome = pagePath === "/";
-    var canonicalUrl = localizedUrl(locale.route, pagePath);
+  function pageSchemas(pathname, title) {
+    var locale = pageRoute(pathname);
+    var isHome = locale.pagePath === "/";
+    var canonicalUrl = siteUrl + locale.prefix + (isHome ? "" : locale.pagePath);
     var websiteId = siteUrl + "/#website";
 
-    upsertStructuredData(
-      "website",
-      isHome && locale.code === "en"
-        ? {
-            "@context": "https://schema.org",
-            "@type": "WebSite",
-            "@id": websiteId,
-            name: "6MM Docs",
-            alternateName: [
-              "6MM",
-              "6MM Documentation",
-              "docs.6mm.com",
-            ],
-            url: siteUrl + "/",
-            inLanguage: "en",
-          }
-        : null,
-    );
-
-    upsertStructuredData("webpage", {
+    var website = isHome && locale.code === "en" ? JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "@id": websiteId,
+      name: "6MM Docs",
+      alternateName: ["6MM", "6MM Documentation", "docs.6mm.com"],
+      url: siteUrl + "/",
+      inLanguage: "en",
+    }) : null;
+    var webpage = JSON.stringify({
       "@context": "https://schema.org",
       "@type": "WebPage",
       "@id": canonicalUrl + "#webpage",
-      name: pageTitle(),
+      name: title,
       url: canonicalUrl,
       inLanguage: locale.code,
       isPartOf: {
@@ -370,14 +291,29 @@
       },
     });
 
-    if (isHome) {
-      upsertStructuredData("breadcrumb", null);
-    } else {
-      addBreadcrumbs(pagePath, locale, canonicalUrl);
-    }
+    return {
+      pathname: pathname,
+      title: title,
+      website: website,
+      webpage: webpage,
+      breadcrumb: isHome ? null : serializeBreadcrumbs(locale, canonicalUrl, title),
+    };
   }
 
-  var lastStructuredPath;
+  // Keep just the current page's strings. Even unchanged routes can replace
+  // the head, so always reconcile the script elements with the current DOM.
+  var schemas;
+  function syncStructuredData() {
+    var pathname = window.location.pathname;
+    var title = pageTitle();
+    if (!schemas || pathname !== schemas.pathname || title !== schemas.title) {
+      schemas = pageSchemas(pathname, title);
+    }
+    upsertStructuredData("website", schemas.website);
+    upsertStructuredData("webpage", schemas.webpage);
+    upsertStructuredData("breadcrumb", schemas.breadcrumb);
+  }
+
   var observedHead;
   var observer;
   var scheduled = false;
@@ -417,7 +353,7 @@
   }
 
   function shouldResync(mutations) {
-    if (document.head !== observedHead || window.location.pathname !== lastStructuredPath) return true;
+    if (document.head !== observedHead || !schemas || window.location.pathname !== schemas.pathname) return true;
 
     return mutations.some(function (mutation) {
       var target = mutation.type === "characterData" ? mutation.target.parentNode : mutation.target;
@@ -430,7 +366,7 @@
   }
 
   observer = new MutationObserver(function (mutations) {
-    if (shouldResync(mutations)) scheduleSync();
+    if (!scheduled && shouldResync(mutations)) scheduleSync();
   });
   runSync();
   window.addEventListener("popstate", scheduleSync);

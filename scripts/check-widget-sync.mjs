@@ -1,37 +1,14 @@
-import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import path from "node:path";
-import { runInNewContext } from "node:vm";
+import { inspectLanguageHost, readBrowserScript } from "./test-browser-host.mjs";
 
-const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const supportScript = await readFile(
-  path.join(projectRoot, "fern", "support-widget.js"),
-  "utf8",
-);
-const languageScript = await readFile(
-  path.join(projectRoot, "fern", "language-modal.js"),
-  "utf8",
-);
-
-const localeSandbox = {
-  window: {
-    addEventListener() {},
-    location: { pathname: "/home" },
-    requestAnimationFrame() {},
-  },
-  document: {
-    readyState: "loading",
-    addEventListener() {},
-    documentElement: { dataset: {} },
-  },
-  MutationObserver: class {
-    observe() {}
-  },
-  URL,
-};
-runInNewContext(languageScript, localeSandbox);
-const browserLocales = localeSandbox.window.__sixmmDocsLocales;
+const fern = new URL("../fern/", import.meta.url);
+const [supportScript, languageScript] = await Promise.all([
+  readBrowserScript("support-widget.js"),
+  readFile(new URL("language-modal.js", fern), "utf8"),
+]);
+const { script: languageProgram, window: languageWindow } = inspectLanguageHost(languageScript, { pathname: "/home" });
+const browserLocales = languageWindow.__sixmmDocsLocales;
 
 const listeners = {};
 const intervals = [];
@@ -40,7 +17,6 @@ const widgetCalls = [];
 let widgetOpenCalls = 0;
 const docsLanguageNavigations = [];
 const docsThemeNavigations = [];
-const rootClasses = new Set(["light"]);
 let appendedWidgetScript = null;
 const documentListeners = {};
 let widgetScriptLoads = 0;
@@ -49,6 +25,7 @@ const widgetBodyNodes = [];
 const widgetHeadNodes = [];
 const supportDeadlines = new Map();
 let deadlineId = 0;
+let persistWrites = 0;
 
 function widgetNode(tag) {
   const attributes = new Map();
@@ -65,7 +42,10 @@ function widgetNode(tag) {
     remove() { this.isConnected = false; const i=widgetBodyNodes.indexOf(this); if(i>=0)widgetBodyNodes.splice(i,1); },
     isConnected: false,
     getAttribute: (name) => attributes.get(name) ?? null,
-    setAttribute(name, value) { attributes.set(name, value); },
+    setAttribute(name, value) {
+      if (name === "data-astro-transition-persist") persistWrites++;
+      attributes.set(name, value);
+    },
   };
 }
 
@@ -95,26 +75,24 @@ function findWidgetNode(selector, nodes) {
     : null;
 }
 
-const documentElement = {
-  dataset: { theme: "light" },
-  style: fakeStyle(),
-  classList: {
-    contains(value) {
-      return rootClasses.has(value);
-    },
-    add(value) {
-      rootClasses.add(value);
-    },
-    remove(...values) {
-      values.forEach((value) => rootClasses.delete(value));
-    },
-  },
-};
+// The widget and host adapter have independent roots. Class and dataset
+// changes can arrive separately while the theme provider is updating.
+function themeRoot() {
+  return {
+    dataset: { theme: "light" },
+    classList: { value: "light", contains(value) { return this.value === value; } },
+  };
+}
+function applyTheme(root, theme) {
+  root.classList.value = theme;
+  root.dataset.theme = theme;
+}
 
+const documentElement = { ...themeRoot(), style: fakeStyle() };
 const sandboxWindow = {
   location: { pathname: "/home" },
   __sixmmDocsLocales: browserLocales,
-  __sixmmDocsHost: localeSandbox.window.__sixmmDocsHost,
+  __sixmmDocsHost: languageWindow.__sixmmDocsHost,
   CSWidget: {
     open() { widgetOpenCalls++; },
     setLang(value) {
@@ -138,16 +116,13 @@ const sandboxWindow = {
   getComputedStyle() {
     return { getPropertyValue: () => "" };
   },
-  localStorage: { setItem() {} },
   __sixmmNavigateDocsLocale(locale) {
     docsLanguageNavigations.push(locale);
     return true;
   },
   __sixmmNavigateDocsTheme(theme) {
     docsThemeNavigations.push(theme);
-    documentElement.dataset.theme = theme;
-    rootClasses.delete(theme === "dark" ? "light" : "dark");
-    rootClasses.add(theme);
+    applyTheme(documentElement, theme);
     return true;
   },
 };
@@ -185,13 +160,14 @@ sandboxDocument.body.appendChild = function (element) {
 class SandboxMutationObserver {
   constructor(listener) {
     this.listener = listener;
+    this.disconnects = 0;
     observers.push(this);
   }
   observe(target) { this.target = target; }
-  disconnect() { this.target = null; }
+  disconnect() { this.target = null; this.disconnects++; }
 }
 
-runInNewContext(supportScript, {
+supportScript.runInNewContext({
   window: sandboxWindow,
   document: sandboxDocument,
   MutationObserver: SandboxMutationObserver,
@@ -247,7 +223,7 @@ assert.deepEqual([...widgetCalls].sort(), [['lang', 'en'], ['theme', 'light']], 
 widgetCalls.length = 0;
 sandboxWindow.CSWidget = undefined;
 sandboxWindow.location.pathname = '/ja/home';
-rootClasses.delete('light'); rootClasses.add('dark');
+documentElement.classList.value = 'dark';
 for (let event = 0; event < 50; event++) documentListeners['astro:page-load']();
 assert.equal(pendingSyncTimers.size, 2, 'At most one retry per synchronization direction should remain pending');
 for (let attempt = 0; attempt < 19; attempt++) {
@@ -264,7 +240,7 @@ assert.deepEqual([...widgetCalls].sort(), [['lang', 'ja'], ['theme', 'dark']]);
 sandboxWindow.setTimeout = originalSupportTimeout;
 sandboxWindow.clearTimeout = originalSupportClearTimeout;
 sandboxWindow.location.pathname = '/home';
-rootClasses.delete('dark'); rootClasses.add('light');
+documentElement.classList.value = 'light';
 documentListeners['astro:page-load']();
 widgetCalls.length = 0;
 
@@ -355,10 +331,12 @@ for (const locale of [
 }
 
 // Docs locales unsupported by Support use English in the Widget.
-widgetCalls.length = 0;
-completeDocsNavigation("/fr/home");
-completeDocsNavigation("/tr/home");
-assert.deepEqual(widgetCalls, [["lang", "fr"], ["lang", "en"]]);
+for (const code of ["tr", "ko", "el"]) {
+  widgetCalls.length = 0;
+  completeDocsNavigation("/fr/home");
+  completeDocsNavigation(`/${code}/home`);
+  assert.deepEqual(widgetCalls, [["lang", "fr"], ["lang", "en"]]);
+}
 
 // Widget locales unsupported by Docs navigate the host to English.
 emitWidgetLanguage("th");
@@ -377,9 +355,7 @@ assert.equal(docsThemeNavigations.at(-1), "dark");
 assert.deepEqual(widgetCalls, []);
 
 // Docs -> Widget theme: a host theme change calls setTheme exactly once.
-rootClasses.delete("dark");
-rootClasses.add("light");
-documentElement.dataset.theme = "light";
+applyTheme(documentElement, "light");
 observers.find((observer) => observer.target === documentElement).listener();
 assert.deepEqual(widgetCalls, [["theme", "light"]]);
 
@@ -412,15 +388,22 @@ expiredCallback();
 assert.equal(status.dataset.state,'error','A stalled frame shows a recoverable loading failure');
 const retry=status.children.find(node=>node.tagName==='BUTTON');
 assert.equal(retry.hidden,false);
-const localizedStatuses = JSON.parse(supportScript.match(/var statusLabels = (\{[\s\S]*?\n\s*\});/)[1]);
-assert.equal(Object.keys(localizedStatuses).length, browserLocales.length);
+const localizedSupport = JSON.parse(await readFile(
+  new URL("asset-source/support/labels.json", fern), "utf8",
+));
+assert.equal(Object.keys(localizedSupport).length, browserLocales.length);
 for (const locale of browserLocales) {
   const code = locale.code || 'en';
-  const labels = localizedStatuses[code];
-  assert.equal(labels.length, 4, `All support status labels exist for ${code}`);
+  const labels = localizedSupport[code];
+  for (const key of ['open', 'contact', 'loading', 'error', 'retry', 'close']) {
+    assert.ok(labels[key]?.trim(), `Missing support label ${key} for ${code}`);
+  }
   completeDocsNavigation(`${locale.code ? `/${locale.code}` : ''}/sdk/overview`);
-  assert.equal(retry.textContent, labels[2], `Retry updates without reloading the frame for ${code}`);
-  assert.equal(status.children.find(node => node.tagName === 'P').textContent, labels[1]);
+  assert.equal(bubble.getAttribute('aria-label'), labels.open);
+  assert.equal(container.iframe.getAttribute('title'), labels.open);
+  assert.equal(retry.textContent, labels.retry, `Retry updates without reloading the frame for ${code}`);
+  assert.equal(status.children.find(node => node.tagName === 'P').textContent, labels.error);
+  assert.equal(status.children.at(-1).textContent, labels.close);
   assert.equal(container.iframe.draft, 'unfinished');
 }
 retry.listeners.click();
@@ -455,7 +438,9 @@ for (let navigation = 0; navigation < 3; navigation++) {
     querySelector: (selector) => findWidgetNode(selector, [...incomingBody, ...incomingHead]),
   };
   documentListeners["astro:before-swap"]({ newDocument: incoming });
+  const preparedWrites = persistWrites;
   documentListeners["astro:before-swap"]({ newDocument: incoming });
+  assert.equal(persistWrites, preparedWrites, "A repeated swap must leave matching persistence attributes alone");
   assert.equal(incomingBody.length, navigation ? 5 : 4, "Repeated swap preparation must not duplicate placeholders");
   assert.equal(incomingHead.length, 1);
   for (const [live, next, parent] of [
@@ -503,7 +488,7 @@ documentListeners["astro:page-load"]();
 assert.equal(bubble.getAttribute("tabindex"), "-1", "The invisible entry must not receive keyboard focus while the panel is open");
 assert.equal(bubble.getAttribute("aria-expanded"), "true");
 const observersBeforeReload = observers.length;
-runInNewContext(supportScript, {
+supportScript.runInNewContext({
   window: sandboxWindow, document: sandboxDocument,
   MutationObserver: SandboxMutationObserver,
 });
@@ -512,6 +497,7 @@ assert.equal(observers.length, observersBeforeReload, "Re-executing the loader m
 
 const containerObserverCount = observers.length;
 const bodyObserver = observers.find(observer => observer.target === sandboxDocument.body);
+const containerObserver = observers.find(observer => observer.target === container);
 const replacementContainer = widgetNode('div');
 replacementContainer.id = container.id;
 replacementContainer.iframe = container.iframe;
@@ -532,8 +518,11 @@ widgetBodyNodes.splice(containerIndex, 1);
 bodyObserver.listener();
 assert.equal(observers.filter(observer => observer.target === container || observer.target === replacementContainer).length, 0,
   'A removed widget container should no longer be observed');
+const disconnectsAfterRemoval = containerObserver.disconnects;
+bodyObserver.listener();
 widgetBodyNodes.splice(containerIndex, 0, container);
 bodyObserver.listener();
+assert.equal(containerObserver.disconnects, disconnectsAfterRemoval, 'Do not disconnect a detached observer again');
 assert.equal(observers.filter(observer => observer.target === container).length, 1);
 assert.equal(observers.length, containerObserverCount);
 
@@ -547,25 +536,15 @@ for (let swap = 0; swap < 3; swap++) {
 }
 
 // Fern adapter: navigate through standard links without a React/Next router.
-let activeMenu = null;
-let activeThemeIcon = "light";
-let languageTriggerClicks = 0;
+const menuClicks = [];
 const nativeLinkNavigations = [];
 let adapterArticle = { textContent: "English page" };
 let replaceAdapterArticle = false;
-const adapterRootClasses = new Set(["light"]);
 const adapterStorage = new Map([["theme", "light"]]);
 const adapterStorageEvents = [];
 const adapterTimers = new Map();
 let adapterTimerId = 0;
-const adapterRoot = {
-  dataset: { theme: "light" },
-  classList: {
-    contains(value) {
-      return adapterRootClasses.has(value);
-    },
-  },
-};
+const adapterRoot = themeRoot();
 const adapterWindow = {
   location: {
     href: "https://docs.6mm.com/home",
@@ -578,9 +557,7 @@ const adapterWindow = {
   dispatchEvent(event) {
     if (event.type !== "storage" || event.key !== "theme") return true;
     adapterStorageEvents.push(event);
-    adapterRoot.dataset.theme = event.newValue;
-    adapterRootClasses.clear();
-    adapterRootClasses.add(event.newValue);
+    applyTheme(adapterRoot, event.newValue);
     return true;
   },
   localStorage: {
@@ -597,118 +574,27 @@ const adapterWindow = {
   setTimeout(listener, delay) { const id = ++adapterTimerId; adapterTimers.set(id, { listener, delay }); return id; },
   clearTimeout(id) { adapterTimers.delete(id); },
 };
-function makeClassList() {
-  const values = new Set();
-  return {
-    contains(value) {
-      return values.has(value);
-    },
-    add(value) {
-      values.add(value);
-    },
-  };
-}
 
-const localeAnchors = browserLocales.map((locale) => {
-  const code = locale.code;
-  const label = { textContent: locale.label };
+// Host navigation must use links and storage events. Expose the closed
+// controls so the test can detect any attempt to open either native menu.
+function menuTrigger(id, visible) {
   return {
-    href: `https://docs.6mm.com${code ? `/${code}` : ""}/home`,
     isConnected: true,
-    dataset: {},
-    matches(selector) {
-      return selector === "a[href]";
+    offsetParent: visible ? {} : null,
+    dataset: { state: "closed" },
+    getClientRects: () => visible ? [1] : [],
+    getAttribute(name) {
+      if (name === "aria-controls") return id;
+      return name === "aria-expanded" ? "false" : null;
     },
     querySelector(selector) {
-      return selector === ".fern-language-dropdown-item-label" ? label : null;
+      return visible && selector.includes("lucide-sun") ? {} : null;
     },
-    click() {
-      adapterWindow.location.pathname = `${code ? `/${code}` : ""}/home`;
-    },
+    click() { menuClicks.push(id); },
   };
-});
-const languageGroup = {
-  querySelectorAll() {
-    return localeAnchors;
-  },
-  appendChild() {},
-};
-const languageMenu = {
-  isConnected: true,
-  offsetParent: {},
-  getClientRects: () => [1],
-  classList: makeClassList(),
-  firstChild: null,
-  querySelector(selector) {
-    return selector === ".fern-language-selector-radio-group"
-      ? languageGroup
-      : null;
-  },
-  querySelectorAll() {
-    return localeAnchors;
-  },
-  insertBefore() {},
-};
-const languageSelector = {
-  isConnected: true,
-  offsetParent: null,
-  dataset: { state: "closed" },
-  getClientRects: () => [],
-  getAttribute(name) {
-    if (name === "aria-controls") return "language-menu";
-    if (name === "aria-expanded") return activeMenu === languageMenu ? "true" : "false";
-    return null;
-  },
-  click() {
-    languageTriggerClicks += 1;
-    activeMenu = languageMenu;
-    this.dataset.state = "open";
-  },
-};
-
-const themeOptions = ["light", "dark"].map((theme) => ({
-  isConnected: true,
-  textContent: theme,
-  querySelector() {
-    return null;
-  },
-  click() {
-    activeThemeIcon = theme;
-    adapterRoot.dataset.theme = theme;
-    adapterRootClasses.clear();
-    adapterRootClasses.add(theme);
-  },
-}));
-const themeMenu = {
-  isConnected: true,
-  offsetParent: {},
-  getClientRects: () => [1],
-  querySelectorAll() {
-    return themeOptions;
-  },
-};
-const themeTrigger = {
-  isConnected: true,
-  offsetParent: {},
-  dataset: { state: "closed" },
-  getClientRects: () => [1],
-  getAttribute(name) {
-    if (name === "aria-controls") return "theme-menu";
-    if (name === "aria-expanded") return activeMenu === themeMenu ? "true" : "false";
-    return null;
-  },
-  querySelector(selector) {
-    return selector.includes(
-      `lucide-${activeThemeIcon === "dark" ? "moon" : "sun"}`,
-    )
-      ? {}
-      : null;
-  },
-  click() {
-    activeMenu = themeMenu;
-    this.dataset.state = "open";
-  },
-};
+}
+const languageSelector = menuTrigger("language-menu", false);
+const themeTrigger = menuTrigger("theme-menu", true);
 
 const adapterDocumentListeners = {};
 const adapterDocument = {
@@ -748,18 +634,12 @@ const adapterDocument = {
     return selector === "main article" ? adapterArticle : null;
   },
   getElementById(id) {
-    if (id === "language-menu" && activeMenu === languageMenu) return languageMenu;
-    if (id === "theme-menu" && activeMenu === themeMenu) return themeMenu;
     if (id === "基本参与流程") return { dataset: {}, previousElementSibling: { dataset: { sixmmCanonicalAnchor: "the-participation-journey" } } };
     return null;
   },
   querySelectorAll(selector) {
-    if (selector === "a[href]") return [];
     if (selector === ".fern-language-selector") return [languageSelector];
     if (selector === ".fern-language-selector + button") return [themeTrigger];
-    if (selector.includes(".fern-language-dropdown-content")) {
-      return activeMenu ? [activeMenu] : [];
-    }
     return [];
   },
 };
@@ -782,7 +662,7 @@ const adapterSandbox = {
   URL,
   Promise,
 };
-runInNewContext(languageScript, adapterSandbox);
+languageProgram.runInNewContext(adapterSandbox);
 const initialAdapterObservers = adapterObservers.length;
 const incomingIslandAttributes = new Map([
   ["client", "load"],
@@ -835,9 +715,9 @@ assert.notEqual(adapterArticle, oldAdapterArticle);
 assert.equal(adapterArticle.textContent, oldAdapterArticle.textContent);
 assert.equal(adapterWindow.location.pathname, "/fr/home");
 assert.equal(nativeLinkNavigations.at(-1), "/fr/home");
-assert.equal(
-  languageTriggerClicks,
-  0,
+assert.deepEqual(
+  menuClicks,
+  [],
   "Widget locale navigation must not depend on clicking the hidden mobile language selector",
 );
 adapterWindow.location.search = "?from=widget";
@@ -856,6 +736,12 @@ adapterWindow.location.hash = "#" + encodeURIComponent("基本参与流程");
 assert.equal(await adapterWindow.__sixmmNavigateDocsLocale(""), true);
 assert.equal(nativeLinkNavigations.at(-1), "/prediction/overview?from=widget#the-participation-journey",
   "An old localized section link must switch languages using its canonical anchor");
+
+adapterWindow.location.pathname = "///ZH-cn///ja//sdk/overview///";
+adapterWindow.location.hash = "#details";
+assert.equal(await adapterWindow.__sixmmNavigateDocsLocale("fr"), true);
+assert.equal(nativeLinkNavigations.at(-1), "/fr/ja/sdk/overview?from=widget#details",
+  "Normalize empty segments but only replace the first language prefix");
 
 adapterWindow.location.pathname = "/";
 adapterWindow.location.search = "";
@@ -881,20 +767,18 @@ assert.equal(nativeLinkNavigations.length, previousNavigationCount,
 assert.doesNotMatch(languageScript, /__reactFiber|memoizedValue/,
   "Locale switching must work without a private Next router");
 
-activeMenu = null;
 assert.equal(
   await adapterWindow.__sixmmNavigateDocsTheme("dark"),
   true,
 );
 assert.equal(adapterRoot.dataset.theme, "dark");
-assert.equal(activeThemeIcon, "light");
 assert.equal(adapterStorage.get("theme"), "dark");
 assert.equal(adapterStorageEvents.length, 1);
 assert.equal(adapterStorageEvents[0].oldValue, "light");
 assert.equal(adapterStorageEvents[0].newValue, "dark");
-assert.equal(
-  activeMenu,
-  null,
+assert.deepEqual(
+  menuClicks,
+  [],
   "Widget theme navigation must update Fern state without opening a menu",
 );
 
@@ -905,8 +789,7 @@ adapterWindow.dispatchEvent = () => true;
 const delayedTheme = adapterWindow.__sixmmNavigateDocsTheme('light');
 assert.equal(adapterTimers.size, 1, 'An unfinished switch still needs a deadline');
 const pendingObserver = adapterObservers.at(-1);
-adapterRootClasses.clear();
-adapterRootClasses.add('light');
+adapterRoot.classList.value = 'light';
 pendingObserver.listener();
 assert.equal(await delayedTheme, true);
 assert.equal(pendingObserver.active, false);
@@ -943,11 +826,20 @@ localeObserver.listener();
 assert.equal(await delayedLocale, true);
 assert.equal(localeObserver.active, false);
 assert.equal(adapterTimers.size, 0);
+assert.equal(adapterDocumentListeners['astro:page-load'], undefined);
+const supersededLocale = adapterWindow.__sixmmNavigateDocsLocale('ja');
+const [oldDeadline] = adapterTimers.values();
 const timedOutLocale = adapterWindow.__sixmmNavigateDocsLocale('de');
+assert.equal(await supersededLocale, false);
+oldDeadline.listener();
+assert.equal(adapterTimers.size, 1, 'A stale timeout must not cancel a newer locale request');
+assert.equal(typeof adapterDocumentListeners['astro:page-load'], 'function');
 [...adapterTimers.values()][0].listener();
 assert.equal(await timedOutLocale, false);
 assert.equal(adapterObservers.at(-1).active, false);
 assert.equal(adapterTimers.size, 0);
+assert.equal(adapterDocumentListeners['astro:page-load'], undefined);
 adapterDocument.createElement = originalCreateElement;
+assert.deepEqual(menuClicks, [], "Delayed navigation must leave the native menus closed");
 
 console.log("Widget sync checks passed: language and theme are bidirectional without echo.");

@@ -7,8 +7,8 @@ function prepareWidgetSwap(event) {
   if (container && container.style.display !== 'none') {
     retainedModalStyles = {};
     ['body', 'documentElement'].forEach(function (part) {
+      var style = document[part].style;
       retainedModalStyles[part] = modalProperties.map(function (property) {
-        var style = document[part].style;
         return [property, style.getPropertyValue(property), style.getPropertyPriority(property)];
       });
       applyModalStyles(incoming[part], retainedModalStyles[part]);
@@ -16,7 +16,7 @@ function prepareWidgetSwap(event) {
   }
   var nodes = [
     document.getElementById('cs-widget-bubble'),
-    document.getElementById('cs-widget-container'),
+    container,
     document.getElementById('cs-bubble-style'),
     document.querySelector('script[data-sixmm-support-widget="true"]'),
     document.getElementById('cs-widget-overlay'),
@@ -29,8 +29,8 @@ function prepareWidgetSwap(event) {
     var key = 'sixmm-support-' + index;
     var inHead = node.parentNode === document.head;
     var target = inHead ? incoming.head : incoming.body;
-    node.setAttribute('data-astro-transition-persist', key);
-    retainedWidgetNodes.push({ node: node, key: key, inHead: inHead });
+    host.setAttributeIfChanged(node, 'data-astro-transition-persist', key);
+    retainedWidgetNodes.push({ node: node, inHead: inHead });
 
     // Astro only preserves nodes that have a matching incoming placeholder.
     // Its state-preserving move keeps an open iframe connected where supported.
@@ -52,9 +52,11 @@ function applyModalStyles(element, entries) {
 }
 
 function restoreWidgetAfterSwap() {
-  observeWidgetBody();
+  observeWidgetBody(document.body);
   retainedWidgetNodes.forEach(function (entry) {
     if (entry.node.isConnected) return;
+    // A request may have failed between before-swap and page-load.
+    if (sdkFailed && entry.node.dataset.sixmmSupportWidget === 'true') return;
     // Fallback for hosts that did not preserve the marked nodes during a swap.
     var target = entry.inHead ? document.head : document.body;
     target.appendChild(entry.node);
@@ -67,12 +69,9 @@ function restoreWidgetAfterSwap() {
     });
     retainedModalStyles = null;
   }
-  loadWidget();
+  if (sdkFallback) showSdkFallback();
+  else loadWidget();
   syncWidgetAccessibility();
-  if (pendingWidgetDocsLocale !== null) {
-    confirmPendingWidgetDocsNavigation();
-  } else {
-    syncWidgetLanguageFromHost(20, false);
-  }
+  syncHostNavigation();
   syncWidgetThemeFromHost(20, false);
 }

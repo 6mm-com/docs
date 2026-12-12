@@ -4,7 +4,10 @@
   window.__sixmmLanguageModalInitialized = true;
 
   function firstPathSegment(pathname) {
-    return pathname.split("/").find(Boolean) || "";
+    var start = 0;
+    while (pathname[start] === "/") start++;
+    var end = pathname.indexOf("/", start);
+    return end < 0 ? pathname.slice(start) : pathname.slice(start, end);
   }
 
   function readTheme(root) {
@@ -13,38 +16,49 @@
     return root.dataset.theme === "dark" ? "dark" : "light";
   }
 
+  function setAttributeIfChanged(element, name, value) {
+    if (element.getAttribute(name) !== value) element.setAttribute(name, value);
+  }
+
+  function setTextIfChanged(element, text) {
+    if (element && element.textContent !== text) element.textContent = text;
+  }
+
+  function containsMatchingElement(nodes, selector) {
+    for (var index = 0; index < nodes.length; index++) {
+      var node = nodes[index];
+      if (node.nodeType !== 1) continue;
+      if (node.matches(selector) || (node.firstElementChild && node.querySelector(selector))) return true;
+    }
+    return false;
+  }
+
   // Other assets keep their own locale policy (for example, widget aliases).
-  // Only the host state readers are shared across the loading phases.
-  window.__sixmmDocsHost = { firstPathSegment, readTheme };
+  window.__sixmmDocsHost = { firstPathSegment, readTheme, setAttributeIfChanged, setTextIfChanged, containsMatchingElement };
 
   function createHostNavigation(locales) {
     var cancelLocaleWait = null;
     var themeNavigationId = 0;
 
-    function waitForTheme(resolveValue) {
+    function waitForHostChange(ready, timeout, observe) {
       return new Promise(function (resolve) {
-        var initial = resolveValue();
-        if (initial) { resolve(initial); return; }
-        var finished = false;
+        if (ready()) { resolve(true); return; }
         var observer = new MutationObserver(check);
-        var timer = window.setTimeout(function () {
-          finish(null);
-        }, 2500);
-
-        function finish(value) {
-          if (finished) return;
-          finished = true;
-          observer.disconnect();
-          window.clearTimeout(timer);
-          resolve(value);
-        }
+        var timer = window.setTimeout(cancel, timeout);
+        var cleanup = observe(observer, check, cancel);
 
         function check() {
-          var value = resolveValue();
-          if (value) finish(value);
+          if (ready()) finish(true);
         }
-
-        observer.observe(document.documentElement, { attributeFilter: ["class", "data-theme"] });
+        function cancel() { finish(false); }
+        function finish(result) {
+          if (!observer) return;
+          observer.disconnect();
+          observer = null;
+          window.clearTimeout(timer);
+          if (cleanup) cleanup();
+          resolve(result);
+        }
       });
     }
 
@@ -60,18 +74,14 @@
       return localeForSegment(firstPathSegment(pathname));
     }
 
-    function currentDocsLocale() {
-      return localeForPathname(window.location.pathname);
-    }
-
     function currentRoute() {
-      var segments = window.location.pathname.split("/").filter(Boolean);
-      var locale = localeForSegment(segments[0] || "");
-      if (locale) segments.shift();
-      return {
-        locale: locale,
-        pagePath: segments.length ? "/" + segments.join("/") : "/",
-      };
+      var path = window.location.pathname;
+      if (!path.startsWith("/")) path = "/" + path;
+      if (path.includes("//")) path = path.replace(/\/{2,}/g, "/");
+      var locale = localeForPathname(path);
+      if (locale) path = path.slice(locale.length + 1);
+      if (path.endsWith("/")) path = path.slice(0, -1);
+      return { locale: locale, pagePath: path || "/" };
     }
 
     function localizedPath(locale, pagePath) {
@@ -92,14 +102,11 @@
     }
 
     function waitForLocale(pathname, previousArticle, previousText) {
-      return new Promise(function (resolve) {
-        function arrived() {
-          return window.location.pathname === pathname && pageContentChanged(previousArticle, previousText);
-        }
-        if (arrived()) { resolve(true); return; }
+      function arrived() {
+        return window.location.pathname === pathname && pageContentChanged(previousArticle, previousText);
+      }
 
-        var observer = new MutationObserver(check);
-        var timer = window.setTimeout(cancel, 15000);
+      return waitForHostChange(arrived, 15000, function (observer, check, cancel) {
         cancelLocaleWait = cancel;
         document.addEventListener("astro:page-load", check);
         // The native router normally signals the commit. The fallback watches
@@ -114,18 +121,10 @@
           observer.observe(document.documentElement, { childList: true, subtree: true });
         }
 
-        function check() {
-          if (arrived()) finish(true);
-        }
-        function cancel() { finish(false); }
-        function finish(result) {
-          if (cancelLocaleWait !== cancel) return;
-          cancelLocaleWait = null;
-          observer.disconnect();
-          window.clearTimeout(timer);
+        return function () {
+          if (cancelLocaleWait === cancel) cancelLocaleWait = null;
           document.removeEventListener("astro:page-load", check);
-          resolve(result);
-        }
+        };
       });
     }
 
@@ -137,10 +136,10 @@
       ) {
         return false;
       }
-      if (currentDocsLocale() === locale) return true;
+      var route = currentRoute();
+      if (route.locale === locale) return true;
 
       if (cancelLocaleWait) cancelLocaleWait();
-      var route = currentRoute();
       var hash = window.location.hash;
       // Old shared links can still point at a translated alias. Navigate to the
       // canonical section so changing languages preserves that chapter.
@@ -149,7 +148,8 @@
           var anchor = document.getElementById(decodeURIComponent(hash.slice(1)));
           var canonical = anchor && (anchor.dataset.sixmmAnchorTarget || anchor.dataset.sixmmCanonicalAnchor);
           if (!canonical && anchor && anchor.previousElementSibling) {
-            canonical = anchor.previousElementSibling.dataset.sixmmCanonicalAnchor;
+            var marker = anchor.previousElementSibling;
+            canonical = marker.dataset.sixmmAnchorTarget || marker.dataset.sixmmCanonicalAnchor;
           }
           if (canonical) hash = "#" + canonical;
         } catch (error) { /* Preserve malformed incoming fragments verbatim. */ }
@@ -200,10 +200,12 @@
         return false;
       }
 
-      var changed = await waitForTheme(function () {
-        return readTheme(document.documentElement) === theme ? true : null;
+      var changed = await waitForHostChange(function () {
+        return readTheme(document.documentElement) === theme;
+      }, 2500, function (observer) {
+        observer.observe(document.documentElement, { attributeFilter: ["class", "data-theme"] });
       });
-      return navigationId === themeNavigationId && Boolean(changed);
+      return navigationId === themeNavigationId && changed;
     }
 
     return { currentRoute, localizedPath, localeForPathname, navigateDocsLocale, navigateDocsTheme };
@@ -219,35 +221,42 @@
       if (!link.closest("astro-island")) link.setAttribute("data-astro-prefetch", "hover");
     }
 
+    function tuneDescendants(root) {
+      if (root.firstElementChild) root.querySelectorAll(earlyPrefetchSelector).forEach(tunePrefetchLink);
+    }
+
     function tuneStaticSidebarPrefetch(root) {
       var sidebar = root && root.getElementById && root.getElementById(staticSidebarId);
-      if (sidebar) sidebar.querySelectorAll(earlyPrefetchSelector).forEach(tunePrefetchLink);
+      if (sidebar) tuneDescendants(sidebar);
     }
 
     function tuneAddedSidebarLinks(records) {
       var sidebar = document.getElementById(staticSidebarId);
       if (!sidebar) return;
-      var added = new Set();
+      var added;
       for (var index = 0; index < records.length; index++) {
         var nodes = records[index].addedNodes;
         for (var offset = 0; offset < nodes.length; offset++) {
           var node = nodes[offset];
-          if (node.nodeType !== 1) continue;
+          if (node.nodeType !== 1 || (!node.firstElementChild && node.localName !== "a")) continue;
           // The parser may attach the entire sidebar (or a wrapper) in one batch.
           if (node === sidebar || node.contains(sidebar)) {
-            sidebar.querySelectorAll(earlyPrefetchSelector).forEach(tunePrefetchLink);
+            tuneDescendants(sidebar);
             return;
           }
-          if (sidebar.contains(node)) added.add(node);
+          if (!sidebar.contains(node)) continue;
+          if (!added) added = new Set();
+          added.add(node);
         }
       }
+      if (!added) return;
       added.forEach(function (node) {
         // The same batch may report both a new branch and individual children.
         for (var parent = node.parentElement; parent !== sidebar; parent = parent.parentElement) {
           if (added.has(parent)) return;
         }
         if (node.matches(earlyPrefetchSelector)) tunePrefetchLink(node);
-        node.querySelectorAll(earlyPrefetchSelector).forEach(tunePrefetchLink);
+        tuneDescendants(node);
       });
     }
 
@@ -271,95 +280,37 @@
     {"code":"uk","label":"Українська","widget":"uk","aliases":["uk","uk-ua"]},
     {"code":"pt-PT","label":"Português (Internacional)","widget":"pt","aliases":["pt","pt-pt"]},
     {"code":"es-ES","label":"Español (Internacional)","widget":"es","aliases":["es","es-es"]},
-    {"code":"tr","label":"Türkçe","widget":"en","widgetFallback":true,"aliases":["tr","tr-tr"]},
-    {"code":"ko","label":"한국어","widget":"en","widgetFallback":true,"aliases":["ko","ko-kr"]},
-    {"code":"el","label":"Ελληνικά","widget":"en","widgetFallback":true,"aliases":["el","el-gr"]},
+    {"code":"tr","label":"Türkçe","widget":"en","aliases":["tr","tr-tr"]},
+    {"code":"ko","label":"한국어","widget":"en","aliases":["ko","ko-kr"]},
+    {"code":"el","label":"Ελληνικά","widget":"en","aliases":["el","el-gr"]},
     {"code":"ar","label":"العربية","widget":"ar","aliases":["ar","ar-sa"]},
   ];
 
-  var localeLabels = {};
+  function labels0(v) { return {"chooseLanguage":v[0],"closeLanguage":v[1]}; }
   var interfaceLabels = {
-    "": {
-      chooseLanguage: "Choose language",
-      closeLanguage: "Close language selector",
-    },
-    ja: {
-      chooseLanguage: "言語を選択",
-      closeLanguage: "言語選択を閉じる",
-    },
-    ru: {
-      chooseLanguage: "Выберите язык",
-      closeLanguage: "Закрыть выбор языка",
-    },
-    "es-419": {
-      chooseLanguage: "Seleccionar idioma",
-      closeLanguage: "Cerrar selector de idioma",
-    },
-    it: {
-      chooseLanguage: "Scegli la lingua",
-      closeLanguage: "Chiudi selezione lingua",
-    },
-    fr: {
-      chooseLanguage: "Choisir la langue",
-      closeLanguage: "Fermer le sélecteur de langue",
-    },
-    de: {
-      chooseLanguage: "Sprache auswählen",
-      closeLanguage: "Sprachauswahl schließen",
-    },
-    "zh-CN": {
-      chooseLanguage: "选择语言",
-      closeLanguage: "关闭语言选择器",
-    },
-    "zh-TW": {
-      chooseLanguage: "選擇語言",
-      closeLanguage: "關閉語言選擇器",
-    },
-    "pt-BR": {
-      chooseLanguage: "Selecionar idioma",
-      closeLanguage: "Fechar seletor de idioma",
-    },
-    id: {
-      chooseLanguage: "Pilih bahasa",
-      closeLanguage: "Tutup pemilih bahasa",
-    },
-    pl: {
-      chooseLanguage: "Wybierz język",
-      closeLanguage: "Zamknij wybór języka",
-    },
-    vi: {
-      chooseLanguage: "Chọn ngôn ngữ",
-      closeLanguage: "Đóng trình chọn ngôn ngữ",
-    },
-    uk: {
-      chooseLanguage: "Виберіть мову",
-      closeLanguage: "Закрити вибір мови",
-    },
-    "pt-PT": {
-      chooseLanguage: "Selecionar idioma",
-      closeLanguage: "Fechar seletor de idioma",
-    },
-    "es-ES": {
-      chooseLanguage: "Seleccionar idioma",
-      closeLanguage: "Cerrar selector de idioma",
-    },
-    tr: {
-      chooseLanguage: "Dil seçin",
-      closeLanguage: "Dil seçiciyi kapat",
-    },
-    ko: {
-      chooseLanguage: "언어 선택",
-      closeLanguage: "언어 선택기 닫기",
-    },
-    el: {
-      chooseLanguage: "Επιλογή γλώσσας",
-      closeLanguage: "Κλείσιμο επιλογής γλώσσας",
-    },
-    ar: {
-      chooseLanguage: "اختيار اللغة",
-      closeLanguage: "إغلاق محدد اللغة",
-    },
+    "": labels0(["Choose language","Close language selector"]),
+    "ja": labels0(["言語を選択","言語選択を閉じる"]),
+    "ru": labels0(["Выберите язык","Закрыть выбор языка"]),
+    "es-419": labels0(["Seleccionar idioma","Cerrar selector de idioma"]),
+    "it": labels0(["Scegli la lingua","Chiudi selezione lingua"]),
+    "fr": labels0(["Choisir la langue","Fermer le sélecteur de langue"]),
+    "de": labels0(["Sprache auswählen","Sprachauswahl schließen"]),
+    "zh-CN": labels0(["选择语言","关闭语言选择器"]),
+    "zh-TW": labels0(["選擇語言","關閉語言選擇器"]),
+    "pt-BR": labels0(["Selecionar idioma","Fechar seletor de idioma"]),
+    "id": labels0(["Pilih bahasa","Tutup pemilih bahasa"]),
+    "pl": labels0(["Wybierz język","Zamknij wybór języka"]),
+    "vi": labels0(["Chọn ngôn ngữ","Đóng trình chọn ngôn ngữ"]),
+    "uk": labels0(["Виберіть мову","Закрити вибір мови"]),
+    "pt-PT": labels0(["Selecionar idioma","Fechar seletor de idioma"]),
+    "es-ES": labels0(["Seleccionar idioma","Cerrar selector de idioma"]),
+    "tr": labels0(["Dil seçin","Dil seçiciyi kapat"]),
+    "ko": labels0(["언어 선택","언어 선택기 닫기"]),
+    "el": labels0(["Επιλογή γλώσσας","Κλείσιμο επιλογής γλώσσας"]),
+    "ar": labels0(["اختيار اللغة","إغلاق محدد اللغة"]),
   };
+
+  var localeLabels = {};
   var localeOrder = locales.map(function (locale) {
     localeLabels[locale.code] = locale.label;
     return locale.code;
@@ -373,14 +324,11 @@
     createHostNavigation(locales);
   var { tuneStaticSidebarPrefetch, tuneAddedSidebarLinks } = createSidebarPrefetch();
 
-  function localeForOption(option) {
-    if (option.dataset.sixmmLocale !== undefined) {
-      return option.dataset.sixmmLocale;
-    }
+  function menuLabels(locale) {
+    return interfaceLabels[locale] || interfaceLabels[""];
+  }
 
-    var labelElement = option.querySelector(
-      ".fern-language-dropdown-item-label",
-    );
+  function inferOptionLocale(option, labelElement) {
     var label = (labelElement ? labelElement.textContent : option.textContent)
       .trim()
       .replace(/\s+/g, " ");
@@ -397,48 +345,47 @@
     return label === localeLabels[""] ? "" : null;
   }
 
-  function setMenuAttribute(element, name, value) {
-    if (element.getAttribute(name) !== value) element.setAttribute(name, value);
-  }
-
   function syncLocaleMenu(menu, route) {
     var group = menu.querySelector(".fern-language-selector-radio-group");
     if (!group) return;
 
-    var byLocale = {};
     var options = group.querySelectorAll('[role="menuitemradio"]');
-    options.forEach(
-      function (option) {
-        var locale = localeForOption(option);
-        if (locale === null) return;
+    var inLocaleOrder = true;
+    options.forEach(function (option, index) {
+      var label = option.querySelector(".fern-language-dropdown-item-label");
+      var locale = option.dataset.sixmmLocale;
+      if (locale === undefined) {
+        locale = inferOptionLocale(option, label);
+        if (locale !== null) option.dataset.sixmmLocale = locale;
+      }
+      if (locale !== localeOrder[index]) inLocaleOrder = false;
+      if (locale === null) return;
 
-        var selected = route.locale === locale;
-        setMenuAttribute(option, "data-sixmm-locale", locale);
-        setMenuAttribute(option, "href", localizedPath(locale, route.pagePath));
-        setMenuAttribute(option, "data-state", selected ? "checked" : "unchecked");
-        setMenuAttribute(option,
-          "aria-checked",
-          selected ? "true" : "false",
-        );
+      var selected = route.locale === locale;
+      setAttributeIfChanged(option, "href", localizedPath(locale, route.pagePath));
+      setAttributeIfChanged(option, "data-state", selected ? "checked" : "unchecked");
+      setAttributeIfChanged(option, "aria-checked", selected ? "true" : "false");
+      setTextIfChanged(label, localeLabels[locale]);
+    });
+    if (inLocaleOrder) return;
 
-        var label = option.querySelector(
-          ".fern-language-dropdown-item-label",
-        );
-        if (label && label.textContent !== localeLabels[locale]) {
-          label.textContent = localeLabels[locale];
-        }
-        byLocale[locale] = option;
-      },
-    );
-
+    var byLocale = {};
+    options.forEach(function (option) {
+      var locale = option.dataset.sixmmLocale;
+      if (locale !== undefined) byLocale[locale] = option;
+    });
     var ordered = localeOrder
       .map(function (locale) {
         return byLocale[locale];
       })
       .filter(Boolean);
-    options.forEach(function (option) {
-      if (ordered.indexOf(option) < 0) ordered.push(option);
-    });
+    // Unknown and duplicate options keep their relative order after known locales.
+    if (ordered.length < options.length) {
+      var known = new Set(ordered);
+      options.forEach(function (option) {
+        if (!known.has(option)) ordered.push(option);
+      });
+    }
     var alreadyOrdered =
       ordered.length === options.length &&
       ordered.every(function (option, index) {
@@ -515,23 +462,31 @@
     }
   }
 
+  function mobileCloseButton(className, label) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = className;
+    button.setAttribute("aria-label", label);
+    button.addEventListener("click", closeMobileLocaleDialog);
+    return button;
+  }
+
+  function selectMobileLocale(event) {
+    var locale = event.currentTarget.dataset.sixmmLocale;
+    closeMobileLocaleDialog(false);
+    navigateDocsLocale(locale);
+  }
+
   function openMobileLocaleDialog(trigger) {
     if (mobileLocaleDialog) return;
 
     var route = currentRoute();
-    var labels = interfaceLabels[route.locale] || interfaceLabels[""];
+    var labels = menuLabels(route.locale);
     var root = document.createElement("div");
     root.className = "sixmm-mobile-language-dialog";
     root.dataset.sixmmLocale = route.locale;
 
-    var backdrop = document.createElement("button");
-    backdrop.type = "button";
-    backdrop.className = "sixmm-mobile-language-dialog-backdrop";
-    backdrop.setAttribute(
-      "aria-label",
-      labels.closeLanguage,
-    );
-    backdrop.addEventListener("click", closeMobileLocaleDialog);
+    var backdrop = mobileCloseButton("sixmm-mobile-language-dialog-backdrop", labels.closeLanguage);
 
     var panel = document.createElement("div");
     panel.className = "sixmm-mobile-language-dialog-panel";
@@ -546,15 +501,8 @@
     heading.id = "sixmm-mobile-language-title";
     heading.textContent = labels.chooseLanguage;
 
-    var closeButton = document.createElement("button");
-    closeButton.type = "button";
-    closeButton.className = "sixmm-mobile-language-dialog-close";
-    closeButton.setAttribute(
-      "aria-label",
-      labels.closeLanguage,
-    );
+    var closeButton = mobileCloseButton("sixmm-mobile-language-dialog-close", labels.closeLanguage);
     closeButton.textContent = "×";
-    closeButton.addEventListener("click", closeMobileLocaleDialog);
 
     var options = document.createElement("div");
     options.className = "sixmm-mobile-language-dialog-options";
@@ -569,10 +517,7 @@
         option.dataset.state = "checked";
         option.setAttribute("aria-current", "true");
       }
-      option.addEventListener("click", function () {
-        closeMobileLocaleDialog(false);
-        navigateDocsLocale(locale.code);
-      });
+      option.addEventListener("click", selectMobileLocale);
       options.appendChild(option);
     });
 
@@ -638,17 +583,17 @@
 
   function enhanceLocaleMenus(route, labels) {
     document.querySelectorAll(".fern-language-dropdown-content").forEach(function (menu) {
-      if (!menu.classList.contains("sixmm-language-menu-enhanced")) {
+      var heading;
+      if (menu.classList.contains("sixmm-language-menu-enhanced")) {
+        heading = menu.querySelector(".sixmm-native-language-heading");
+      } else {
         menu.classList.add("sixmm-language-menu-enhanced");
-        var heading = document.createElement("div");
+        heading = document.createElement("div");
         heading.className = "sixmm-native-language-heading";
         menu.insertBefore(heading, menu.firstChild);
       }
-      var heading = menu.querySelector(".sixmm-native-language-heading");
-      if (heading && heading.textContent !== labels.chooseLanguage) {
-        heading.textContent = labels.chooseLanguage;
-      }
-      setMenuAttribute(menu, "aria-label", labels.chooseLanguage);
+      setTextIfChanged(heading, labels.chooseLanguage);
+      setAttributeIfChanged(menu, "aria-label", labels.chooseLanguage);
       guardLocaleMenu(menu);
       syncLocaleMenu(menu, route);
     });
@@ -665,23 +610,19 @@
       'button[aria-label="Open menu"], button[aria-label="Close menu"]',
     ).forEach(function (menuButton) {
       if (!isHydratedControl(menuButton)) return;
-      if (!menuButton.classList.contains("sixmm-mobile-menu-trigger")) {
-        menuButton.classList.add("sixmm-mobile-menu-trigger");
-      }
+      ensureControlClass(menuButton, "sixmm-mobile-menu-trigger");
     });
 
     document.querySelectorAll(".fern-language-selector").forEach(
       function (selector) {
         if (!isHydratedControl(selector)) return;
         guardMobileLocaleTrigger(selector);
-        setMenuAttribute(selector, "aria-label", labels.chooseLanguage);
+        setAttributeIfChanged(selector, "aria-label", labels.chooseLanguage);
         selector.removeAttribute("title");
         var visibleLabel = selector.querySelector(
           ".language-dropdown-trigger .truncate",
         );
-        if (visibleLabel && visibleLabel.textContent !== currentLabel) {
-          visibleLabel.textContent = currentLabel;
-        }
+        setTextIfChanged(visibleLabel, currentLabel);
 
         var parent = selector.parentElement;
         var themeButton = selector.nextElementSibling;
@@ -704,7 +645,7 @@
           ensureControlClass(parent, "sixmm-mobile-settings-bar");
           ensureControlClass(themeButton, "sixmm-mobile-theme-trigger");
         }
-        setMenuAttribute(themeButton,
+        setAttributeIfChanged(themeButton,
           "aria-label",
           (themeButton.textContent || "").trim() || "Theme",
         );
@@ -733,7 +674,7 @@
   function syncInterface() {
     syncScheduled = false;
     var route = currentRoute();
-    var labels = interfaceLabels[route.locale] || interfaceLabels[""];
+    var labels = menuLabels(route.locale);
     enhanceSettingsControls(route, labels);
     enhanceLocaleMenus(route, labels);
     syncLocaleTabs(route);
@@ -769,26 +710,26 @@
   });
   document.addEventListener("fern:island-hydrated", scheduleSync);
   document.addEventListener("astro:page-load", scheduleSync);
-  window.addEventListener("pageshow", function () {
+  function syncRestoredPage() {
     closeMobileLocaleDialog(false);
     scheduleSync();
-  });
-  window.addEventListener("popstate", function () {
-    closeMobileLocaleDialog(false);
-    scheduleSync();
-  });
+  }
+  window.addEventListener("pageshow", syncRestoredPage);
+  window.addEventListener("popstate", syncRestoredPage);
   window.addEventListener("resize", function () {
     if (!isMobileViewport()) closeMobileLocaleDialog(false);
   });
   new MutationObserver(function (records) {
     if (parsingSidebar) tuneAddedSidebarLinks(records);
+    // The queued frame reads all controls, including ones added before it runs.
+    if (syncScheduled) return;
     var controls = '.fern-language-selector, .fern-language-dropdown-content, .sixmm-theme-trigger, .fern-header-mobile-menu-button';
+    var lastTarget;
     if (records.some(function (record) {
       var target = record.target.nodeType === 1 ? record.target : record.target.parentElement;
-      if (target && target.closest(controls)) return true;
-      return Array.prototype.some.call(record.addedNodes, function (node) {
-        return node.nodeType === 1 && (node.matches(controls) || node.querySelector(controls));
-      });
+      if (target && target !== lastTarget && target.closest(controls)) return true;
+      lastTarget = target;
+      return containsMatchingElement(record.addedNodes, controls);
     })) scheduleSync();
   }).observe(document.documentElement, {
     childList: true,
