@@ -1,168 +1,34 @@
-var supportLabels = {
-  en: 'Open customer support', ja: 'カスタマーサポートを開く',
-  ru: 'Открыть поддержку', 'es-419': 'Abrir atención al cliente',
-  it: 'Apri assistenza clienti', fr: 'Ouvrir le support client',
-  de: 'Kundensupport öffnen', 'zh-CN': '打开在线客服',
-  'zh-TW': '開啟線上客服', 'pt-BR': 'Abrir atendimento ao cliente',
-  id: 'Buka layanan pelanggan', pl: 'Otwórz obsługę klienta',
-  vi: 'Mở hỗ trợ khách hàng', uk: 'Відкрити підтримку',
-  'pt-PT': 'Abrir apoio ao cliente', 'es-ES': 'Abrir atención al cliente',
-  tr: 'Müşteri desteğini aç', ko: '고객 지원 열기',
-  el: 'Άνοιγμα υποστήριξης πελατών', ar: 'فتح دعم العملاء'
-};
+function labelsForSupport(locale) {
+  return supportLabels[locale] || supportLabels.en;
+}
 
-var statusLabels = {
-"en": [
-  "Loading customer support…",
-  "Customer support is taking longer to load. Check your connection and try again.",
-  "Retry",
-  "Close"
-],
-"zh-CN": [
-  "正在加载在线客服…",
-  "客服加载时间较长，请检查网络后重试。",
-  "重试",
-  "关闭"
-],
-"zh-TW": [
-  "正在載入線上客服…",
-  "客服載入時間較長，請檢查網路後重試。",
-  "重試",
-  "關閉"
-],
-"ja": [
-  "サポートを読み込み中…",
-  "読み込みに時間がかかっています。接続を確認して再試行してください。",
-  "再試行",
-  "閉じる"
-],
-"ru": [
-  "Загрузка поддержки…",
-  "Загрузка поддержки занимает больше времени. Проверьте соединение и повторите попытку.",
-  "Повторить",
-  "Закрыть"
-],
-"es-419": [
-  "Cargando atención al cliente…",
-  "La carga está tardando más de lo esperado. Revisa tu conexión e inténtalo de nuevo.",
-  "Reintentar",
-  "Cerrar"
-],
-"it": [
-  "Caricamento assistenza clienti…",
-  "Il caricamento richiede più tempo. Controlla la connessione e riprova.",
-  "Riprova",
-  "Chiudi"
-],
-"fr": [
-  "Chargement du support client…",
-  "Le chargement prend plus de temps. Vérifiez votre connexion et réessayez.",
-  "Réessayer",
-  "Fermer"
-],
-"de": [
-  "Kundensupport wird geladen…",
-  "Das Laden dauert länger. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
-  "Erneut versuchen",
-  "Schließen"
-],
-"pt-BR": [
-  "Carregando atendimento ao cliente…",
-  "O carregamento está demorando mais. Verifique sua conexão e tente novamente.",
-  "Tentar novamente",
-  "Fechar"
-],
-"id": [
-  "Memuat layanan pelanggan…",
-  "Pemuatan memerlukan waktu lebih lama. Periksa koneksi Anda dan coba lagi.",
-  "Coba lagi",
-  "Tutup"
-],
-"pl": [
-  "Ładowanie obsługi klienta…",
-  "Ładowanie trwa dłużej. Sprawdź połączenie i spróbuj ponownie.",
-  "Spróbuj ponownie",
-  "Zamknij"
-],
-"vi": [
-  "Đang tải hỗ trợ khách hàng…",
-  "Quá trình tải mất nhiều thời gian hơn. Kiểm tra kết nối và thử lại.",
-  "Thử lại",
-  "Đóng"
-],
-"uk": [
-  "Завантаження підтримки…",
-  "Завантаження триває довше. Перевірте з’єднання та спробуйте ще раз.",
-  "Спробувати ще раз",
-  "Закрити"
-],
-"pt-PT": [
-  "A carregar apoio ao cliente…",
-  "O carregamento está a demorar mais. Verifique a ligação e tente novamente.",
-  "Tentar novamente",
-  "Fechar"
-],
-"es-ES": [
-  "Cargando atención al cliente…",
-  "La carga está tardando más de lo esperado. Comprueba tu conexión e inténtalo de nuevo.",
-  "Reintentar",
-  "Cerrar"
-],
-"tr": [
-  "Müşteri desteği yükleniyor…",
-  "Yükleme daha uzun sürüyor. Bağlantınızı kontrol edip tekrar deneyin.",
-  "Tekrar dene",
-  "Kapat"
-],
-"ko": [
-  "고객 지원 로딩 중…",
-  "로딩이 지연되고 있습니다. 연결을 확인하고 다시 시도하세요.",
-  "다시 시도",
-  "닫기"
-],
-"el": [
-  "Φόρτωση υποστήριξης πελατών…",
-  "Η φόρτωση καθυστερεί. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.",
-  "Δοκιμή ξανά",
-  "Κλείσιμο"
-],
-"ar": [
-  "جارٍ تحميل دعم العملاء…",
-  "يستغرق التحميل وقتًا أطول. تحقق من اتصالك وحاول مرة أخرى.",
-  "إعادة المحاولة",
-  "إغلاق"
-]
-};
-
-function renderSupportStatus() {
+function renderSupportStatus(labels) {
   if (!supportStatus) return;
-  var labels = statusLabels[currentDocsLocale() || 'en'] || statusLabels.en;
+  labels = labels || labelsForSupport(currentDocsLocale());
   if (supportStatus.hidden !== supportFrameReady) supportStatus.hidden = supportFrameReady;
   var state = supportFrameFailed ? 'error' : 'loading';
   if (supportStatus.dataset.state !== state) supportStatus.dataset.state = state;
-  var message = labels[supportFrameFailed ? 1 : 0];
-  if (supportMessage.textContent !== message) supportMessage.textContent = message;
-  if (supportRetry.textContent !== labels[2]) supportRetry.textContent = labels[2];
+  host.setTextIfChanged(supportMessage, labels[state]);
+  host.setTextIfChanged(supportRetry, labels.retry);
   if (supportRetry.hidden !== !supportFrameFailed) supportRetry.hidden = !supportFrameFailed;
-  if (supportClose.textContent !== labels[3]) supportClose.textContent = labels[3];
+  host.setTextIfChanged(supportClose, labels.close);
 }
 
-function startSupportDeadline() {
+function startSupportDeadline(labels) {
   if (supportDeadline !== null) window.clearTimeout(supportDeadline);
   supportFrameFailed = false;
-  renderSupportStatus();
+  renderSupportStatus(labels);
   supportDeadline = window.setTimeout(function () {
     supportDeadline = null;
     if (!supportFrameReady) { supportFrameFailed = true; renderSupportStatus(); }
   }, 12000);
 }
 
-function ensureSupportStatus(container, frame) {
-  if (supportFrame === frame) { renderSupportStatus(); return; }
+function ensureSupportStatus(container, frame, labels) {
+  if (supportFrame === frame) { renderSupportStatus(labels); return; }
   if (supportStatus) supportStatus.remove();
   supportFrame = frame;
   supportFrameReady = false;
-  supportFrameFailed = false;
   supportStatus = document.createElement('div');
   supportStatus.className = 'sixmm-support-status';
   supportStatus.setAttribute('role', 'status');
@@ -189,7 +55,7 @@ function ensureSupportStatus(container, frame) {
     supportFrameFailed = true;
     renderSupportStatus();
   });
-  startSupportDeadline();
+  startSupportDeadline(labels);
 }
 
 function onSupportFrameMessage(event) {
@@ -204,28 +70,40 @@ function onSupportFrameMessage(event) {
   renderSupportStatus();
 }
 
-function setAttributeIfChanged(element, name, value) {
-  if (element.getAttribute(name) !== value) element.setAttribute(name, value);
+function createAccessibilityObserver(options) {
+  var current = null;
+  var observer;
+  return function (target) {
+    if (current === target) return;
+    if (current) observer.disconnect();
+    current = target;
+    if (!target) return;
+    if (!observer) observer = new MutationObserver(syncWidgetAccessibility);
+    observer.observe(target, options);
+  };
 }
+
+var observeWidgetBody = createAccessibilityObserver({ childList: true });
+var observeWidgetContainer = createAccessibilityObserver({ attributes: true, attributeFilter: ['style'] });
 
 function syncWidgetAccessibility() {
   var bubble = document.getElementById('cs-widget-bubble');
+  if (bubble && (sdkDeadline !== null || sdkFallback)) removeSdkFallback();
   var container = document.getElementById('cs-widget-container');
   if (!bubble || !container) {
-    if (widgetContainerObserver) widgetContainerObserver.disconnect();
-    observedWidgetContainer = null;
+    observeWidgetContainer(null);
     return;
   }
   var frame = container.querySelector('iframe');
-  if (frame) ensureSupportStatus(container, frame);
+  var labels = labelsForSupport(currentDocsLocale());
+  if (frame) ensureSupportStatus(container, frame, labels);
   var open = container.style.display !== 'none';
-  var label = supportLabels[currentDocsLocale() || 'en'] || supportLabels.en;
-  setAttributeIfChanged(bubble, 'role', 'button');
-  setAttributeIfChanged(bubble, 'tabindex', open ? '-1' : '0');
-  setAttributeIfChanged(bubble, 'aria-label', label);
-  setAttributeIfChanged(bubble, 'aria-controls', 'cs-widget-container');
-  setAttributeIfChanged(bubble, 'aria-expanded', open ? 'true' : 'false');
-  if (frame) setAttributeIfChanged(frame, 'title', label);
+  host.setAttributeIfChanged(bubble, 'role', 'button');
+  host.setAttributeIfChanged(bubble, 'tabindex', open ? '-1' : '0');
+  host.setAttributeIfChanged(bubble, 'aria-label', labels.open);
+  host.setAttributeIfChanged(bubble, 'aria-controls', 'cs-widget-container');
+  host.setAttributeIfChanged(bubble, 'aria-expanded', open ? 'true' : 'false');
+  if (frame) host.setAttributeIfChanged(frame, 'title', labels.open);
   if (bubble.dataset.sixmmKeyboardSupport !== 'true') {
     bubble.dataset.sixmmKeyboardSupport = 'true';
     bubble.addEventListener('keydown', function (event) {
@@ -234,20 +112,5 @@ function syncWidgetAccessibility() {
       if (!event.repeat) bubble.click();
     });
   }
-  if (observedWidgetContainer !== container) {
-    if (widgetContainerObserver) widgetContainerObserver.disconnect();
-    else widgetContainerObserver = new MutationObserver(syncWidgetAccessibility);
-    observedWidgetContainer = container;
-    widgetContainerObserver.observe(container, {
-      attributes: true, attributeFilter: ['style']
-    });
-  }
-}
-
-function observeWidgetBody() {
-  if (observedWidgetBody === document.body) return;
-  if (widgetBodyObserver) widgetBodyObserver.disconnect();
-  else widgetBodyObserver = new MutationObserver(syncWidgetAccessibility);
-  observedWidgetBody = document.body;
-  widgetBodyObserver.observe(observedWidgetBody, { childList: true });
+  observeWidgetContainer(container);
 }

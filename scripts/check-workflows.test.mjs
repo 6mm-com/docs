@@ -1,15 +1,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, mkdir, readFile, readdir, writeFile, rm, copyFile, symlink } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, readFile, readdir, writeFile, rm, copyFile, symlink } from 'node:fs/promises';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { locales, generatedLocaleSpecs } from './locale-config.mjs';
-import { linkDirectory, linkFixtureDependencies } from './test-fixture-paths.mjs';
+import {
+  withFixtureRoot, runFixtureNode, copyFixtureScripts, linkDirectory, linkFixtureDependencies, readOptionalFixture,
+} from './test-fixture-paths.mjs';
 
 const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+
+const anchorScripts = ['stabilize-heading-anchors.mjs', 'write-generated-file.mjs', 'documentation-config.mjs'];
+const polishScripts = ['polish-core-translations.mjs', 'documentation-config.mjs', 'documentation-pages.mjs', 'locale-config.mjs', 'write-generated-file.mjs', 'ordered-batches.mjs'];
+const linkRepairScripts = [...anchorScripts, 'repair-translation-links.mjs', 'locale-config.mjs', 'documentation-text.mjs', 'ordered-batches.mjs'];
+
 test('ordered batches enforce their concurrency limit and preserve input order', async () => {
   const { orderedBatches } = await import('./ordered-batches.mjs');
   for (const size of [4, undefined]) {
@@ -33,14 +39,10 @@ test('ordered batches enforce their concurrency limit and preserve input order',
   }
 });
 
-test('syntax validation checks untracked files, skips ignored/deleted files and reports the first error', async () => {
-  const root = await mkdtemp(path.join(tmpdir(), 'sixmm-syntax-'));
-  try {
-    await mkdir(path.join(root, 'scripts'));
+test('syntax validation checks untracked files, skips ignored/deleted files and reports the first error', () =>
+  withFixtureRoot('sixmm-syntax-', async root => {
     await mkdir(path.join(root, 'fern'));
-    for (const file of ['check-javascript.mjs', 'ordered-batches.mjs']) {
-      await copyFile(new URL(file, import.meta.url), path.join(root, 'scripts', file));
-    }
+    await copyFixtureScripts(root, ['check-javascript.mjs', 'ordered-batches.mjs', 'documentation-config.mjs']);
     await writeFile(path.join(root, 'package.json'), '{"type":"module"}');
     await writeFile(path.join(root, '.gitignore'), 'fern/ignored.mjs\n');
     await writeFile(path.join(root, 'fern/ignored.mjs'), 'const =;');
@@ -51,10 +53,14 @@ test('syntax validation checks untracked files, skips ignored/deleted files and 
     }
     await rm(path.join(root, 'fern/deleted.mjs'));
     await writeFile(path.join(root, 'fern/untracked file.mjs'), 'throw new Error("Must only parse");');
-    const run = () => spawnSync(process.execPath, ['scripts/check-javascript.mjs'], { cwd: root, encoding: 'utf8', timeout: 10_000 });
+    await mkdir(path.join(root, 'tests/browser/nested'), { recursive: true });
+    await writeFile(path.join(root, 'tests/browser/nested/example.js'), 'export const x = 1;');
+    await writeFile(path.join(root, 'scripts/example.cjs'), 'module.exports = 1;');
+    await writeFile(path.join(root, 'fern/example.js.mdx'), 'const =;');
+    const run = () => runFixtureNode(root, ['scripts/check-javascript.mjs']);
     let result = run();
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /JavaScript syntax verified: 3 files/);
+    assert.match(result.stdout, /JavaScript syntax verified: 6 files/);
     for (const name of ['a-first.mjs', 'z-second.cjs']) await writeFile(path.join(root, 'fern', name), 'const =;');
     result = run();
     assert.equal(result.status, 1);
@@ -65,8 +71,7 @@ test('syntax validation checks untracked files, skips ignored/deleted files and 
     result = run();
     assert.equal(result.status, 1);
     assert.match(result.stderr, /z-second\.cjs/);
-  } finally { await rm(root, { recursive: true, force: true }); }
-});
+  }));
 
 test('URL word corrections preserve permitted locales and protected Markdown syntax', async () => {
   const { polishMachineTranslation, findTranslationQualityIssues } = await import('./polish-core-translations.mjs');
@@ -88,13 +93,35 @@ test('URL word corrections preserve permitted locales and protected Markdown syn
   }
 });
 
-test('support guide prefetch preserves validation order when later reads fail', async () => {
-  const root = await mkdtemp(path.join(tmpdir(), 'sixmm-support-order-'));
-  try {
-    await mkdir(path.join(root, 'scripts'));
-    for (const file of ['check-customer-support.mjs', 'documentation-pages.mjs']) {
-      await copyFile(new URL(file, import.meta.url), path.join(root, 'scripts', file));
-    }
+test('reviewed metadata preserves diagnostic order and inserts missing fields once', async () => {
+  const { polishMachineTranslation, findTranslationQualityIssues } = await import('./polish-core-translations.mjs');
+  const input = '---\ntitle: Wrong\nslug: overview\n---\n[Trading Widget SDK](/demo)\n';
+  const file = 'docs/pages/sdk/agent-sdk/overview.mdx';
+  const issues = findTranslationQualityIssues(input, 'ja', file);
+  assert.deepEqual(issues.map(issue => issue.split(': ')[1]), ['title', 'headline', 'description']);
+  const result = polishMachineTranslation(input, 'ja', file);
+  assert.match(result, /^---\ntitle: "6MM Agent SDK"\ndescription: .*\nheadline: .*\nslug: overview\n/);
+  assert.deepEqual(findTranslationQualityIssues(result, 'ja', file), []);
+  assert.equal(polishMachineTranslation(result, 'ja', file), result);
+  const home = findTranslationQualityIssues(input, 'it', 'docs/pages/home.mdx');
+  assert.equal(home[0], 'approved home description is missing');
+  assert.match(home[1], /^approved core metadata is missing: title:/);
+});
+
+test('reviewed Agent SDK copy replaces only a unique matching line', async () => {
+  const { polishMachineTranslation } = await import('./polish-core-translations.mjs');
+  const polish = text => polishMachineTranslation(text, 'fr', 'docs/pages/sdk/agent-sdk/overview.mdx');
+  const link = '[Trading Widget SDK](/fr/sdk/trading-widget/overview)';
+  const approved = polish(link);
+  assert.notEqual(approved, link);
+  assert.equal(polish(`Start\n${link} and ${link}\nEnd`), `Start\n${approved}\nEnd`);
+  assert.equal(polish(`Start\n${link}`), `Start\n${approved}`);
+  assert.equal(polish(`${link}\n${link}`), `${link}\n${link}`);
+});
+
+test('support guide prefetch preserves validation order when later reads fail', () =>
+  withFixtureRoot('sixmm-support-order-', async root => {
+    await copyFixtureScripts(root, ['check-customer-support.mjs', 'documentation-pages.mjs', 'documentation-config.mjs']);
     await linkFixtureDependencies(root);
     const config = parse(await readFile(new URL('../fern/docs.yml', import.meta.url), 'utf8'));
     config.translations = config.translations.filter(locale => locale.default || locale.lang === 'ja');
@@ -110,11 +137,13 @@ test('support guide prefetch preserves validation order when later reads fail', 
     await writeFile(path.join(root, 'fern/docs.yml'), JSON.stringify(config));
     const first = path.join(root, 'fern/translations/ja', pages[0]);
     const second = path.join(root, 'fern/translations/ja', pages[1]);
+    const entry = path.join(root, 'fern/translations/ja/docs/pages/home.mdx');
     const firstBody = await readFile(first, 'utf8');
     const secondBody = await readFile(second, 'utf8');
-    const run = () => spawnSync(process.execPath, ['scripts/check-customer-support.mjs'], { cwd: root, encoding: 'utf8', timeout: 10_000 });
+    const run = () => runFixtureNode(root, ['scripts/check-customer-support.mjs']);
     await writeFile(first, 'short');
     await rm(second);
+    await rm(entry);
     let result = run();
     assert.equal(result.status, 1);
     assert.match(result.stderr, /ja: missing tenant guide content/);
@@ -125,6 +154,10 @@ test('support guide prefetch preserves validation order when later reads fail', 
     assert.match(result.stderr, /ENOENT/);
     assert.ok(result.stderr.includes(second));
     await writeFile(second, secondBody);
+    result = run();
+    assert.equal(result.status, 1);
+    assert.ok(result.stderr.includes(entry), result.stderr);
+    await copyFile(new URL('../fern/translations/ja/docs/pages/home.mdx', import.meta.url), entry);
     result = run();
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /Customer support docs verified/);
@@ -142,8 +175,7 @@ test('support guide prefetch preserves validation order when later reads fail', 
     result = run();
     assert.equal(result.status, 0, result.stderr);
     assert.ok(result.stdout.includes(`verified: ${pages.length + 1} pages`));
-  } finally { await rm(root, { recursive: true, force: true }); }
-});
+  }));
 
 const docsValidationAction = './.github/actions/validate-docs';
 
@@ -203,9 +235,8 @@ for (const [file, jobName] of [['docs-check.yml', 'validate'], ['docs-publish.ym
   });
 }
 
-async function fixture(run) {
-  const root = await mkdtemp(path.join(tmpdir(), 'sixmm-workflow-'));
-  try {
+function fixture(run) {
+  return withFixtureRoot('sixmm-workflow-', async root => {
     await mkdir(path.join(root, 'scripts'));
     await mkdir(path.join(root, 'node_modules/.bin'), { recursive: true });
     const probe = `import fs from 'node:fs';
@@ -231,7 +262,7 @@ if(process.env.FAIL_STEP===name)process.exit(7);
       });
       return result;
     }, async () => (await readFile(path.join(root, 'events.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse));
-  } finally { await rm(root, { recursive: true, force: true }); }
+  });
 }
 
 test('translation arguments reach the generator, then anchors run without those arguments', async () => {
@@ -285,13 +316,9 @@ for (const [args, message] of [
   });
 }
 
-test('maintenance commands reject unsupported options before rewriting documents', async () => {
-  const root = await mkdtemp(path.join(tmpdir(), 'sixmm-maintenance-options-'));
-  try {
-    await mkdir(path.join(root, 'scripts'));
-    for (const name of ['stabilize-heading-anchors.mjs', 'repair-translation-links.mjs', 'polish-core-translations.mjs', 'locale-config.mjs', 'documentation-text.mjs', 'write-generated-file.mjs', 'ordered-batches.mjs']) {
-      await copyFile(new URL(name, import.meta.url), path.join(root, 'scripts', name));
-    }
+test('maintenance commands reject unsupported options before rewriting documents', () =>
+  withFixtureRoot('sixmm-maintenance-options-', async root => {
+    await copyFixtureScripts(root, [...linkRepairScripts, 'polish-core-translations.mjs', 'documentation-pages.mjs']);
     await linkFixtureDependencies(root);
     await mkdir(path.join(root, 'fern/docs/pages'), { recursive: true });
     const documentPath = path.join(root, 'fern/docs/pages/home.mdx');
@@ -306,24 +333,17 @@ test('maintenance commands reject unsupported options before rewriting documents
       ['polish-core-translations.mjs', [['--check'], ['--locales=ja'], ['--force']]],
     ]) {
       for (const args of options) {
-        const result = spawnSync(process.execPath, [path.join('scripts', script), ...args], {
-          cwd: root, encoding: 'utf8', timeout: 10_000,
-        });
+        const result = runFixtureNode(root, [path.join('scripts', script), ...args]);
         assert.equal(result.status, 1, `${script}: ${result.stderr}`);
         assert.match(result.stderr, /Unknown argument/, `${script}: ${args.join(' ')}`);
         assert.equal(await readFile(documentPath, 'utf8'), original);
       }
     }
-  } finally { await rm(root, { recursive: true, force: true }); }
-});
+  }));
 
-test('anchor validation preserves error order and avoids partial writes when a later locale is missing', async () => {
-  const root = await mkdtemp(path.join(tmpdir(), 'sixmm-anchor-read-order-'));
-  try {
-    await mkdir(path.join(root, 'scripts'));
-    for (const name of ['stabilize-heading-anchors.mjs', 'write-generated-file.mjs']) {
-      await copyFile(new URL(name, import.meta.url), path.join(root, 'scripts', name));
-    }
+test('anchor validation preserves error order and avoids partial writes when a later locale is missing', () =>
+  withFixtureRoot('sixmm-anchor-read-order-', async root => {
+    await copyFixtureScripts(root, anchorScripts);
     await linkFixtureDependencies(root);
     const relative = 'docs/pages/example.mdx';
     const source = path.join(root, 'fern', relative);
@@ -336,9 +356,7 @@ test('anchor validation preserves error order and avoids partial writes when a l
     }));
     await writeFile(source, '## Heading\n');
     await writeFile(japanese, '## 見出し\n');
-    const run = args => spawnSync(process.execPath, ['scripts/stabilize-heading-anchors.mjs', ...args], {
-      cwd: root, encoding: 'utf8', timeout: 10_000,
-    });
+    const run = args => runFixtureNode(root, ['scripts/stabilize-heading-anchors.mjs', ...args]);
     const check = run(['--check']);
     assert.equal(check.status, 1);
     assert.match(check.stderr, /Non-native or unstable heading: en:docs\/pages\/example\.mdx/);
@@ -356,17 +374,12 @@ test('anchor validation preserves error order and avoids partial writes when a l
     }
     const verified = run(['--check']);
     assert.equal(verified.status, 0, verified.stderr);
-  } finally { await rm(root, { recursive: true, force: true }); }
-});
+  }));
 
 for (const failure of ['missing-source', 'missing-later-translation', 'multiple-missing-translations', 'missing-before-invalid-path', 'invalid-path', 'valid']) {
-  test(`link repair handles ${failure} without partial or unstable output`, async () => {
-    const root = await mkdtemp(path.join(tmpdir(), 'sixmm-links-preflight-'));
-    try {
-      await mkdir(path.join(root, 'scripts'));
-      for (const name of ['repair-translation-links.mjs', 'stabilize-heading-anchors.mjs', 'locale-config.mjs', 'documentation-text.mjs', 'write-generated-file.mjs', 'ordered-batches.mjs']) {
-        await copyFile(new URL(name, import.meta.url), path.join(root, 'scripts', name));
-      }
+  test(`link repair handles ${failure} without partial or unstable output`, () =>
+    withFixtureRoot('sixmm-links-preflight-', async root => {
+      await copyFixtureScripts(root, linkRepairScripts);
       await linkFixtureDependencies(root);
       await mkdir(path.join(root, 'fern/docs/pages'), { recursive: true });
       const paths = ['docs/pages/first.mdx', 'docs/pages/second.mdx'];
@@ -387,7 +400,7 @@ for (const failure of ['missing-source', 'missing-later-translation', 'multiple-
           originals.set(file, content);
         }
       }
-      const run = (script, args = []) => spawnSync(process.execPath, ['scripts/' + script, ...args], { cwd: root, encoding: 'utf8', timeout: 10_000 });
+      const run = (script, args = []) => runFixtureNode(root, ['scripts/' + script, ...args]);
       if (failure === 'valid') {
         const result = run('repair-translation-links.mjs');
         assert.equal(result.status, 0, result.stderr);
@@ -417,6 +430,14 @@ for (const failure of ['missing-source', 'missing-later-translation', 'multiple-
         const correctedContent = await readFile(changedFile, 'utf8');
         assert.ok(correctedContent.includes('(/ja/second)'));
         assert.ok(!correctedContent.includes('(/ja/obsolete)'));
+
+        // Removing the last source link must still retire every existing repair section.
+        const source = path.join(root, 'fern', paths[0]);
+        await writeFile(source, originals.get(source).replace('[Next](/second)', 'Content'));
+        const removed = run('repair-translation-links.mjs');
+        assert.equal(removed.status, 0, removed.stderr);
+        assert.match(removed.stdout, new RegExp(`Updated files: ${generatedLocaleSpecs.length}\\.`));
+        assert.ok((await readFile(changedFile, 'utf8')).endsWith('Content\n'));
         return;
       }
       if (failure === 'invalid-path') {
@@ -442,19 +463,14 @@ for (const failure of ['missing-source', 'missing-later-translation', 'multiple-
       assert.match(result.stderr, /ENOENT/);
       assert.ok(result.stderr.includes(missing), result.stderr);
       for (const [file, content] of originals) assert.equal(await readFile(file, 'utf8'), content, file);
-    } finally { await rm(root, { recursive: true, force: true }); }
-  });
+    }));
 }
 
 for (const failure of ['missing-direct-file', 'missing-locale', 'unreadable-local-files', null]) {
   const label = failure ? `${failure} leaves earlier documents unchanged` : 'applies page-specific rules to nested files';
-  test(`polishing ${label}`, async () => {
-    const root = await mkdtemp(path.join(tmpdir(), 'sixmm-polish-preflight-'));
-    try {
-      await mkdir(path.join(root, 'scripts'));
-      for (const name of ['polish-core-translations.mjs', 'locale-config.mjs', 'write-generated-file.mjs', 'ordered-batches.mjs']) {
-        await copyFile(new URL(name, import.meta.url), path.join(root, 'scripts', name));
-      }
+  test(`polishing ${label}`, () =>
+    withFixtureRoot('sixmm-polish-preflight-', async root => {
+      await copyFixtureScripts(root, polishScripts);
       for (const locale of locales.filter(item => !item.default)) {
         await mkdir(path.join(root, 'fern/translations', locale.code), { recursive: true });
       }
@@ -489,7 +505,7 @@ for (const failure of ['missing-direct-file', 'missing-locale', 'unreadable-loca
         await mkdir(path.dirname(orderPage), { recursive: true });
         await writeFile(orderPage, 'Ordnungstypen\n');
       }
-      const result = spawnSync(process.execPath, ['scripts/polish-core-translations.mjs'], { cwd: root, encoding: 'utf8', timeout: 10_000 });
+      const result = runFixtureNode(root, ['scripts/polish-core-translations.mjs']);
       if (!failure) {
         assert.equal(result.status, 0, result.stderr);
         assert.equal(await readFile(orderPage, 'utf8'), 'Ordertypen\n');
@@ -502,17 +518,12 @@ for (const failure of ['missing-direct-file', 'missing-locale', 'unreadable-loca
         assert.doesNotMatch(result.stderr, /UnhandledPromiseRejection/);
       }
       for (const [file, content] of originals) assert.equal(await readFile(file, 'utf8'), content, file);
-    } finally { await rm(root, { recursive: true, force: true }); }
-  });
+    }));
 }
 
-test('polishing recognizes path aliases while library imports stay read-only', async () => {
-  const root = await mkdtemp(path.join(tmpdir(), 'sixmm-polish-entry-'));
-  try {
-    await mkdir(path.join(root, 'scripts'));
-    for (const name of ['polish-core-translations.mjs', 'locale-config.mjs', 'write-generated-file.mjs', 'ordered-batches.mjs']) {
-      await copyFile(new URL(name, import.meta.url), path.join(root, 'scripts', name));
-    }
+test('polishing recognizes path aliases while library imports stay read-only', () =>
+  withFixtureRoot('sixmm-polish-entry-', async root => {
+    await copyFixtureScripts(root, polishScripts);
     const script = 'scripts/polish-core-translations.mjs';
     const alias = process.platform === 'win32' ? 'linked-scripts/polish-core-translations.mjs' : 'scripts/linked-polish.mjs';
     if (process.platform === 'win32') {
@@ -526,7 +537,7 @@ test('polishing recognizes path aliases while library imports stay read-only', a
       [alias],
       ['--preserve-symlinks-main', alias],
     ]) {
-      const result = spawnSync(process.execPath, [...entry, '--check'], { cwd: root, encoding: 'utf8', timeout: 10_000 });
+      const result = runFixtureNode(root, [...entry, '--check']);
       assert.equal(result.status, 1, `${entry.join(' ')}: ${result.stderr}`);
       assert.match(result.stderr, /Unknown argument/);
     }
@@ -537,22 +548,19 @@ test('polishing recognizes path aliases while library imports stay read-only', a
       ['--input-type=module', '--eval', consumer, '--', '--check'],
       ['--input-type=module', '-', '--check'],
     ]) {
-      const result = spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8', input: consumer, timeout: 10_000 });
+      const result = runFixtureNode(root, args, { input: consumer });
       assert.equal(result.status, 0, result.stderr);
       assert.equal(result.stdout.trim(), 'function');
     }
     const expected = ['consumer.mjs', 'scripts'];
     if (process.platform === 'win32') expected.splice(1, 0, 'linked-scripts');
     assert.deepEqual((await readdir(root)).sort(), expected);
-  } finally { await rm(root, { recursive: true, force: true }); }
-});
+  }));
 
-async function previewFixture(run) {
-  const root = await mkdtemp(path.join(tmpdir(), 'sixmm preview options-'));
-  try {
-    await mkdir(path.join(root, 'scripts'));
+function previewFixture(run) {
+  return withFixtureRoot('sixmm preview options-', async root => {
+    await copyFixtureScripts(root, ['preview-prediction.mjs', 'documentation-config.mjs']);
     await mkdir(path.join(root, 'node_modules/fern-api'), { recursive: true });
-    await copyFile(new URL('./preview-prediction.mjs', import.meta.url), path.join(root, 'scripts/preview-prediction.mjs'));
     const executable = path.join(root, 'node_modules/fern-api/cli.cjs');
     await writeFile(executable, `require('node:fs').writeFileSync('launch.json', JSON.stringify(process.argv.slice(2)));
 if (process.env.SIXMM_PREVIEW_SIGNAL) process.kill(process.pid, process.env.SIXMM_PREVIEW_SIGNAL);
@@ -560,16 +568,13 @@ else process.exit(Number(process.env.SIXMM_PREVIEW_EXIT || 0));
 `, { mode: 0o755 });
     await run(async (args = [], env = {}) => {
       await rm(path.join(root, 'launch.json'), { force: true });
-      const result = spawnSync(process.execPath, ['scripts/preview-prediction.mjs', ...args], {
-        cwd: root, encoding: 'utf8', env: { ...process.env, ...env }, timeout: 10_000,
+      const result = runFixtureNode(root, ['scripts/preview-prediction.mjs', ...args], {
+        env: { ...process.env, ...env },
       });
-      const launch = await readFile(path.join(root, 'launch.json'), 'utf8').catch(error => {
-        if (error.code !== 'ENOENT') throw error;
-        return null;
-      });
+      const launch = await readOptionalFixture(root, 'launch.json');
       return { ...result, launch: launch && JSON.parse(launch) };
     }, executable);
-  } finally { await rm(root, { recursive: true, force: true }); }
+  });
 }
 
 test('preview preserves default, custom and repeated identical port settings', async () => {
@@ -622,3 +627,66 @@ test('preview reports POSIX signal termination', { skip: process.platform === 'w
 
 // Run the actual generator against a local provider stub. No network or
 // repository documentation is touched, including when retries fail.
+
+test('Java SDK sidebar count agrees with the documented baseline', async () => {
+  const config = parse(await readFile(new URL('../fern/docs.yml', import.meta.url), 'utf8'));
+  const java = config.navigation.find(item => item.tab === 'sdk').layout
+    .find(group => group.section === 'Agent Java SDK');
+  const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
+  const count = readme.match(/Java\s+sidebar contains (\d+) pages/);
+  assert.equal(Number(count?.[1]), java.contents.length, 'Update the Java SDK baseline in README.md');
+});
+
+test('translation preserves signed amounts and recognizes localized thousands separators', async () => {
+  const { predictionAmounts } = await import('./documentation-text.mjs');
+  const { protectText } = await import('./translation-text.mjs');
+  const sentence = '1,000 USDT | +385 USDT | −100 USDT';
+  const protectedText = protectText(sentence);
+  assert.doesNotMatch(protectedText.text, /1,000|385|100|USDT/);
+  assert.equal(protectedText.restore(protectedText.text), sentence);
+  for (const value of ['1.000 USDT', '1\u00a0000\u00a0USDT', '1,000USDT', '1000 USDT']) {
+    assert.deepEqual(predictionAmounts(value + ' | +385 USDT | -100 USDT'), predictionAmounts(sentence));
+  }
+  assert.notDeepEqual(predictionAmounts('1. 000 USDT'), predictionAmounts('1,000 USDT'));
+  assert.notDeepEqual(predictionAmounts('−100 USDT'), predictionAmounts('100 USDT'));
+  assert.notDeepEqual(predictionAmounts('490 USDT'), predictionAmounts('485 USDT'));
+});
+
+test('shared anchors reject drift and preserve local subsections and legacy aliases on rebuild', () =>
+  withFixtureRoot('sixmm-shared-anchor-', async root => {
+    await copyFixtureScripts(root, anchorScripts);
+    await linkFixtureDependencies(root);
+    const relative = 'docs/pages/guide.mdx';
+    const source = path.join(root, 'fern', relative);
+    const translated = path.join(root, 'fern/translations/zh-CN', relative);
+    for (const file of [source, translated]) await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(path.join(root, 'fern/docs.yml'), JSON.stringify({
+      navigation: [{ path: relative }],
+      translations: [{ lang: 'en', default: true }, { lang: 'zh-CN' }],
+    }));
+    await writeFile(source, '## Setup\n\n## Usage\n');
+    const extra = '<span data-sixmm-canonical-anchor="准备" data-sixmm-anchor-target="setup" aria-hidden="true"></span>';
+    const alias = '<span id="section-3" data-sixmm-anchor-target="usage" aria-hidden="true"></span>';
+    await writeFile(translated, `## 配置\n\n${extra}\n\n### 准备\n\n${alias}\n\n## 用法\n`);
+    const run = (...args) => runFixtureNode(root, ['scripts/stabilize-heading-anchors.mjs', ...args]);
+    const built = run();
+    assert.equal(built.status, 0, built.stderr);
+    const valid = await readFile(translated, 'utf8');
+    assert.ok(valid.includes(extra) && valid.includes(alias));
+    assert.match(valid, /id="usage" data-sixmm-canonical-anchor="usage"/);
+    assert.equal(run('--check').status, 0);
+    assert.match(run().stdout, /Updated 0/);
+    for (const [bad, error] of [
+      [valid.replaceAll('"usage"', '"other"'), /Section mismatch/],
+      [valid.split(alias)[0], /Missing shared section/],
+      [valid.replace('target="setup"', 'target="missing"'), /Invalid section target/],
+      [valid.replace('id="usage" ', ''), /Missing canonical alias/],
+      // The aliased first heading still affects the native ID of its duplicate.
+      [valid.replace('## 配置', '## 准备'), /Missing canonical alias/],
+    ]) {
+      await writeFile(translated, bad);
+      const check = run('--check');
+      assert.equal(check.status, 1);
+      assert.match(check.stderr, error);
+    }
+  }));

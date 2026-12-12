@@ -1,17 +1,17 @@
 import { execFileSync } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { readAsset } from './assets.mjs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { elapsedMs, medianMetrics, readDurations } from './performance-metrics.mjs';
 
 // Local comparison, not a timing assertion for CI. Use --against-head to
 // compare two script revisions in one Chromium process with the same CSS.
 const root = new URL('../../', import.meta.url);
-const sourcePath = 'fern/card-effects.js';
-const current = await readFile(new URL(sourcePath, root), 'utf8');
-const css = await readFile(new URL('fern/styles.css', root), 'utf8');
+const sourcePath = 'card-effects.js';
+const [current, css] = await Promise.all([readAsset(sourcePath), readAsset('styles.css')]);
 const revisions = [['working', current]];
 if (process.argv.includes('--against-head')) {
-  revisions.unshift(['HEAD', execFileSync('git', ['show', `HEAD:${sourcePath}`], {
+  revisions.unshift(['HEAD', execFileSync('git', ['show', `HEAD:fern/${sourcePath}`], {
     cwd: fileURLToPath(root), encoding: 'utf8',
   })]);
 }
@@ -43,9 +43,7 @@ try {
     }
   }
   for (const [scenario, rows] of samples) {
-    const medians = Object.fromEntries(Object.keys(rows[0]).map(key => [
-      key, Number(rows.map(row => row[key]).sort((a, b) => a - b)[2].toFixed(2)),
-    ]));
+    const medians = medianMetrics(rows, value => Number(value.toFixed(2)));
     console.log(scenario, JSON.stringify({ ...medians, ...work.get(scenario) }),
       'task samples (ms):', rows.map(row => row.taskMs.toFixed(2)).join(', '));
   }
@@ -80,7 +78,7 @@ async function sample(source, scenario, instrument) {
     }, instrument);
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Performance.enable');
-    const before = await metrics(cdp);
+    const before = await readDurations(cdp);
     const counts = await page.evaluate(async scenario => {
       const cards = Array.from(document.querySelectorAll('.fern-card'));
       // Fixed physical coordinates; these initial reads are not part of the effect.
@@ -105,17 +103,9 @@ async function sample(source, scenario, instrument) {
       for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
       return window.cardWork;
     }, scenario);
-    const after = await metrics(cdp);
-    const ms = key => (after[key] - before[key]) * 1000;
-    return {
-      taskMs: ms('TaskDuration'), scriptMs: ms('ScriptDuration'),
-      styleMs: ms('RecalcStyleDuration'), layoutMs: ms('LayoutDuration'), counts,
-    };
+    const after = await readDurations(cdp);
+    return { ...elapsedMs(before, after), counts };
   } finally {
     await page.close();
   }
-}
-
-async function metrics(cdp) {
-  return Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(({ name, value }) => [name, value]));
 }

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readFile } from 'node:fs/promises';
+import { readAsset } from './assets.mjs';
 import { chromium, webkit } from 'playwright';
-import { flush, locales, origin, withPage } from './fixture.mjs';
+import { flush, locales, origin, withDocument, withPage } from './fixture.mjs';
 import { verifyNativeHydration } from './hydration.mjs';
 import { readScopedTocCss, sampleTocMotion } from './toc.mjs';
 
@@ -64,7 +64,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
       });
 
       await t.test('reloaded SEO scripts reuse initialization and keep metadata updates working', async () => {
-        const source = await readFile(new URL('../../fern/seo-structured-data.js', import.meta.url), 'utf8');
+        const source = await readAsset('seo-structured-data.js');
         await withPage(browser, {}, async page => {
           await page.evaluate(() => {
             window.extraSeoSetup = { observers: 0, listeners: 0 };
@@ -96,22 +96,38 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
           assert.equal(JSON.parse(schema).name, 'Navigation check');
           assert.equal(JSON.parse(schema).url, 'https://docs.6mm.com/ja/sdk/overview');
           assert.equal(JSON.parse(schema).inLanguage, 'ja');
-          await page.evaluate(() => document.querySelectorAll('script[data-sixmm-schema]').forEach(node => node.remove()));
+          const breadcrumb = page.locator('script[data-sixmm-schema="breadcrumb"]');
+          const trail = await breadcrumb.textContent();
+          assert.deepEqual(JSON.parse(trail).itemListElement.map(item => item.name), ['ホーム', 'Navigation check']);
+          const serializations = await page.evaluate(async () => {
+            const stringify = JSON.stringify;
+            let count = 0;
+            JSON.stringify = function (value, ...args) {
+              if (value?.['@context'] === 'https://schema.org') count++;
+              return stringify(value, ...args);
+            };
+            try {
+              document.querySelectorAll('script[data-sixmm-schema]').forEach(node => node.remove());
+              await new Promise(requestAnimationFrame);
+              await new Promise(requestAnimationFrame);
+              return count;
+            } finally {
+              JSON.stringify = stringify;
+            }
+          });
+          assert.equal(serializations, 0, 'Replacing schema elements on an unchanged page reuses the serialized data');
           await flush(page);
           assert.equal(await page.locator('script[data-sixmm-schema="webpage"]').count(), 1);
           assert.equal(await page.locator('script[data-sixmm-schema="breadcrumb"]').count(), 1);
           assert.equal(await page.locator('script[data-sixmm-schema="webpage"]').textContent(), schema);
+          assert.equal(await breadcrumb.textContent(), trail);
         });
       });
 
       await t.test('structured data ignores body churn and follows navigation and metadata changes', async () => {
-        const page = await browser.newPage();
-        try {
-          await page.route(origin + '/**', route => route.fulfill({
-            contentType: 'text/html',
-            body: '<!doctype html><html><head><title>Guide | 6MM Docs</title></head><body><main></main></body></html>',
-          }));
-          await page.goto(origin + '/guide');
+        await withDocument(browser, {
+          body: '<!doctype html><html><head><title>Guide | 6MM Docs</title></head><body><main></main></body></html>',
+        }, async page => {
           await page.evaluate(() => {
             window.seoMutationCount = 0;
             const NativeObserver = window.MutationObserver;
@@ -124,7 +140,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
               }
             };
           });
-          await page.addScriptTag({ content: await readFile(new URL('../../fern/seo-structured-data.js', import.meta.url), 'utf8') });
+          await page.addScriptTag({ content: await readAsset('seo-structured-data.js') });
           await flush(page);
           const schema = async () => JSON.parse(await page.locator('head script[data-sixmm-schema="webpage"]').textContent());
           assert.equal((await schema()).name, 'Guide');
@@ -149,6 +165,16 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
           await flush(page);
           assert.equal((await schema()).url, 'https://docs.6mm.com/ar/sdk/overview');
           assert.equal((await schema()).inLanguage, 'ar');
+          const trail = await page.locator('script[data-sixmm-schema="breadcrumb"]').textContent();
+          assert.deepEqual(JSON.parse(trail).itemListElement.map(item => item.name), ['الرئيسية', 'Guide']);
+
+          await page.evaluate(() => {
+            history.pushState({}, '', '/ZH-cn//ja/FR/sdk/ja//intro/');
+            document.dispatchEvent(new Event('astro:page-load'));
+          });
+          await flush(page);
+          assert.equal((await schema()).url, 'https://docs.6mm.com/zh-CN/sdk/ja/intro');
+          assert.equal((await schema()).inLanguage, 'zh-CN');
 
           await page.evaluate(() => {
             const nextHead = document.createElement('head');
@@ -165,13 +191,11 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
           });
           await flush(page);
           assert.equal((await schema()).name, 'Updated');
-        } finally {
-          await page.close();
-        }
+        });
       });
 
       await t.test('static sidebar links use intent-based prefetch before initial and swapped markup is scanned', async () => {
-        const source = await readFile(new URL('../../fern/language-modal.js', import.meta.url), 'utf8');
+        const source = await readAsset('language-modal.js');
         const markup = `<aside id="fern-sidebar-static">
           <a id="visible" href="/relative" data-astro-prefetch="viewport">Link</a>
           <a id="eager" href="/eager" data-astro-prefetch="load">Link</a>
@@ -179,11 +203,8 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
           <astro-island><a id="react" href="/react" data-astro-prefetch="viewport">React link</a></astro-island>
         </aside>
         <main><a id="outside" href="/outside" data-astro-prefetch="viewport">Outside sidebar</a></main>`;
-        const page = await browser.newPage();
-        try {
-          await page.route(origin + '/**', route => route.fulfill({
-            contentType: 'text/html',
-            body: `<!doctype html><head><script>
+        await withDocument(browser, {
+          body: `<!doctype html><head><script>
               document.addEventListener('DOMContentLoaded', () => {
                 window.initialSidebarStrategy = document.getElementById('visible').dataset.astroPrefetch;
               });
@@ -200,6 +221,16 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
                   return query(selector);
                 };
                 const main = document.querySelector('main');
+                let controlChecks = 0;
+                const closest = main.closest.bind(main);
+                main.closest = selector => {
+                  controlChecks++;
+                  return closest(selector);
+                };
+                main.appendChild(document.createElement('p'));
+                main.appendChild(document.createElement('p'));
+                await Promise.resolve();
+                document.dispatchEvent(new Event('fern:island-hydrated'));
                 for (let index = 0; index < 24; index++) {
                   main.appendChild(document.createElement('p'));
                   await Promise.resolve();
@@ -215,16 +246,17 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
                 window.prefetchDuringParsing = {
                   state: document.readyState,
                   fullScans,
+                  controlChecks,
                   nested: document.getElementById('late-nested').dataset.astroPrefetch,
                   direct: direct.dataset.astroPrefetch,
                 };
                 delete sidebar.querySelectorAll;
+                delete main.closest;
               })();
             </script></body>`,
-          }));
-          await page.goto(origin + '/guide');
+        }, async page => {
           assert.deepEqual(await page.evaluate(() => window.prefetchDuringParsing), {
-            state: 'loading', fullScans: 0, nested: 'hover', direct: 'hover',
+            state: 'loading', fullScans: 0, controlChecks: 1, nested: 'hover', direct: 'hover',
           });
           assert.equal(await page.evaluate(() => initialSidebarStrategy), 'hover');
           assert.equal(await page.locator('#eager').getAttribute('data-astro-prefetch'), 'hover');
@@ -240,19 +272,14 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
               event.newDocument.getElementById(id).dataset.astroPrefetch);
           }, markup);
           assert.deepEqual(swapped, ['hover', 'hover', 'false', 'viewport', 'viewport']);
-        } finally { await page.close(); }
+        });
       });
 
       await t.test('theme confirmation ignores unrelated document changes', async () => {
-        const source = await readFile(new URL('../../fern/language-modal.js', import.meta.url), 'utf8');
-        const page = await browser.newPage();
-        try {
-          await page.route(origin + '/**', route => route.fulfill({
-            contentType: 'text/html',
-            body: '<!doctype html><html><head><title>Theme</title></head><body><main></main></body></html>',
-          }));
-          await page.goto(origin + '/guide');
-          await page.addScriptTag({ content: source });
+        await withDocument(browser, {
+          body: '<!doctype html><html><head><title>Theme</title></head><body><main></main></body></html>',
+          script: 'language-modal.js',
+        }, async page => {
           const result = await page.evaluate(async () => {
             const native = window.MutationObserver;
             let checks = 0;
@@ -284,7 +311,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
             }
           });
           assert.deepEqual(result, { unrelatedChecks: 0, darkConfirmed: true, lightConfirmed: true, checks: 2 });
-        } finally { await page.close(); }
+        });
       });
 
       await t.test('all locales retain the page, query, section and support frame', async () => {
@@ -317,16 +344,21 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
         });
       });
 
+      await t.test('a local-only heading switches to its shared parent and keeps the query', async () => {
+        const markup = '<main><article><span data-sixmm-canonical-anchor="准备" data-sixmm-anchor-target="setup"></span>' +
+          '<h3 id="准备">准备</h3></article></main>';
+        await withPage(browser, { pathname: '/zh-CN/guide?mode=demo#准备', markup }, async page => {
+          assert.ok(await page.evaluate(() => window.__sixmmNavigateDocsLocale('')));
+          assert.equal(page.url(), origin + '/guide?mode=demo#setup');
+        });
+      });
+
       await t.test('locale navigation reads incoming article text only when the element is reused', async () => {
-        const source = await readFile(new URL('../../fern/language-modal.js', import.meta.url), 'utf8');
-        const page = await browser.newPage();
-        try {
-          await page.route(origin + '/**', route => route.fulfill({
-            contentType: 'text/html',
-            body: '<!doctype html><html><body><main><article>English content</article></main></body></html>',
-          }));
-          await page.goto(origin + '/guide?source=test#section');
-          await page.addScriptTag({ content: source });
+        await withDocument(browser, {
+          body: '<!doctype html><html><body><main><article>English content</article></main></body></html>',
+          pathname: '/guide?source=test#section',
+          script: 'language-modal.js',
+        }, async page => {
           const result = await page.evaluate(async () => {
             let articleReads = 0;
             let replaceArticle = true;
@@ -356,19 +388,14 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
           assert.deepEqual(result, {
             replaced: true, replacementReads: 0, reused: true, reuseReads: 2, url: '/ko/guide?source=test#section',
           });
-        } finally { await page.close(); }
+        });
       });
 
       await t.test('locale wait sees asynchronous text edits and cancels a superseded wait', async () => {
-        const source = await readFile(new URL('../../fern/language-modal.js', import.meta.url), 'utf8');
-        const page = await browser.newPage();
-        try {
-          await page.route(origin + '/**', route => route.fulfill({
-            contentType: 'text/html',
-            body: '<!doctype html><aside><div></div></aside><main><article>English</article></main>',
-          }));
-          await page.goto(origin + '/guide');
-          await page.addScriptTag({ content: source });
+        await withDocument(browser, {
+          body: '<!doctype html><aside><div></div></aside><main><article>English</article></main>',
+          script: 'language-modal.js',
+        }, async page => {
           const result = await page.evaluate(async () => {
             const title = document.querySelector('main article').firstChild;
             const deadlines = new Set();
@@ -401,7 +428,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
             return { liveWaits, superseded, stillWaiting, confirmed, remaining: deadlines.size };
           });
           assert.deepEqual(result, { liveWaits: 1, superseded: false, stillWaiting: 1, confirmed: true, remaining: 0 });
-        } finally { await page.close(); }
+        });
       });
 
       await t.test('language direction follows updated definitions without a route change', async () => {
@@ -430,6 +457,20 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
         });
       });
 
+      await t.test('mobile menu controls keep their touch targets across a queued refresh', async () => {
+        await withPage(browser, { mobile: true }, async page => {
+          await page.evaluate(() => {
+            document.dispatchEvent(new Event('astro:page-load'));
+            document.querySelector('header').insertAdjacentHTML('beforeend',
+              '<button aria-label="Open menu"></button><button aria-label="Close menu"></button>');
+          });
+          await flush(page);
+          const sizes = await page.locator('header .sixmm-mobile-menu-trigger').evaluateAll(buttons =>
+            buttons.map(button => [button.getAttribute('aria-label'), button.offsetWidth, button.offsetHeight]));
+          assert.deepEqual(sizes, [['Open menu', 44, 44], ['Close menu', 44, 44]]);
+        });
+      });
+
       await t.test('mobile language dialog keeps focus, closes and navigates', async () => {
         await withPage(browser, { mobile: true }, async page => {
           const trigger = page.locator('.fern-language-selector');
@@ -450,6 +491,16 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
           await flush(page);
           assert.equal(new URL(page.url()).pathname, '/ja/guide');
           assert.equal(await panel.count(), 0);
+          await trigger.click();
+          await panel.locator('[data-sixmm-locale=""]').evaluate(button => {
+            const label = document.createElement('span');
+            label.textContent = button.textContent;
+            button.replaceChildren(label);
+            label.click();
+          });
+          await flush(page);
+          assert.equal(page.url(), origin + '/guide?mode=example#section');
+          assert.equal(await panel.count(), 0);
         });
       });
 
@@ -461,7 +512,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
           await page.route('**/*', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="en"><body></body></html>' }));
           await page.goto(origin);
           for (const script of ['language-modal.js', 'docs-interface.js']) {
-            await page.addScriptTag({ content: await readFile(new URL('../../fern/' + script, import.meta.url), 'utf8') });
+            await page.addScriptTag({ content: await readAsset(script) });
             const results = await page.evaluate(locales => {
               return locales.flatMap(locale => {
                 const target = locale.default ? '' : '/' + locale.code;
@@ -574,6 +625,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
           await flush(page);
           await page.evaluate(() => {
             window.cardScans = 0;
+            window.leafCardQueries = 0;
             const query = document.querySelectorAll.bind(document);
             document.querySelectorAll = (selector, ...args) => {
               if (selector === 'article') cardScans++;
@@ -589,11 +641,33 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
                 content.innerHTML = '<p>Updated content <span>with nested markup</span></p>';
                 root.appendChild(content);
                 content.remove();
+                const leaf = document.createElement('span');
+                leaf.textContent = 'Updated text';
+                const query = leaf.querySelector.bind(leaf);
+                leaf.querySelector = selector => {
+                  if (selector.includes('card')) leafCardQueries++;
+                  return query(selector);
+                };
+                root.appendChild(leaf);
+                leaf.remove();
               }
             });
             await flush(page);
           }
           assert.equal(await page.evaluate(() => cardScans), 0);
+          assert.equal(await page.evaluate(() => leafCardQueries), 0);
+          const pendingScan = await page.evaluate(async () => {
+            document.dispatchEvent(new Event('astro:page-load'));
+            const card = document.createElement('a');
+            card.className = 'fern-card';
+            let checks = 0;
+            const matches = card.matches.bind(card);
+            card.matches = selector => { if (selector.includes('.fern-card')) checks++; return matches(selector); };
+            document.querySelector('article').append(card);
+            await new Promise(requestAnimationFrame);
+            return { checks, registered: card.classList.contains('sixmm-content-card') };
+          });
+          assert.deepEqual(pendingScan, { checks: 0, registered: true });
           // New targets still register, including direct children whose target
           // selector depends on an ancestor outside the added subtree.
           for (const [container, child, effect] of [
@@ -741,6 +815,92 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
             assert.equal(await card.getAttribute('data-sixmm-card-hovered'), null);
           }
         });
+      });
+
+      await t.test('SDK failure, retry and a late native launcher never duplicate support', async () => {
+        // Start without the usual fixture's pre-mounted SDK, launcher or iframe.
+        const page = await browser.newPage({ viewport: { width: 360, height: 740 } });
+        const failures = [];
+        page.on('pageerror', error => failures.push(error.message));
+        let attempts = 0;
+        try {
+          page.setDefaultTimeout(8000);
+          await page.route('**/*', route => {
+            const url = new URL(route.request().url());
+            if (url.origin === origin) return route.fulfill({
+              contentType: 'text/html', body: '<!doctype html><main><article>Support</article></main>',
+            });
+            if (url.href !== 'https://widget.chatvow.com/widget/widget.js') {
+              failures.push(url.href);
+              return route.abort();
+            }
+            if (++attempts === 1) return route.abort();
+            return route.fulfill({ contentType: 'application/javascript', body: `
+              window.mountSupport = () => {
+                const bubble = document.createElement('button');
+                bubble.id = 'cs-widget-bubble';
+                const panel = document.createElement('div');
+                panel.id = 'cs-widget-container';
+                panel.style.display = 'none';
+                document.body.append(bubble, panel);
+              };` });
+          });
+          await page.goto(origin + '/zh-CN/guide');
+          await page.evaluate(() => {
+            const timeout = window.setTimeout;
+            window.setTimeout = (fn, delay, ...args) => {
+              if (delay === 12000) {
+                window.expireSdkDeadline = fn;
+                return timeout(fn, 120000);
+              }
+              return timeout(fn, delay, ...args);
+            };
+          });
+          await page.addStyleTag({ content: await readAsset('styles.css') });
+          for (const file of ['language-modal.js', 'support-widget.js']) {
+            await page.addScriptTag({ content: await readAsset(file) });
+          }
+          const contact = page.locator('.sixmm-support-fallback a');
+          const retry = page.locator('.sixmm-support-fallback button');
+          await retry.waitFor();
+          assert.equal(await contact.getAttribute('href'), '/zh-CN/resources/contact/support');
+          assert.equal(await contact.innerText(), '联系支持');
+          assert.equal(await retry.innerText(), '重试');
+          assert.equal(await retry.getAttribute('aria-label'), '重试 · 打开在线客服');
+          const writes = await page.locator('.sixmm-support-fallback').evaluate(fallback => {
+            const observer = new MutationObserver(() => {});
+            observer.observe(fallback, { attributes: true, childList: true, subtree: true });
+            document.dispatchEvent(new Event('astro:page-load'));
+            const count = observer.takeRecords().length;
+            observer.disconnect();
+            return count;
+          });
+          assert.equal(writes, 0, 'Same-locale navigation should leave existing fallback controls alone');
+          await page.evaluate(() => {
+            document.body.replaceChildren();
+            history.pushState({}, '', '/guide');
+            document.dispatchEvent(new Event('astro:page-load'));
+          });
+          assert.equal(await contact.getAttribute('href'), '/resources/contact/support');
+          assert.equal(await contact.innerText(), 'Contact support');
+          assert.equal(await retry.innerText(), 'Retry');
+          assert.equal(attempts, 1);
+          await retry.press('Enter');
+          await page.waitForFunction(() => typeof window.mountSupport === 'function');
+          await page.evaluate(() => {
+            window.expireSdkDeadline();
+            document.dispatchEvent(new Event('astro:page-load'));
+          });
+          assert.equal(await contact.isVisible(), true, 'A slow SDK keeps the direct link');
+          assert.equal(await retry.isVisible(), false, 'Never start a second SDK while one can still mount');
+          await page.evaluate(() => window.mountSupport());
+          await contact.waitFor({ state: 'detached' });
+          await page.evaluate(() => document.dispatchEvent(new Event('astro:page-load')));
+          assert.equal(await page.locator('#cs-widget-bubble').count(), 1);
+          assert.equal(await page.locator('script[data-sixmm-support-widget]').count(), 1);
+          assert.equal(attempts, 2);
+          assert.deepEqual(failures, []);
+        } finally { await page.close(); }
       });
 
       await t.test('support controls mounted after a body replacement retain keyboard access', async () => {

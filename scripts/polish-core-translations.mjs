@@ -1,12 +1,13 @@
 import { fileURLToPath } from "node:url";
 import { realpathSync } from "node:fs";
-import { readFile, readdir } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
+import { projectRoot, translationPath } from "./documentation-config.mjs";
+import { listDocumentationFiles } from "./documentation-pages.mjs";
 import { writeGeneratedFile } from "./write-generated-file.mjs";
 import { orderedBatches } from "./ordered-batches.mjs";
 import path from "node:path";
 import { locales } from "./locale-config.mjs";
 
-const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let isMain = false;
 if (process.argv[1]) {
   try {
@@ -26,15 +27,14 @@ const orderFocusedPaths =
 const positionFocusedPaths =
   /^(?:docs\.yml|docs\/pages\/(?:trading|getting-started|developer-api\/(?:rest-api(?:\/position)?|common-enums|websocket|websocket\/private-user-channel|authentication)|sdk\/trading-widget|solutions\/(?:matching-engine|operations-console))\/?)/;
 const agentSdkOverviewPath = /^docs\/pages\/sdk\/agent-sdk\/overview\.mdx$/;
-const tradingWidgetOverviewPath =
-  /^docs\/pages\/sdk\/trading-widget\/overview\.mdx$/;
 const severeWebhookTerminologyPaths =
   /^(?:docs\.yml|docs\/pages\/(?:security-compliance\/security-architecture|sdk\/security\/(?:troubleshooting|secrets-signing)|sdk\/agent-sdk\/(?:overview|php\/quick-start|java\/quick-start))\.mdx)$/;
 const localesWithJoinedUrlWords = new Set(["ja", "zh-CN", "zh-TW"]);
 const joinedUrlWord = /URL\p{L}/u;
 
-function shouldCheckUrlJoins(locale, relativePath) {
-  return relativePath === "docs.yml" || relativePath.endsWith(".mdx");
+function shouldCheckUrlJoins(content, locale, relativePath) {
+  return (relativePath === "docs.yml" || relativePath.endsWith(".mdx")) &&
+    !localesWithJoinedUrlWords.has(locale) && content.includes("URL") && joinedUrlWord.test(content);
 }
 
 function splitProtectedMdx(content) {
@@ -44,13 +44,13 @@ function splitProtectedMdx(content) {
 }
 
 function mapOutsideProtectedMdx(content, transform) {
-  return splitProtectedMdx(content)
-    .map((segment, index) => (index % 2 === 1 ? segment : transform(segment)))
-    .join("");
+  const segments = splitProtectedMdx(content);
+  for (let index = 0; index < segments.length; index += 2) segments[index] = transform(segments[index]);
+  return segments.join("");
 }
 
-function unexpectedUrlJoins(content, locale) {
-  if (!content.includes("URL") || localesWithJoinedUrlWords.has(locale) || !joinedUrlWord.test(content)) return [];
+function findUnexpectedUrlJoins(content, locale, relativePath) {
+  if (!shouldCheckUrlJoins(content, locale, relativePath)) return [];
   const tokens = new Set();
   const segments = splitProtectedMdx(content);
   for (let index = 0; index < segments.length; index += 2) {
@@ -62,17 +62,12 @@ function unexpectedUrlJoins(content, locale) {
 }
 
 function polishUnexpectedUrlJoins(content, locale, relativePath) {
-  if (!shouldCheckUrlJoins(locale, relativePath) || !content.includes("URL") || localesWithJoinedUrlWords.has(locale) || !joinedUrlWord.test(content)) return content;
+  if (!shouldCheckUrlJoins(content, locale, relativePath)) return content;
   return mapOutsideProtectedMdx(content, (segment) =>
     segment.replace(/URL\p{L}+/gu, (token) =>
       token === "URLs" ? token : `URL ${token.slice(3)}`,
     ),
   );
-}
-
-function findUnexpectedUrlJoins(content, locale, relativePath) {
-  if (!shouldCheckUrlJoins(locale, relativePath)) return [];
-  return unexpectedUrlJoins(content, locale);
 }
 
 const qualityRulesByLocale = {
@@ -832,35 +827,57 @@ const approvedAgentOverviewIntroByLocale = {
   ar: "استخدم Agent SDK عندما يحتاج نظامك الخلفي إلى ربط مستخدم تابع للشريك، أو نقل الأصول عبر سير عمل معتمد، أو الاستعلام عن سجلات التداول، أو إنشاء عنوان URL للدخول إلى التداول المضمّن، أو التحقق من إشعارات Webhook. استخدم [Trading Widget SDK](/ar/sdk/trading-widget/overview) بشكل منفصل عندما تحتاج الواجهة الأمامية للشريك إلى عرض واجهة التداول.",
 };
 
-function setFrontmatterField(content, field, value) {
-  const serialized = `${field}: ${JSON.stringify(value)}`;
-  const pattern = new RegExp(`^${field}:.*$`, "m");
-  if (pattern.test(content)) return content.replace(pattern, serialized);
-  return content.replace(/^title:.*$/m, (line) => `${line}\n${serialized}`);
+// Polishing and validation share the exact field text and rule order.
+// Apply general SEO copy before page-specific overrides for the same file.
+const approvedMetadata = Object.create(null);
+function addMetadata(locale, file, fields, group = "core") {
+  const pages = approvedMetadata[locale] ??= Object.create(null);
+  const rules = pages[file] ??= [];
+  for (const [field, value] of Object.entries(fields)) {
+    const line = `${field}: ${JSON.stringify(value)}`;
+    const missing = group === "home"
+      ? "approved home description is missing"
+      : `approved ${group} metadata is missing: ${line}`;
+    rules.push({ pattern: new RegExp(`^${field}:.*$`, "m"), line, missing });
+  }
+}
+for (const [locale, core] of Object.entries(coreSeoOverrides)) {
+  addMetadata(locale, "docs/pages/home.mdx", { description: core.home }, "home");
+  addMetadata(locale, "docs/pages/sdk/agent-sdk/overview.mdx", {
+    title: "6MM Agent SDK", headline: core.agentHeadline, description: core.agentDescription,
+  }, "Agent SDK");
+}
+for (const [locale, pages] of Object.entries(coreFieldOverridesByLocale)) {
+  for (const [file, fields] of Object.entries(pages)) addMetadata(locale, file, fields);
 }
 
 function setUniqueLineContaining(content, marker, value) {
-  const lines = content.split("\n");
-  const matches = lines
-    .map((line, index) => (line.includes(marker) ? index : -1))
-    .filter((index) => index >= 0);
-  if (matches.length !== 1) return content;
-  lines[matches[0]] = value;
-  return lines.join("\n");
+  const match = content.indexOf(marker);
+  if (match === -1) return content;
+  const end = content.indexOf("\n", match);
+  // Multiple mentions on one line are fine, but a second line is ambiguous.
+  if (end !== -1 && content.includes(marker, end + 1)) return content;
+  const start = content.lastIndexOf("\n", match) + 1;
+  return content.slice(0, start) + value + (end === -1 ? "" : content.slice(end));
+}
+
+function replacePhrases(content, entries) {
+  if (!entries) return content;
+  for (const [from, to] of entries) {
+    // Keep each replacement literal, including dollar signs, and in glossary order.
+    if (content.includes(from)) content = content.replaceAll(from, () => to);
+  }
+  return content;
 }
 
 function applyApprovedCoreCopy(content, locale, relativePath) {
   let output = content;
-  const fields =
-    coreFieldOverridesByLocale[locale]?.[relativePath] ?? {};
-  for (const [field, value] of Object.entries(fields)) {
-    output = setFrontmatterField(output, field, value);
-  }
-  const replacements =
-    coreTextReplacementsByLocale[locale]?.[relativePath] ?? [];
-  for (const [from, to] of replacements) {
-    output = output.replaceAll(from, () => to);
-  }
+  approvedMetadata[locale]?.[relativePath]?.forEach(({ pattern, line }) => {
+    output = pattern.test(output)
+      ? output.replace(pattern, line)
+      : output.replace(/^title:.*$/m, title => `${title}\n${line}`);
+  });
+  output = replacePhrases(output, coreTextReplacementsByLocale[locale]?.[relativePath]);
   const agentIntro = approvedAgentOverviewIntroByLocale[locale];
   if (agentIntro && agentSdkOverviewPath.test(relativePath)) {
     output = setUniqueLineContaining(
@@ -909,41 +926,20 @@ const predictionGlossaryEntries = Object.fromEntries(
 
 function polishPredictionCopy(content, locale, relativePath) {
   if (!relativePath.startsWith("docs/pages/prediction/")) return content;
-  let output = content.replace(/^(#{1,6})(?=[^#\s])/gm, "$1 ")
+  const output = content.replace(/^(#{1,6})(?=[^#\s])/gm, "$1 ")
     .replace(/^(\d+\.)(?=\S)/gm, "$1 ");
-  const entries = predictionGlossaryEntries[locale] ?? [];
-  if (entries.length === 0) return output;
-  return mapOutsideProtectedMdx(output, text => {
-    for (const [from, to] of entries) text = text.replaceAll(from, () => to);
-    return text;
-  });
+  const entries = predictionGlossaryEntries[locale];
+  if (!entries?.length) return output;
+  return mapOutsideProtectedMdx(output, text => replacePhrases(text, entries));
 }
 
 export function polishMachineTranslation(content, locale, relativePath) {
-  let output = content;
-  output = polishUnexpectedUrlJoins(output, locale, relativePath);
+  let output = polishUnexpectedUrlJoins(content, locale, relativePath);
   for (const rule of qualityRulesByLocale[locale] ?? []) {
     if (rule.paths && !rule.paths.test(relativePath)) continue;
     output = output.replace(rule.pattern, rule.replacement);
   }
-  const directReplacements =
-    replacementEntriesByFile[`fern/translations/${locale}/${relativePath}`] ?? [];
-  for (const [from, to] of directReplacements) {
-    output = output.replaceAll(from, () => to);
-  }
-  const core = coreSeoOverrides[locale];
-  if (core && relativePath === "docs/pages/home.mdx") {
-    output = setFrontmatterField(output, "description", core.home);
-  }
-  if (core && relativePath === "docs/pages/sdk/agent-sdk/overview.mdx") {
-    output = setFrontmatterField(output, "title", "6MM Agent SDK");
-    output = setFrontmatterField(output, "headline", core.agentHeadline);
-    output = setFrontmatterField(
-      output,
-      "description",
-      core.agentDescription,
-    );
-  }
+  output = replacePhrases(output, replacementEntriesByFile[`fern/translations/${locale}/${relativePath}`]);
   output = applyApprovedCoreCopy(output, locale, relativePath);
   output = polishPredictionCopy(output, locale, relativePath);
   return output;
@@ -1060,48 +1056,22 @@ const scopedForbiddenChecksByLocale = {
 };
 
 export function findTranslationQualityIssues(content, locale, relativePath) {
-  const patterns = [
-    ...(forbiddenChecksByLocale[locale] ?? []),
-    ...(agentSdkOverviewPath.test(relativePath)
-      ? agentCardForbiddenChecksByLocale[locale] ?? []
-      : []),
-    ...(scopedForbiddenChecksByLocale[locale] ?? [])
-      .filter((rule) => rule.paths.test(relativePath))
-      .map((rule) => rule.pattern),
-  ];
-  const issues = patterns
-    .filter((pattern) => pattern.test(content))
-    .map((pattern) => pattern.source);
+  const issues = [];
+  const agentOverview = agentSdkOverviewPath.test(relativePath);
+  function check(pattern) {
+    if (pattern.test(content)) issues.push(pattern.source);
+  }
+  forbiddenChecksByLocale[locale]?.forEach(check);
+  if (agentOverview) agentCardForbiddenChecksByLocale[locale]?.forEach(check);
+  for (const rule of scopedForbiddenChecksByLocale[locale] ?? []) {
+    if (rule.paths.test(relativePath)) check(rule.pattern);
+  }
   for (const token of findUnexpectedUrlJoins(content, locale, relativePath)) {
     issues.push(`unexpected URL word join: ${token}`);
   }
-  const core = coreSeoOverrides[locale];
-  if (
-    core &&
-    relativePath === "docs/pages/home.mdx" &&
-    !content.includes(`description: ${JSON.stringify(core.home)}`)
-  ) {
-    issues.push("approved home description is missing");
-  }
-  if (core && relativePath === "docs/pages/sdk/agent-sdk/overview.mdx") {
-    for (const expected of [
-      'title: "6MM Agent SDK"',
-      `headline: ${JSON.stringify(core.agentHeadline)}`,
-      `description: ${JSON.stringify(core.agentDescription)}`,
-    ]) {
-      if (!content.includes(expected)) {
-        issues.push(`approved Agent SDK metadata is missing: ${expected}`);
-      }
-    }
-  }
-  const fields =
-    coreFieldOverridesByLocale[locale]?.[relativePath] ?? {};
-  for (const [field, value] of Object.entries(fields)) {
-    const expected = `${field}: ${JSON.stringify(value)}`;
-    if (!content.includes(expected)) {
-      issues.push(`approved core metadata is missing: ${expected}`);
-    }
-  }
+  approvedMetadata[locale]?.[relativePath]?.forEach(({ line, missing }) => {
+    if (!content.includes(line)) issues.push(missing);
+  });
   for (const [, expected] of
     coreTextReplacementsByLocale[locale]?.[relativePath] ?? []) {
     if (!content.includes(expected)) {
@@ -1109,11 +1079,7 @@ export function findTranslationQualityIssues(content, locale, relativePath) {
     }
   }
   const agentIntro = approvedAgentOverviewIntroByLocale[locale];
-  if (
-    agentIntro &&
-    agentSdkOverviewPath.test(relativePath) &&
-    !content.includes(agentIntro)
-  ) {
+  if (agentIntro && agentOverview && !content.includes(agentIntro)) {
     issues.push("approved Agent SDK introduction is missing");
   }
   return issues;
@@ -1267,35 +1233,28 @@ const replacementEntriesByFile = Object.fromEntries(Object.entries({
   },
 }).map(([file, replacements]) => [file, Object.entries(replacements)]));
 
-async function localizableFiles(directory, files = []) {
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
-    const entryPath = path.join(directory, entry.name);
-    if (entry.isDirectory()) {
-      await localizableFiles(entryPath, files);
-    } else if (entry.name === "docs.yml" || entry.name.endsWith(".mdx")) {
-      files.push(entryPath);
-    }
-  }
-  return files;
-}
-
 if (isMain) {
   let replacements = 0;
   const updates = new Map();
+  function nativeHeading(value) {
+    if (!value.startsWith("<h")) return value;
+    return value.replace(
+      /^<h([2-6]) id="[^"]+">([^<]+)<\/h[2-6]>$/,
+      (_, level, text) => "#".repeat(Number(level)) + " " + text,
+    );
+  }
 
   for (const [relativePath, entries] of Object.entries(replacementEntriesByFile)) {
     const filePath = path.join(projectRoot, relativePath);
     const original = await readFile(filePath, "utf8");
     let content = original;
     for (const [from, to] of entries) {
-      const nativeHeading = (value) => value.replace(
-        /^<h([2-6]) id="[^"]+">([^<]+)<\/h[2-6]>$/,
-        (_, level, text) => "#".repeat(Number(level)) + " " + text,
-      );
-      const next = content.split(from).join(to)
-        .split(nativeHeading(from)).join(nativeHeading(to));
+      const heading = nativeHeading(from);
+      if (!content.includes(from) && (heading === from || !content.includes(heading))) continue;
+      const parts = content.split(from);
+      const next = parts.join(to).split(heading).join(nativeHeading(to));
       if (next !== content) {
-        replacements += content.split(from).length - 1;
+        replacements += parts.length - 1;
         content = next;
       }
     }
@@ -1303,27 +1262,17 @@ if (isMain) {
   }
 
   for (const locale of locales.filter((item) => !item.default)) {
-    const localeRoot = path.join(
-      projectRoot,
-      "fern",
-      "translations",
-      locale.code,
-    );
-    const files = await localizableFiles(localeRoot);
-    for await (const [filePath, content] of orderedBatches(files, filePath => {
-      const prepared = updates.get(filePath);
-      return prepared ? prepared.output : readFile(filePath, "utf8");
+    const localeRoot = translationPath(locale.code);
+    const files = await listDocumentationFiles(localeRoot, name => name === "docs.yml" || name.endsWith(".mdx"));
+    for await (const [relativePath, content] of orderedBatches(files, relative => {
+      const filePath = path.join(localeRoot, relative);
+      return updates.get(filePath)?.output ?? readFile(filePath, "utf8");
     })) {
-      const relativePath = path.relative(localeRoot, filePath).split(path.sep).join("/");
-      const prepared = updates.get(filePath);
-      const polished = polishMachineTranslation(
-        content,
-        locale.code,
-        relativePath,
-      );
+      const polished = polishMachineTranslation(content, locale.code, relativePath);
       if (polished !== content) {
         replacements += 1;
-        updates.set(filePath, { original: prepared ? prepared.original : content, output: polished });
+        const filePath = path.join(localeRoot, relativePath);
+        updates.set(filePath, { original: updates.get(filePath)?.original ?? content, output: polished });
       }
     }
   }

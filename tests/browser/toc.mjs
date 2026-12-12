@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readAsset } from './assets.mjs';
 
 export async function readScopedTocCss() {
-  const css = await readFile(new URL('../../fern/styles.css', import.meta.url), 'utf8');
+  const css = await readAsset('styles.css');
   const scoped = css.match(/\/\* toc-motion-scope:start[\s\S]*?\/\* toc-motion-scope:end \*\//)?.[0];
   assert.ok(scoped, 'TOC motion overrides not found in fern/styles.css');
   return scoped;

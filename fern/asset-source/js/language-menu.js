@@ -1,86 +1,4 @@
 var localeLabels = {};
-var interfaceLabels = {
-  "": {
-    chooseLanguage: "Choose language",
-    closeLanguage: "Close language selector",
-  },
-  ja: {
-    chooseLanguage: "言語を選択",
-    closeLanguage: "言語選択を閉じる",
-  },
-  ru: {
-    chooseLanguage: "Выберите язык",
-    closeLanguage: "Закрыть выбор языка",
-  },
-  "es-419": {
-    chooseLanguage: "Seleccionar idioma",
-    closeLanguage: "Cerrar selector de idioma",
-  },
-  it: {
-    chooseLanguage: "Scegli la lingua",
-    closeLanguage: "Chiudi selezione lingua",
-  },
-  fr: {
-    chooseLanguage: "Choisir la langue",
-    closeLanguage: "Fermer le sélecteur de langue",
-  },
-  de: {
-    chooseLanguage: "Sprache auswählen",
-    closeLanguage: "Sprachauswahl schließen",
-  },
-  "zh-CN": {
-    chooseLanguage: "选择语言",
-    closeLanguage: "关闭语言选择器",
-  },
-  "zh-TW": {
-    chooseLanguage: "選擇語言",
-    closeLanguage: "關閉語言選擇器",
-  },
-  "pt-BR": {
-    chooseLanguage: "Selecionar idioma",
-    closeLanguage: "Fechar seletor de idioma",
-  },
-  id: {
-    chooseLanguage: "Pilih bahasa",
-    closeLanguage: "Tutup pemilih bahasa",
-  },
-  pl: {
-    chooseLanguage: "Wybierz język",
-    closeLanguage: "Zamknij wybór języka",
-  },
-  vi: {
-    chooseLanguage: "Chọn ngôn ngữ",
-    closeLanguage: "Đóng trình chọn ngôn ngữ",
-  },
-  uk: {
-    chooseLanguage: "Виберіть мову",
-    closeLanguage: "Закрити вибір мови",
-  },
-  "pt-PT": {
-    chooseLanguage: "Selecionar idioma",
-    closeLanguage: "Fechar seletor de idioma",
-  },
-  "es-ES": {
-    chooseLanguage: "Seleccionar idioma",
-    closeLanguage: "Cerrar selector de idioma",
-  },
-  tr: {
-    chooseLanguage: "Dil seçin",
-    closeLanguage: "Dil seçiciyi kapat",
-  },
-  ko: {
-    chooseLanguage: "언어 선택",
-    closeLanguage: "언어 선택기 닫기",
-  },
-  el: {
-    chooseLanguage: "Επιλογή γλώσσας",
-    closeLanguage: "Κλείσιμο επιλογής γλώσσας",
-  },
-  ar: {
-    chooseLanguage: "اختيار اللغة",
-    closeLanguage: "إغلاق محدد اللغة",
-  },
-};
 var localeOrder = locales.map(function (locale) {
   localeLabels[locale.code] = locale.label;
   return locale.code;
@@ -94,14 +12,11 @@ var { currentRoute, localizedPath, localeForPathname, navigateDocsLocale, naviga
   createHostNavigation(locales);
 var { tuneStaticSidebarPrefetch, tuneAddedSidebarLinks } = createSidebarPrefetch();
 
-function localeForOption(option) {
-  if (option.dataset.sixmmLocale !== undefined) {
-    return option.dataset.sixmmLocale;
-  }
+function menuLabels(locale) {
+  return interfaceLabels[locale] || interfaceLabels[""];
+}
 
-  var labelElement = option.querySelector(
-    ".fern-language-dropdown-item-label",
-  );
+function inferOptionLocale(option, labelElement) {
   var label = (labelElement ? labelElement.textContent : option.textContent)
     .trim()
     .replace(/\s+/g, " ");
@@ -118,48 +33,47 @@ function localeForOption(option) {
   return label === localeLabels[""] ? "" : null;
 }
 
-function setMenuAttribute(element, name, value) {
-  if (element.getAttribute(name) !== value) element.setAttribute(name, value);
-}
-
 function syncLocaleMenu(menu, route) {
   var group = menu.querySelector(".fern-language-selector-radio-group");
   if (!group) return;
 
-  var byLocale = {};
   var options = group.querySelectorAll('[role="menuitemradio"]');
-  options.forEach(
-    function (option) {
-      var locale = localeForOption(option);
-      if (locale === null) return;
+  var inLocaleOrder = true;
+  options.forEach(function (option, index) {
+    var label = option.querySelector(".fern-language-dropdown-item-label");
+    var locale = option.dataset.sixmmLocale;
+    if (locale === undefined) {
+      locale = inferOptionLocale(option, label);
+      if (locale !== null) option.dataset.sixmmLocale = locale;
+    }
+    if (locale !== localeOrder[index]) inLocaleOrder = false;
+    if (locale === null) return;
 
-      var selected = route.locale === locale;
-      setMenuAttribute(option, "data-sixmm-locale", locale);
-      setMenuAttribute(option, "href", localizedPath(locale, route.pagePath));
-      setMenuAttribute(option, "data-state", selected ? "checked" : "unchecked");
-      setMenuAttribute(option,
-        "aria-checked",
-        selected ? "true" : "false",
-      );
+    var selected = route.locale === locale;
+    setAttributeIfChanged(option, "href", localizedPath(locale, route.pagePath));
+    setAttributeIfChanged(option, "data-state", selected ? "checked" : "unchecked");
+    setAttributeIfChanged(option, "aria-checked", selected ? "true" : "false");
+    setTextIfChanged(label, localeLabels[locale]);
+  });
+  if (inLocaleOrder) return;
 
-      var label = option.querySelector(
-        ".fern-language-dropdown-item-label",
-      );
-      if (label && label.textContent !== localeLabels[locale]) {
-        label.textContent = localeLabels[locale];
-      }
-      byLocale[locale] = option;
-    },
-  );
-
+  var byLocale = {};
+  options.forEach(function (option) {
+    var locale = option.dataset.sixmmLocale;
+    if (locale !== undefined) byLocale[locale] = option;
+  });
   var ordered = localeOrder
     .map(function (locale) {
       return byLocale[locale];
     })
     .filter(Boolean);
-  options.forEach(function (option) {
-    if (ordered.indexOf(option) < 0) ordered.push(option);
-  });
+  // Unknown and duplicate options keep their relative order after known locales.
+  if (ordered.length < options.length) {
+    var known = new Set(ordered);
+    options.forEach(function (option) {
+      if (!known.has(option)) ordered.push(option);
+    });
+  }
   var alreadyOrdered =
     ordered.length === options.length &&
     ordered.every(function (option, index) {
@@ -236,23 +150,31 @@ function closeMobileLocaleDialog(restoreFocus) {
   }
 }
 
+function mobileCloseButton(className, label) {
+  var button = document.createElement("button");
+  button.type = "button";
+  button.className = className;
+  button.setAttribute("aria-label", label);
+  button.addEventListener("click", closeMobileLocaleDialog);
+  return button;
+}
+
+function selectMobileLocale(event) {
+  var locale = event.currentTarget.dataset.sixmmLocale;
+  closeMobileLocaleDialog(false);
+  navigateDocsLocale(locale);
+}
+
 function openMobileLocaleDialog(trigger) {
   if (mobileLocaleDialog) return;
 
   var route = currentRoute();
-  var labels = interfaceLabels[route.locale] || interfaceLabels[""];
+  var labels = menuLabels(route.locale);
   var root = document.createElement("div");
   root.className = "sixmm-mobile-language-dialog";
   root.dataset.sixmmLocale = route.locale;
 
-  var backdrop = document.createElement("button");
-  backdrop.type = "button";
-  backdrop.className = "sixmm-mobile-language-dialog-backdrop";
-  backdrop.setAttribute(
-    "aria-label",
-    labels.closeLanguage,
-  );
-  backdrop.addEventListener("click", closeMobileLocaleDialog);
+  var backdrop = mobileCloseButton("sixmm-mobile-language-dialog-backdrop", labels.closeLanguage);
 
   var panel = document.createElement("div");
   panel.className = "sixmm-mobile-language-dialog-panel";
@@ -267,15 +189,8 @@ function openMobileLocaleDialog(trigger) {
   heading.id = "sixmm-mobile-language-title";
   heading.textContent = labels.chooseLanguage;
 
-  var closeButton = document.createElement("button");
-  closeButton.type = "button";
-  closeButton.className = "sixmm-mobile-language-dialog-close";
-  closeButton.setAttribute(
-    "aria-label",
-    labels.closeLanguage,
-  );
+  var closeButton = mobileCloseButton("sixmm-mobile-language-dialog-close", labels.closeLanguage);
   closeButton.textContent = "×";
-  closeButton.addEventListener("click", closeMobileLocaleDialog);
 
   var options = document.createElement("div");
   options.className = "sixmm-mobile-language-dialog-options";
@@ -290,10 +205,7 @@ function openMobileLocaleDialog(trigger) {
       option.dataset.state = "checked";
       option.setAttribute("aria-current", "true");
     }
-    option.addEventListener("click", function () {
-      closeMobileLocaleDialog(false);
-      navigateDocsLocale(locale.code);
-    });
+    option.addEventListener("click", selectMobileLocale);
     options.appendChild(option);
   });
 
@@ -359,17 +271,17 @@ function guardMobileLocaleTrigger(selector) {
 
 function enhanceLocaleMenus(route, labels) {
   document.querySelectorAll(".fern-language-dropdown-content").forEach(function (menu) {
-    if (!menu.classList.contains("sixmm-language-menu-enhanced")) {
+    var heading;
+    if (menu.classList.contains("sixmm-language-menu-enhanced")) {
+      heading = menu.querySelector(".sixmm-native-language-heading");
+    } else {
       menu.classList.add("sixmm-language-menu-enhanced");
-      var heading = document.createElement("div");
+      heading = document.createElement("div");
       heading.className = "sixmm-native-language-heading";
       menu.insertBefore(heading, menu.firstChild);
     }
-    var heading = menu.querySelector(".sixmm-native-language-heading");
-    if (heading && heading.textContent !== labels.chooseLanguage) {
-      heading.textContent = labels.chooseLanguage;
-    }
-    setMenuAttribute(menu, "aria-label", labels.chooseLanguage);
+    setTextIfChanged(heading, labels.chooseLanguage);
+    setAttributeIfChanged(menu, "aria-label", labels.chooseLanguage);
     guardLocaleMenu(menu);
     syncLocaleMenu(menu, route);
   });
@@ -386,23 +298,19 @@ function enhanceSettingsControls(route, labels) {
     'button[aria-label="Open menu"], button[aria-label="Close menu"]',
   ).forEach(function (menuButton) {
     if (!isHydratedControl(menuButton)) return;
-    if (!menuButton.classList.contains("sixmm-mobile-menu-trigger")) {
-      menuButton.classList.add("sixmm-mobile-menu-trigger");
-    }
+    ensureControlClass(menuButton, "sixmm-mobile-menu-trigger");
   });
 
   document.querySelectorAll(".fern-language-selector").forEach(
     function (selector) {
       if (!isHydratedControl(selector)) return;
       guardMobileLocaleTrigger(selector);
-      setMenuAttribute(selector, "aria-label", labels.chooseLanguage);
+      setAttributeIfChanged(selector, "aria-label", labels.chooseLanguage);
       selector.removeAttribute("title");
       var visibleLabel = selector.querySelector(
         ".language-dropdown-trigger .truncate",
       );
-      if (visibleLabel && visibleLabel.textContent !== currentLabel) {
-        visibleLabel.textContent = currentLabel;
-      }
+      setTextIfChanged(visibleLabel, currentLabel);
 
       var parent = selector.parentElement;
       var themeButton = selector.nextElementSibling;
@@ -425,7 +333,7 @@ function enhanceSettingsControls(route, labels) {
         ensureControlClass(parent, "sixmm-mobile-settings-bar");
         ensureControlClass(themeButton, "sixmm-mobile-theme-trigger");
       }
-      setMenuAttribute(themeButton,
+      setAttributeIfChanged(themeButton,
         "aria-label",
         (themeButton.textContent || "").trim() || "Theme",
       );
@@ -454,7 +362,7 @@ window.__sixmmNavigateDocsTheme = navigateDocsTheme;
 function syncInterface() {
   syncScheduled = false;
   var route = currentRoute();
-  var labels = interfaceLabels[route.locale] || interfaceLabels[""];
+  var labels = menuLabels(route.locale);
   enhanceSettingsControls(route, labels);
   enhanceLocaleMenus(route, labels);
   syncLocaleTabs(route);
@@ -490,26 +398,26 @@ document.addEventListener("astro:before-swap", function (event) {
 });
 document.addEventListener("fern:island-hydrated", scheduleSync);
 document.addEventListener("astro:page-load", scheduleSync);
-window.addEventListener("pageshow", function () {
+function syncRestoredPage() {
   closeMobileLocaleDialog(false);
   scheduleSync();
-});
-window.addEventListener("popstate", function () {
-  closeMobileLocaleDialog(false);
-  scheduleSync();
-});
+}
+window.addEventListener("pageshow", syncRestoredPage);
+window.addEventListener("popstate", syncRestoredPage);
 window.addEventListener("resize", function () {
   if (!isMobileViewport()) closeMobileLocaleDialog(false);
 });
 new MutationObserver(function (records) {
   if (parsingSidebar) tuneAddedSidebarLinks(records);
+  // The queued frame reads all controls, including ones added before it runs.
+  if (syncScheduled) return;
   var controls = '.fern-language-selector, .fern-language-dropdown-content, .sixmm-theme-trigger, .fern-header-mobile-menu-button';
+  var lastTarget;
   if (records.some(function (record) {
     var target = record.target.nodeType === 1 ? record.target : record.target.parentElement;
-    if (target && target.closest(controls)) return true;
-    return Array.prototype.some.call(record.addedNodes, function (node) {
-      return node.nodeType === 1 && (node.matches(controls) || node.querySelector(controls));
-    });
+    if (target && target !== lastTarget && target.closest(controls)) return true;
+    lastTarget = target;
+    return containsMatchingElement(record.addedNodes, controls);
   })) scheduleSync();
 }).observe(document.documentElement, {
   childList: true,

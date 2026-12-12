@@ -20,7 +20,10 @@ assert.match(lines[5], /^## /);
 assert.match(lines[6], /^- /);
 assert.match(lines[7], /^1\. /);
 assert.equal(lines[9], "const comparison = a > b;", "Fenced code stays untouched");
-for (const text of ["SDK API WebSocket", "`API` and <b>SDK</b>", "Plain text", "SDK API WebSocket",
+assert.deepEqual(extractDocumentRecords("Title\n---\nBody").records, [], "A later separator cannot open frontmatter");
+const indented = extractDocumentRecords(" ---\r\ntitle: Example\r\n---\r\n  ```js\r\nHidden\r\n  ```\r\nVisible");
+assert.deepEqual(indented.records.map(record => record.text), ["Example", "Visible"]);
+for (const text of ["SDK API WebSocket", "`API` and <b>SDK</b>", "Plain text", "<b title='{`$$`}'>SDK</b>",
   '<b data-label="{API}">SDK</b>', 'Visit https://example.com/API or mail sdk@example.com | `SDK`']) {
   const protectedText = protectText(text);
   assert.equal(protectedText.restore(protectedText.text), text);
@@ -34,4 +37,11 @@ for (const text of ['`$$`', '`$&`', "`$'`", '<b data-value="$`">API</b>', 'https
   assert.equal(protectedText.restore(`before ${protectedText.text} after`), `before ${text} after`);
   assert.equal(protectedText.restore(`${protectedText.text} / ${protectedText.text}`), `${text} / ${text}`);
 }
+const mixed = extractDocumentRecords([
+  "---", "---", "|  Name  | int64 | [Read](/guide) | 中文 |",
+  '<Card title="Guide"><b>  More  </b></Card>',
+].join("\n"));
+assert.deepEqual(mixed.records.map(record => record.text), ["Name", "Read", "Guide", "More"]);
+assert.equal(mixed.lines[2], "|  [[[attr000000]]]  | int64 | [[[[attr000001]]]](/guide) | 中文 |");
+assert.equal(mixed.lines[3], '<Card title="[[[attr000002]]]"><b>  [[[attr000003]]]  </b></Card>');
 console.log("Translation prefix checks passed: linked quotes, nested quotes, headings, lists and fenced code.");

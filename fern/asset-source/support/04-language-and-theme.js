@@ -1,21 +1,21 @@
-function normalizeLanguage(lang) {
-  return typeof lang === 'string'
+function routeForWidgetLanguage(lang) {
+  var normalized = typeof lang === 'string'
     ? lang.trim().replace(/_/g, '-').toLowerCase()
     : '';
+  return widgetLanguageRoutes.get(normalized) || '';
 }
 
-function currentLocaleRoute() {
-  return localeRoutes.get(host.firstPathSegment(window.location.pathname));
+function currentSegment() {
+  return host.firstPathSegment(window.location.pathname);
 }
 
 function currentDocsLocale() {
-  var locale = currentLocaleRoute();
-  return locale ? locale.route : '';
+  var code = currentSegment();
+  return widgetLanguages.has(code) ? code : '';
 }
 
 function currentLang() {
-  var locale = currentLocaleRoute();
-  return locale ? locale.widget : 'en';
+  return widgetLanguages.get(currentSegment()) || 'en';
 }
 
 function currentTheme() {
@@ -24,7 +24,7 @@ function currentTheme() {
 
 function currentAccentColor() {
   var value = window.getComputedStyle(document.documentElement).getPropertyValue('--sixmm-accent');
-  return value && value.trim() ? value.trim() : '#00ffda';
+  return (value || '').trim() || '#00ffda';
 }
 
 function callWidget(method, value) {
@@ -33,136 +33,79 @@ function callWidget(method, value) {
   return true;
 }
 
-function syncWidgetLanguageFromHost(retries, force) {
-  force = force || languageRetryForce;
-  if (languageRetryTimer !== null) window.clearTimeout(languageRetryTimer);
-  languageRetryTimer = null;
-  languageRetryForce = false;
-  var language = currentLang();
-  if (!force && language === lastWidgetLanguage) return;
-  if (callWidget('setLang', language)) {
-    lastWidgetLanguage = language;
-    return;
-  }
-  if (retries > 0) {
-    languageRetryForce = force;
-    languageRetryTimer = window.setTimeout(function () {
-      languageRetryTimer = null;
-      syncWidgetLanguageFromHost(retries - 1, force);
-    }, 100);
-  }
-}
-
-function syncWidgetThemeFromHost(retries, force) {
-  force = force || themeRetryForce;
-  if (themeRetryTimer !== null) window.clearTimeout(themeRetryTimer);
-  themeRetryTimer = null;
-  themeRetryForce = false;
-  var theme = currentTheme();
-  if (pendingWidgetTheme === theme) {
-    pendingWidgetTheme = null;
-    lastTheme = theme;
-    return;
-  }
-  pendingWidgetTheme = null;
-  if (force || theme !== lastTheme) {
-    if (callWidget('setTheme', theme)) {
-      lastTheme = theme;
-    } else if (retries > 0) {
-      themeRetryForce = force;
-      themeRetryTimer = window.setTimeout(function () {
-        themeRetryTimer = null;
-        syncWidgetThemeFromHost(retries - 1, force);
+// Each setting has its own timer. A forced update stays forced until the SDK
+// accepts it, even when a later host event replaces the scheduled retry.
+function createWidgetSync(update) {
+  var timer = null;
+  var retryForce = false;
+  return function sync(retries, force) {
+    force = force || retryForce;
+    if (timer !== null) window.clearTimeout(timer);
+    timer = null;
+    retryForce = false;
+    if (!update(force) && retries > 0) {
+      retryForce = force;
+      timer = window.setTimeout(function () {
+        timer = null;
+        sync(retries - 1, force);
       }, 100);
     }
-  }
+  };
 }
 
-function routeForWidgetLanguage(lang) {
-  var normalized = normalizeLanguage(lang);
-  return Object.prototype.hasOwnProperty.call(widgetLanguageRoutes, normalized)
-    ? widgetLanguageRoutes[normalized]
-    : '';
-}
+var syncWidgetLanguageFromHost = createWidgetSync(function (force) {
+  var language = currentLang();
+  if (!force && language === lastWidgetLanguage) return true;
+  if (!callWidget('setLang', language)) return false;
+  lastWidgetLanguage = language;
+  return true;
+});
 
-function clearPendingWidgetDocsNavigation() {
-  pendingWidgetDocsLocale = null;
-  pendingWidgetDocsResolved = false;
-}
+var syncWidgetThemeFromHost = createWidgetSync(function (force) {
+  var theme = currentTheme();
+  var fromWidget = pendingWidgetTheme === theme;
+  pendingWidgetTheme = null;
+  if (!fromWidget && (force || theme !== lastTheme) && !callWidget('setTheme', theme)) return false;
+  lastTheme = theme;
+  return true;
+});
 
 function confirmPendingWidgetDocsNavigation() {
-  if (
-    pendingWidgetDocsLocale !== null &&
-    pendingWidgetDocsResolved &&
-    pendingWidgetDocsLocale === currentDocsLocale()
-  ) {
-    clearPendingWidgetDocsNavigation();
-    return true;
-  }
-  return false;
+  var request = pendingWidgetNavigation;
+  if (request && request.resolved && request.route === currentDocsLocale()) pendingWidgetNavigation = null;
 }
 
 function switchHostLanguage(lang) {
   var route = routeForWidgetLanguage(lang);
-  var requestId = ++widgetDocsRequestId;
-  var locale = localeRoutes.get(route);
+  var request = { route, resolved: false };
+  var language = widgetLanguages.get(route);
 
-  if (locale) lastWidgetLanguage = locale.widget;
-  pendingWidgetDocsLocale = route;
-  pendingWidgetDocsResolved = false;
+  if (language) lastWidgetLanguage = language;
+  pendingWidgetNavigation = request;
 
-  if (typeof window.__sixmmNavigateDocsLocale === 'function') {
-    var navigation;
-    try {
-      navigation = window.__sixmmNavigateDocsLocale(route);
-    } catch (error) {
-      if (requestId === widgetDocsRequestId && pendingWidgetDocsLocale === route) {
-        clearPendingWidgetDocsNavigation();
-      }
+  function finish(success) {
+    // A later request may target the same locale after an intervening switch.
+    if (pendingWidgetNavigation !== request) return;
+    if (!success) {
+      pendingWidgetNavigation = null;
       return;
     }
-    Promise.resolve(navigation).then(
-      function (success) {
-        if (
-          requestId !== widgetDocsRequestId ||
-          pendingWidgetDocsLocale !== route
-        ) {
-          return;
-        }
-        if (!success) {
-          clearPendingWidgetDocsNavigation();
-          return;
-        }
-        pendingWidgetDocsResolved = true;
-        confirmPendingWidgetDocsNavigation();
-      },
-      function () {
-        if (
-          requestId === widgetDocsRequestId &&
-          pendingWidgetDocsLocale === route
-        ) {
-          clearPendingWidgetDocsNavigation();
-        }
-      }
-    );
-  } else {
-    clearPendingWidgetDocsNavigation();
+    request.resolved = true;
+    confirmPendingWidgetDocsNavigation();
   }
-}
 
-function switchHostTheme(theme) {
-  if (theme !== 'light' && theme !== 'dark') return;
-
-  if (typeof window.__sixmmNavigateDocsTheme === 'function') {
-    Promise.resolve(window.__sixmmNavigateDocsTheme(theme)).then(function (success) {
-      if (pendingWidgetTheme === theme) {
-        pendingWidgetTheme = null;
-        if (success) lastTheme = theme;
-      }
-    });
-  } else {
-    pendingWidgetTheme = null;
+  if (typeof window.__sixmmNavigateDocsLocale !== 'function') {
+    pendingWidgetNavigation = null;
+    return;
   }
+  var navigation;
+  try {
+    navigation = window.__sixmmNavigateDocsLocale(route);
+  } catch (error) {
+    finish(false);
+    return;
+  }
+  Promise.resolve(navigation).then(finish, function () { finish(false); });
 }
 
 function onWidgetLanguageChange(event) {
@@ -174,5 +117,15 @@ function onWidgetThemeChange(event) {
   var theme = event && event.detail ? event.detail.theme : '';
   if (theme !== 'light' && theme !== 'dark') return;
   pendingWidgetTheme = theme;
-  switchHostTheme(theme);
+
+  if (typeof window.__sixmmNavigateDocsTheme === 'function') {
+    Promise.resolve(window.__sixmmNavigateDocsTheme(theme)).then(function (success) {
+      if (pendingWidgetTheme === theme) {
+        pendingWidgetTheme = null;
+        if (success) lastTheme = theme;
+      }
+    });
+  } else {
+    pendingWidgetTheme = null;
+  }
 }

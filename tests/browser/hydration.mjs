@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readAsset } from './assets.mjs';
 
-const guard = await readFile(new URL('../../fern/safari-hydration.js', import.meta.url), 'utf8');
+const guard = await readAsset('safari-hydration.js');
 const origin = 'https://hydration-regression.test';
 
 // Use native custom elements and ES modules; only the Astro island API is simulated.

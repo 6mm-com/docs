@@ -1,27 +1,25 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { mkdtemp, mkdir, readFile, readdir, writeFile, rm, copyFile } from 'node:fs/promises';
-import { availableParallelism, tmpdir } from 'node:os';
+import { mkdir, readFile, readdir, writeFile, rm } from 'node:fs/promises';
+import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { generatorVersion } from './locale-config.mjs';
-import { linkFixtureDependencies } from './test-fixture-paths.mjs';
+import {
+  withFixtureRoot, copyFixtureScripts, linkFixtureDependencies, readOptionalFixture, settleFixtureFiles,
+} from './test-fixture-paths.mjs';
 
 const fixturePageCount = 3;
 
-async function translationRequestFixture(scenario, label, manifestState, extraArgs = [], cachedPageState, sourceBody = 'Example content.\n', exercise) {
-  const root = await mkdtemp(path.join(tmpdir(), 'sixmm-translation-request-'));
-  const projectRoot = fileURLToPath(new URL('../', import.meta.url));
-  const manifestContent = manifestState?.content ?? '{';
-  try {
-    await mkdir(path.join(root, 'scripts'));
-    // Copy the generator's modules, not unrelated maintenance scripts or tests.
-    // Real copies keep import.meta.url rooted in this disposable workspace.
-    for (const name of ['generate-translations.mjs', 'locale-config.mjs', 'polish-core-translations.mjs', 'translation-text.mjs', 'write-generated-file.mjs', 'ordered-batches.mjs', 'documentation-pages.mjs']) {
-      await copyFile(path.join(projectRoot, 'scripts', name), path.join(root, 'scripts', name));
-    }
+function translationRequestFixture(scenario, label, manifestState, extraArgs = [], cachedPageState, sourceBody = 'Example content.\n', exercise) {
+  return withFixtureRoot('sixmm-translation-request-', async root => {
+    const manifest = path.join(root, 'fern/translations/.translation-manifest.json');
+    const manifestContent = manifestState?.content ?? '{';
+    await copyFixtureScripts(root, [
+      'generate-translations.mjs', 'locale-config.mjs', 'polish-core-translations.mjs', 'translation-text.mjs',
+      'write-generated-file.mjs', 'read-optional-text.mjs', 'ordered-batches.mjs', 'documentation-pages.mjs', 'documentation-config.mjs',
+    ]);
     await linkFixtureDependencies(root);
     await mkdir(path.join(root, 'fern'));
     await writeFile(path.join(root, 'fern/docs.yml'), JSON.stringify({
@@ -31,7 +29,6 @@ async function translationRequestFixture(scenario, label, manifestState, extraAr
       }] }]
     }));
     if (manifestState) {
-      const manifest = path.join(root, 'fern/translations/.translation-manifest.json');
       await mkdir(path.dirname(manifest), { recursive: true });
       if (manifestState === 'directory') await mkdir(manifest);
       else await writeFile(manifest, manifestContent);
@@ -56,7 +53,7 @@ async function translationRequestFixture(scenario, label, manifestState, extraAr
         await writeFile(destination, edited);
         cachedPages.set(destination, edited);
       }
-      await writeFile(path.join(root, 'fern/translations/.translation-manifest.json'),
+      await writeFile(manifest,
         JSON.stringify({ version: generatorVersion, locales: { ja: { pages } } }));
       if (cachedPageState === 'source-unlisted') {
         const extraPage = path.join(root, 'fern/docs/pages/nested/unlisted.mdx');
@@ -64,8 +61,7 @@ async function translationRequestFixture(scenario, label, manifestState, extraAr
         await writeFile(extraPage, 'Unlisted source page\n');
       }
     }
-    const originalManifest = cachedPageState
-      ? await readFile(path.join(root, 'fern/translations/.translation-manifest.json'), 'utf8') : null;
+    const originalManifest = cachedPageState ? await readFile(manifest, 'utf8') : null;
     if (scenario.startsWith('navigation-')) {
       await writeFile(path.join(root, 'fern/translations/ja/docs.yml'), 'Preserved navigation\n');
     }
@@ -165,39 +161,29 @@ globalThis.fetch = async (input, options) => {
     });
     const localeArgs = extraArgs.some(argument => argument.startsWith('--locales=')) ? [] : ['--locales=ja'];
     const result = await runGenerator([...(cachedPageState ? [] : ['--labels-only']), ...localeArgs, ...extraArgs]);
-    const log = await readFile(path.join(root, 'requests.jsonl'), 'utf8').catch(error => {
-      if (error.code !== 'ENOENT') throw error;
-      return '';
-    });
-    const requests = log.trim() ? log.trim().split('\n') : [];
-    const requestEvents = (await readFile(path.join(root, 'request-events.jsonl'), 'utf8').catch(error => {
-      if (error.code !== 'ENOENT') throw error;
-      return '';
-    })).split('\n').filter(Boolean).map(JSON.parse);
-    const authRequests = (await readFile(path.join(root, 'auth-requests.jsonl'), 'utf8').catch(error => {
-      if (error.code !== 'ENOENT') throw error;
-      return '';
-    })).split('\n').filter(Boolean).length;
-    const output = await readFile(path.join(root, 'fern/translations/ja/docs.yml'), 'utf8').catch(() => null);
+    const [log, events, auth, output] = await settleFixtureFiles([
+      'requests.jsonl', 'request-events.jsonl', 'auth-requests.jsonl', 'fern/translations/ja/docs.yml',
+    ].map(file => readOptionalFixture(root, file)));
+    const trimmedLog = log?.trim();
+    const requests = trimmedLog ? trimmedLog.split('\n') : [];
+    const requestEvents = events?.split('\n').filter(Boolean).map(JSON.parse) ?? [];
+    const authRequests = auth?.split('\n').filter(Boolean).length ?? 0;
     if (manifestState && manifestState !== 'directory') {
-      assert.equal(await readFile(path.join(root, 'fern/translations/.translation-manifest.json'), 'utf8'), manifestContent);
+      assert.equal(await readFile(manifest, 'utf8'), manifestContent);
     }
     for (const [file, content] of cachedPages) {
       assert.equal(await readFile(file, 'utf8'), content, 'Existing translations must remain untouched');
     }
     const recoveredPage = cachedPageState === 'missing'
-      ? await readFile(path.join(root, 'fern/translations/ja/docs/pages/page-0.mdx'), 'utf8').catch(error => {
-        if (error.code !== 'ENOENT') throw error;
-        return null;
-      }) : null;
+      ? await readOptionalFixture(root, 'fern/translations/ja/docs/pages/page-0.mdx') : null;
     const preservedManifest = cachedPageState
-      ? (await readFile(path.join(root, 'fern/translations/.translation-manifest.json'), 'utf8')) === originalManifest : null;
+      ? (await readFile(manifest, 'utf8')) === originalManifest : null;
     const temporaryWrites = cachedPageState
       ? (await Promise.all(['', 'ja', 'ja/docs/pages'].map(directory => readdir(path.join(root, 'fern/translations', directory)))))
         .flat().filter(name => name.startsWith('.translation-manifest-') || name.startsWith('.translation-write-')) : [];
     if (exercise) await exercise({ root, runGenerator, result, requests });
     return { ...result, requests, requestEvents, authRequests, output, recoveredPage, preservedManifest, temporaryWrites };
-  } finally { await rm(root, { recursive: true, force: true }); }
+  });
 }
 
 // Each case owns a temporary workspace and a simulated provider.
@@ -215,10 +201,11 @@ describe("translation generation", { concurrency: Math.min(4, availableParalleli
   }
 
   test('multiple placeholder repairs finish in order without overlapping provider requests', async () => {
-    const body = 'First SDK\nSecond API\n';
+    const body = 'First SDK  and API  again\nSecond API\n';
     const result = await translationRequestFixture('multi-missing', 'Example', undefined, [], 'missing', body);
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.requests.length, 4);
+    assert.deepEqual(result.requests.slice(2).map(JSON.parse), [['First', 'and', 'again'], ['Second']]);
     assert.ok(result.recoveredPage?.endsWith(body));
     assert.deepEqual(result.requestEvents, [1, 2, 3, 4].flatMap(id => [['start', id], ['finish', id]]));
   });
@@ -278,6 +265,21 @@ describe("translation generation", { concurrency: Math.min(4, availableParalleli
     assert.equal(result.status, 0, result.stderr);
     assert.ok(result.recoveredPage?.endsWith(body.replaceAll('/sdk/overview', '/ja/sdk/overview')), result.recoveredPage);
     assert.doesNotMatch(result.recoveredPage, /\[\[\[(?:ph|attr)\d+\]\]\]/);
+  });
+
+  test('localizes only unprefixed page links and keeps fragments, queries and static paths', async () => {
+    const body = [
+      '<Card href="/sdk?a=1#use" src="/assets/test.png">Example</Card>',
+      "[Read](/guide#intro) [Other](/zh-CN/guide) [Same](/ja) [Root](/)",
+      '<img src="/docs/image.png" /> <a href="/_next/data">Example</a>',
+      "[External](//example.org/api) [French](/fr/guide) [Similar](/france)",
+      'Visit https://docs.6mm.com/guide?name=1#part',
+    ].join('\n') + '\n';
+    const result = await translationRequestFixture('normal', 'Example', undefined, [], 'missing', body);
+    assert.equal(result.status, 0, result.stderr);
+    const expected = body.replace('/sdk?', '/ja/sdk?').replace('(/guide#', '(/ja/guide#')
+      .replace('(/)', '(/ja/)').replace('(/france)', '(/ja/france)').replace('.com/guide?', '.com/ja/guide?');
+    assert.ok(result.recoveredPage?.endsWith(expected), result.recoveredPage);
   });
 
   for (const state of ['source-missing', 'source-directory']) {
@@ -351,6 +353,21 @@ describe("translation generation", { concurrency: Math.min(4, availableParalleli
       }
     });
   }
+
+  test('a later cache error preserves earlier repairs and stops subsequent ones', async () => {
+    await translationRequestFixture('normal', 'Example', undefined, [], 'present', undefined,
+      async ({ root, runGenerator, result }) => {
+        assert.equal(result.status, 0, result.stderr);
+        const page = i => path.join(root, 'fern/translations/ja/docs/pages', `page-${i}.mdx`);
+        for (const i of [0, 1, 2]) await rm(page(i));
+        await mkdir(page(1));
+        const next = await runGenerator(['--locales=ja']);
+        assert.equal(next.status, 1);
+        assert.match(next.stderr, /Translation output is not a file: .*page-1\.mdx/);
+        assert.match(await readFile(page(0), 'utf8'), /canonical-url: .*page-0/);
+        await assert.rejects(readFile(page(2)), { code: 'ENOENT' });
+      });
+  });
 
   test('incremental generation preserves reviewed navigation and only requests changed or missing output', async () => {
     await translationRequestFixture('normal', 'Example', undefined, [], 'present', undefined,
@@ -507,4 +524,33 @@ describe("translation generation", { concurrency: Math.min(4, availableParalleli
       }
     });
   }
+});
+
+test('manual navigation refresh validates labels without translating or accepting stale articles', async () => {
+  await translationRequestFixture('normal', 'Example', undefined, ['--labels-only'], 'valid', undefined,
+    async ({ root, runGenerator }) => {
+      const file = path.join(root, 'fern/translations/.translation-manifest.json');
+      const yml = path.join(root, 'fern/translations/ja/docs.yml');
+      const before = await readFile(file, 'utf8');
+      const reviewed = (await readFile(yml, 'utf8')).replaceAll('Example', '案内');
+      const run = () => runGenerator(['--locales=ja', '--refresh-navigation']);
+      await writeFile(yml, reviewed.replace('page: "案内"', 'page: ""'));
+      const invalid = await run();
+      assert.equal(invalid.status, 1);
+      assert.match(invalid.stderr, /Incomplete navigation/);
+      assert.equal(await readFile(file, 'utf8'), before);
+      await writeFile(yml, reviewed);
+      const result = await run();
+      assert.equal(result.status, 0, result.stderr);
+      const after = JSON.parse(await readFile(file, 'utf8'));
+      assert.deepEqual(after.locales.ja.pages, JSON.parse(before).locales.ja.pages);
+      const { tabs, navigation } = JSON.parse(await readFile(path.join(root, 'fern/docs.yml'), 'utf8'));
+      const input = [generatorVersion, 'ja', 'en', 'ja', JSON.stringify([tabs, navigation])].join('\0');
+      assert.equal(after.locales.ja.navigationHash, createHash('sha256').update(input).digest('hex'));
+      const next = await runGenerator(['--locales=ja']);
+      assert.equal(next.status, 0, next.stderr);
+      assert.equal(await readFile(yml, 'utf8'), reviewed);
+      const requests = await readFile(path.join(root, 'requests.jsonl'), 'utf8');
+      assert.equal(requests.trim().split('\n').length, 1, 'Only the initial fixture setup needs translation');
+    });
 });

@@ -54,29 +54,35 @@ const protectedTermPattern = new RegExp(
 );
 
 const validateRestoredText = (restored) => {
-  if (/\[\[\[ph\d+\]\]\]/.test(restored)) {
+  if (restored.includes("[[[ph") && /\[\[\[ph\d+\]\]\]/.test(restored)) {
     throw new Error(`Unrestored placeholder in translated text: ${restored}`);
   }
   return restored;
 };
 
+function placeholder(kind, index) {
+  return `[[[${kind}${String(index).padStart(6, "0")}]]]`;
+}
+
 export function protectText(value) {
   const protectedValues = [];
   let text = value;
   const protect = (match) => {
-    const token = `[[[ph${String(protectedValues.length).padStart(6, "0")}]]]`;
+    const token = placeholder("ph", protectedValues.length);
     protectedValues.push({ token, value: match });
     return token;
   };
 
-  text = text.replace(/`[^`\n]+`/g, protect);
-  text = text.replace(/\{[^{}\n]*\}/g, protect);
-  text = text.replace(/(?<=\]\()\/[^)\s]+(?=\))/g, protect);
-  text = text.replace(/https?:\/\/[^\s)>"']+/g, protect);
-  text = text.replace(/\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b/g, protect);
-  text = text.replace(/\|/g, protect);
-  text = text.replace(/<[^>\n]+>/g, protect);
+  if (text.includes("`")) text = text.replace(/`[^`\n]+`/g, protect);
+  if (text.includes("{")) text = text.replace(/\{[^{}\n]*\}/g, protect);
+  if (text.includes("](/")) text = text.replace(/(?<=\]\()\/[^)\s]+(?=\))/g, protect);
+  if (text.includes("http")) text = text.replace(/https?:\/\/[^\s)>"']+/g, protect);
+  if (text.includes("@")) text = text.replace(/\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b/g, protect);
+  if (text.includes("|")) text = text.replace(/\|/g, protect);
+  if (text.includes("<")) text = text.replace(/<[^>\n]+>/g, protect);
 
+  // Translate the surrounding prose without splitting an amount from its unit.
+  if (text.includes("USDT")) text = text.replace(/[+−-]?\d[\d,]*(?:\.\d+)?[ \u00a0\u202f]+USDT\b/g, protect);
   text = text.replace(protectedTermPattern, protect);
   text = text.replace(/\b[a-z]+[A-Z][A-Za-z0-9]*\b/g, protect);
   text = text.replace(/\b[A-Z][A-Z0-9_-]{2,}\b/g, protect);
@@ -98,27 +104,20 @@ export function protectText(value) {
 }
 
 function shouldTranslateLine(line) {
-  if (!line.trim()) return false;
-  if (/^\s*(?:---|\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?)\s*$/.test(line)) {
-    return false;
-  }
-  if (/^\s*(?:slug|layout|icon|canonical-url|hide-[\w-]+):/.test(line)) {
-    return false;
-  }
-  return /[A-Za-z]/.test(line);
+  // Empty lines and table separators contain no translatable letters.
+  return /[A-Za-z]/.test(line) && !/^\s*(?:slug|layout|icon|canonical-url|hide-[\w-]+):/.test(line);
 }
 
 export function extractDocumentRecords(content) {
   const lines = content.split("\n");
   const records = [];
+  if (lines[0].trim() !== "---") return { lines, records };
   let attributeSequence = 0;
   let inFence = false;
-  let inFrontmatter = false;
-  let frontmatterClosed = false;
+  let inFrontmatter = true;
 
   function translationToken(value, index) {
-    const token = `[[[attr${String(attributeSequence).padStart(6, "0")}]]]`;
-    attributeSequence += 1;
+    const token = placeholder("attr", attributeSequence++);
     records.push({
       kind: "attribute",
       index,
@@ -128,13 +127,16 @@ export function extractDocumentRecords(content) {
     return token;
   }
 
-  function tokenizeTextFragment(fragment, index) {
+  function tokenizeTextFragment(fragment, index, tableCell = false) {
     if (!/[A-Za-z]/.test(fragment)) return fragment;
-    const leading = fragment.match(/^\s*/)?.[0] ?? "";
-    const trailing = fragment.match(/\s*$/)?.[0] ?? "";
-    const core = fragment.slice(leading.length, fragment.length - trailing.length || undefined);
-    if (!core) return fragment;
-    return `${leading}${translationToken(core, index)}${trailing}`;
+    const core = fragment.trim();
+    if (tableCell && /^(?:string|bool|boolean|int32|int64|float|double|integer|number|object|array|null)$/i.test(core)) {
+      return fragment;
+    }
+    const start = fragment.search(/\S/);
+    const linked = tableCell ? tokenizeMarkdownLinks(core, index) : null;
+    const token = linked ?? translationToken(core, index);
+    return fragment.slice(0, start) + token + fragment.slice(start + core.length);
   }
 
   function tokenizeMarkdownLinks(value, index) {
@@ -142,37 +144,23 @@ export function extractDocumentRecords(content) {
     const linkPattern = /(!?)\[([^\]]+)\]\(([^)]+)\)/g;
     let cursor = 0;
     let output = "";
-    let matched = false;
     for (const match of value.matchAll(linkPattern)) {
-      matched = true;
       output += tokenizeTextFragment(value.slice(cursor, match.index), index);
       output += `${match[1]}[${translationToken(match[2], index)}](${match[3]})`;
       cursor = match.index + match[0].length;
     }
-    if (!matched) return null;
+    if (cursor === 0) return null;
     output += tokenizeTextFragment(value.slice(cursor), index);
     return output;
   }
 
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index];
-
-    if (index === 0 && line.trim() === "---") {
-      inFrontmatter = true;
-      continue;
-    }
-    if (inFrontmatter && line.trim() === "---") {
-      inFrontmatter = false;
-      frontmatterClosed = true;
-      continue;
-    }
-    if (!inFrontmatter && /^```/.test(line.trim())) {
-      inFence = !inFence;
-      continue;
-    }
-    if (inFence) continue;
-
+  for (let index = 1; index < lines.length; index += 1) {
+    let line = lines[index];
     if (inFrontmatter) {
+      if (line.trim() === "---") {
+        inFrontmatter = false;
+        continue;
+      }
       const frontmatterMatch = line.match(
         /^(\s*(?:title|headline|subtitle|description):\s*)(["']?)(.*?)(\2)\s*$/,
       );
@@ -189,68 +177,50 @@ export function extractDocumentRecords(content) {
       continue;
     }
 
-    if (!frontmatterClosed || !shouldTranslateLine(line)) continue;
+    if (line.trimStart().startsWith("```")) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence || !shouldTranslateLine(line)) continue;
 
-    const lineWithAttributeTokens = line.replace(
-      /\b(title|alt|aria-label|label|placeholder)="([^"]+)"/g,
-      (match, attribute, value) => {
-        if (!/[A-Za-z]/.test(value)) return match;
-        return `${attribute}="${translationToken(value, index)}"`;
-      },
-    );
-    lines[index] = lineWithAttributeTokens;
+    if (line.includes('="')) {
+      line = line.replace(
+        /\b(title|alt|aria-label|label|placeholder)="([^"]+)"/g,
+        (match, attribute, value) => {
+          if (!/[A-Za-z]/.test(value)) return match;
+          return `${attribute}="${translationToken(value, index)}"`;
+        },
+      );
+      lines[index] = line;
+    }
 
-    if (/^\s*\|.*\|\s*$/.test(lineWithAttributeTokens)) {
-      const cells = lineWithAttributeTokens.split("|");
-      const rebuilt = cells.map((cell) => {
-        if (!/[A-Za-z]/.test(cell)) return cell;
-        const leading = cell.match(/^\s*/)?.[0] ?? "";
-        const trailing = cell.match(/\s*$/)?.[0] ?? "";
-        const core = cell.slice(leading.length, cell.length - trailing.length || undefined);
-        if (!core || /^:?-+:?$/.test(core)) return cell;
-        if (
-          /^(?:string|bool|boolean|int32|int64|float|double|integer|number|object|array|null)$/i.test(
-            core,
-          )
-        ) {
-          return cell;
-        }
-        const linked = tokenizeMarkdownLinks(core, index);
-        return `${leading}${linked ?? translationToken(core, index)}${trailing}`;
-      });
-      lines[index] = rebuilt.join("|");
+    if (/^\s*\|.*\|\s*$/.test(line)) {
+      lines[index] = line.split("|")
+        .map(cell => tokenizeTextFragment(cell, index, true)).join("|");
       continue;
     }
 
-    if (
-      /^\s*<\/?(?:h[1-6]|div|span|p|Card|CardGroup|Button|Frame|Tabs|Tab|Accordion|AccordionGroup|Note|Warning|Tip|Info|img)\b/i.test(
-        lineWithAttributeTokens,
-      )
-    ) {
-      const parts = lineWithAttributeTokens.split(/(<[^>\n]+>)/g);
-      const rebuilt = parts.map((part) => {
-        if (!part || /^<[^>\n]+>$/.test(part) || !/[A-Za-z]/.test(part)) return part;
-        return tokenizeTextFragment(part, index);
-      });
-      lines[index] = rebuilt.join("");
+    if (/^\s*<\/?(?:h[1-6]|div|span|p|Card|CardGroup|Button|Frame|Tabs|Tab|Accordion|AccordionGroup|Note|Warning|Tip|Info|img)\b/i.test(line)) {
+      const parts = line.split(/(<[^>\n]+>)/g);
+      // Captured tags occupy odd indexes. Only text fragments need translation.
+      for (let i = 0; i < parts.length; i += 2) parts[i] = tokenizeTextFragment(parts[i], index);
+      lines[index] = parts.join("");
       continue;
     }
 
-    const blockPrefix = lineWithAttributeTokens.match(/^(\s*(?:(?:>\s*)+|#{1,6}\s+|\d+\.\s+|[-*]\s+))/)?.[0] ?? "";
-    const linkedLine = tokenizeMarkdownLinks(lineWithAttributeTokens.slice(blockPrefix.length), index);
+    const blockPrefix = line.match(/^(\s*(?:(?:>\s*)+|#{1,6}\s+|\d+\.\s+|[-*]\s+))/)?.[0] ?? "";
+    const body = line.slice(blockPrefix.length);
+    const linkedLine = tokenizeMarkdownLinks(body, index);
     if (linkedLine != null) {
       lines[index] = blockPrefix + linkedLine;
       continue;
     }
 
-    const protectedRecord = protectText(lineWithAttributeTokens.slice(blockPrefix.length));
-    if (
-      !/[A-Za-z]/.test(
-        protectedRecord.text.replace(/\[\[\[ph\d+\]\]\]/g, ""),
-      )
-    ) {
-      continue;
-    }
+    const protectedRecord = protectText(body);
+    const prose = protectedRecord.text.includes("[[[ph")
+      ? protectedRecord.text.replace(/\[\[\[ph\d+\]\]\]/g, "")
+      : protectedRecord.text;
+    if (!/[A-Za-z]/.test(prose)) continue;
     records.push({ kind: "line", index, prefix: blockPrefix, suffix: "", ...protectedRecord });
   }
 

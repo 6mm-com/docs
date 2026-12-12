@@ -7,7 +7,7 @@ canonical-url: https://docs.6mm.com/zh-CN/sdk/agent-sdk/java/funding-wallet
 
 本文对应 **Agent Java SDK `v0.3.0`**、Java 8+ 与该标签的公开契约。示例在合作方后端运行；先按[快速开始](/zh-CN/sdk/agent-sdk/java/quick-start)初始化 `client`。
 
-<span data-sixmm-canonical-anchor="示例前提" aria-hidden="true"></span>
+<span id="example-prerequisites" data-sixmm-canonical-anchor="example-prerequisites" aria-hidden="true"></span>
 
 ## 示例前提
 
@@ -19,11 +19,11 @@ import com.sixmm.agent.model.*;
 import java.util.*;
 ```
 
-<span data-sixmm-canonical-anchor="钱包查询与划转" aria-hidden="true"></span>
+<span id="wallet-queries-and-transfers" data-sixmm-canonical-anchor="wallet-queries-and-transfers" aria-hidden="true"></span>
 
 ## 钱包查询与划转
 
-<span data-sixmm-canonical-anchor="三种余额分别使用" aria-hidden="true"></span>
+<span id="distinguish-the-three-wallets" data-sixmm-canonical-anchor="distinguish-the-three-wallets" aria-hidden="true"></span>
 
 ### 三种余额分别使用
 
@@ -57,7 +57,7 @@ QueryUserAssetsResponse assets = client.queryUserAssets(
 
 金额以字符串或 `BigDecimal` 处理，不使用 `float`/`double`。
 
-<span data-sixmm-canonical-anchor="funding-的四种方向" aria-hidden="true"></span>
+<span id="funding-transfer-directions" data-sixmm-canonical-anchor="funding-transfer-directions" aria-hidden="true"></span>
 
 ### Funding 的四种方向
 
@@ -93,7 +93,7 @@ WalletTransferResponse move = client.walletTransfer(
 
 同一操作必须沿用原 `agentOrderNo`；不同操作和不同环境使用不同单号。同单号改金额、用户、方向或环境会被拒绝。Funding/Contract 互转仅在同一环境内进行，不能将模拟资金转为实盘资金。
 
-<span data-sixmm-canonical-anchor="结果确认与未知结果恢复" aria-hidden="true"></span>
+<span id="result-confirmation-and-unknown-result-recovery" data-sixmm-canonical-anchor="result-confirmation-and-unknown-result-recovery" aria-hidden="true"></span>
 
 ### 结果确认与未知结果恢复
 
@@ -118,7 +118,7 @@ WalletTransferResponse recovered = client.queryWalletTransfer(
 
 商户本地出入账均做幂等；发起前持久化订单和余额预留，结果未知时保留待确认。Funding 接入以专用查单确认终态；不要假定旧合约划转 Webhook 或冲正方法自动适用于 Funding。
 
-<span data-sixmm-canonical-anchor="原合约划转继续保留" aria-hidden="true"></span>
+<span id="existing-contract-transfer-flow" data-sixmm-canonical-anchor="existing-contract-transfer-flow" aria-hidden="true"></span>
 
 ### 原合约划转继续保留
 
@@ -126,7 +126,7 @@ WalletTransferResponse recovered = client.queryWalletTransfer(
 
 原资金响应使用 `orderStatus`；Funding 响应使用 `status`，不要混用。原划转 Webhook 验签使用 `X-Agent-Timestamp`、`X-Agent-Nonce`、`X-Agent-Signature`，签名原文是 `timestamp + nonce + rawBody`；先验证原始请求体，再反序列化并幂等入账。显式模拟环境通知包含 `environment=SIMULATED`，正式通知保持旧字段兼容。金额、单号、状态和环境需要与本地业务单核对。
 
-<span data-sixmm-canonical-anchor="来源与相关指南" aria-hidden="true"></span>
+<span id="source-and-related-guides" data-sixmm-canonical-anchor="source-and-related-guides" aria-hidden="true"></span>
 
 ## 来源与相关指南
 
@@ -134,7 +134,7 @@ WalletTransferResponse recovered = client.queryWalletTransfer(
 - [合约查询与分页](/zh-CN/sdk/agent-sdk/java/perpetual-queries)
 - [升级指南](/zh-CN/sdk/agent-sdk/java/upgrade)
 
-<span data-sixmm-canonical-anchor="funding-请求字段" aria-hidden="true"></span>
+<span id="funding-request-fields" data-sixmm-canonical-anchor="funding-request-fields" aria-hidden="true"></span>
 
 ## Funding 请求字段
 
@@ -148,7 +148,7 @@ WalletTransferResponse recovered = client.queryWalletTransfer(
 | `amount` | 条件必填 | 固定金额时为正数十进制字符串；transferAll=true 时省略。 |
 | `environment` | 否 | 新划转省略时为实盘；SIMULATED 选择模拟资金。 |
 
-<span data-sixmm-canonical-anchor="funding-响应字段" aria-hidden="true"></span>
+<span id="funding-response-fields" data-sixmm-canonical-anchor="funding-response-fields" aria-hidden="true"></span>
 
 ## Funding 响应字段
 

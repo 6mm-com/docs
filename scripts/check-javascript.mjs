@@ -1,17 +1,17 @@
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { projectRoot as root } from "./documentation-config.mjs";
 import { orderedBatches } from "./ordered-batches.mjs";
 
 if (Number(process.versions.node.split(".")[0]) < 20) {
   throw new Error("Documentation checks require Node.js 20 or newer. Use Node.js 22 to match the publishing workflow.");
 }
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-// Include new source files, while respecting ignored local import generators.
+// Git pathspecs match across nested directories. Narrow the list before
+// transferring paths, then check the exact extensions and skip deleted files.
 const files = [...new Set(execFileSync("git", [
-  "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "fern", "scripts", "tests/browser",
+  "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "fern/*js", "scripts/*js", "tests/browser/*js",
 ], { cwd: root, encoding: "utf8", maxBuffer: 4 * 1024 * 1024 }).split("\0"))]
   .filter(file => /\.(?:c|m)?js$/.test(file) && existsSync(path.join(root, file)))
   .sort();

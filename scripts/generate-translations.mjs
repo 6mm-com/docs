@@ -1,125 +1,86 @@
-import { fileURLToPath } from "node:url";
-import { readFileSync } from "node:fs";
-import { parse as parseYaml } from "yaml";
-import { createHash } from "node:crypto";
+import { fernRoot, manifestPath, translationPath, readDocsConfig } from "./documentation-config.mjs";
 import { mkdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import {
+  locales,
   generatedLocaleSpecs as localeSpecs,
   generatorVersion,
+  createNavigationHasher,
+  translationPageHash,
+  generatedLocaleCodes,
+  parseLocaleSelection,
 } from "./locale-config.mjs";
 import { polishMachineTranslation } from "./polish-core-translations.mjs";
 import { protectText, extractDocumentRecords } from "./translation-text.mjs";
+import { readOptionalText } from "./read-optional-text.mjs";
 import { writeGeneratedFile } from "./write-generated-file.mjs";
 import { orderedBatches } from "./ordered-batches.mjs";
 import { activeDocumentationPages, assertSourcePagesListed } from "./documentation-pages.mjs";
 
-const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const fernRoot = path.join(projectRoot, "fern");
-const translationsRoot = path.join(fernRoot, "translations");
-const docsConfigPath = path.join(fernRoot, "docs.yml");
-const manifestPath = path.join(translationsRoot, ".translation-manifest.json");
-
 const args = new Set(process.argv.slice(2));
-const supportedFlags = new Set(["--force", "--labels-only", "--refresh-manifest"]);
+const supportedFlags = new Set(["--force", "--labels-only", "--refresh-manifest", "--refresh-navigation"]);
 const unknownArguments = [...args].filter(
   (argument) => !supportedFlags.has(argument) && !argument.startsWith("--locales="),
 );
 if (unknownArguments.length) {
-  throw new Error(`Unknown argument(s): ${unknownArguments.join(", ")}. Supported options: --force, --labels-only, --refresh-manifest, --locales=ja,fr`);
+  throw new Error(`Unknown argument(s): ${unknownArguments.join(", ")}. Supported options: --force, --labels-only, --refresh-manifest, --refresh-navigation, --locales=ja,fr`);
 }
 const force = args.has("--force");
+const refreshNavigation = args.has("--refresh-navigation");
 const labelsOnly = args.has("--labels-only");
 const refreshManifestOnly = args.has("--refresh-manifest");
-const requestedLocaleArguments = [...args].filter((argument) => argument.startsWith("--locales="));
-if (requestedLocaleArguments.length > 1) {
-  throw new Error("Specify --locales once with comma-separated codes, for example --locales=ja,fr");
-}
-const requestedLocaleArgument = requestedLocaleArguments[0];
-const requestedLocales = requestedLocaleArgument
-  ? new Set(requestedLocaleArgument.slice("--locales=".length).split(",").filter(Boolean))
-  : null;
-if (requestedLocales?.size === 0) {
-  throw new Error("At least one locale is required in --locales; omit the option to generate all locales");
-}
-const selectedLocales = localeSpecs.filter(
-  (locale) => requestedLocales == null || requestedLocales.has(locale.code),
-);
+const requestedLocales = parseLocaleSelection(args, { generatedOnly: true });
+const selectedLocales = requestedLocales
+  ? localeSpecs.filter(locale => requestedLocales.has(locale.code))
+  : localeSpecs;
 
-if (requestedLocales != null && selectedLocales.length !== requestedLocales.size) {
-  const known = new Set(localeSpecs.map((locale) => locale.code));
-  const unknown = [...requestedLocales].filter((locale) => !known.has(locale));
-  throw new Error(`Unknown locale(s): ${unknown.join(", ")}`);
+if (refreshNavigation && (force || labelsOnly || refreshManifestOnly)) {
+  throw new Error("--refresh-navigation cannot be combined with generation or page refresh flags");
 }
-
 if (refreshManifestOnly && (force || labelsOnly)) {
   throw new Error("--refresh-manifest cannot be combined with --force or --labels-only");
 }
 
-function loadYamlAsJson(filePath) {
-  return parseYaml(readFileSync(filePath, "utf8"));
-}
-
 // Every locale in this run uses the same source text; no cache survives the run.
 const sourceDocuments = new Map();
-async function readSource(relativePagePath) {
-  if (!sourceDocuments.has(relativePagePath)) {
-    sourceDocuments.set(relativePagePath, await readFile(path.join(fernRoot, relativePagePath), "utf8"));
-  }
-  return sourceDocuments.get(relativePagePath);
+function readSource(relativePagePath) {
+  return readFile(path.join(fernRoot, relativePagePath), "utf8");
 }
 
 function yamlQuote(value) {
   return JSON.stringify(String(value));
 }
 
-function sha256(value) {
-  return createHash("sha256").update(value).digest("hex");
-}
-
 function sleep(milliseconds) {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
-const configuredLocalePrefixes = ["zh-CN", ...localeSpecs.map((item) => item.code)];
+const configuredLocalePrefixes = new Set(locales.filter(locale => !locale.default).map(locale => locale.code));
 function localizedPath(value, locale) {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) {
-    return value;
-  }
+  // All three link patterns capture paths beginning with a single slash.
+  const slash = value.indexOf("/", 1);
+  const prefix = value.slice(1, slash < 0 ? undefined : slash);
   if (
-    value === `/${locale}` ||
-    value.startsWith(`/${locale}/`) ||
+    configuredLocalePrefixes.has(prefix) ||
     value.startsWith("/docs/") ||
     value.startsWith("/assets/") ||
     value.startsWith("/_next/")
   ) {
     return value;
   }
-  if (configuredLocalePrefixes.some((prefix) => value === `/${prefix}` || value.startsWith(`/${prefix}/`))) {
-    return value;
-  }
   return `/${locale}${value}`;
 }
 
-function localeOutputRoot(locale) {
-  return path.join(translationsRoot, locale.code);
-}
-
 function localizeInternalLinks(content, locale) {
-  let result = content.replace(
-    /(\b(?:href|src)=["'])(\/(?!\/)[^"'#?]*[^"']*)(["'])/g,
-    (match, prefix, url, suffix) => `${prefix}${localizedPath(url, locale)}${suffix}`,
-  );
-  result = result.replace(
-    /(\]\()(\/(?!\/)[^)\s#?]*[^)\s]*)(\))/g,
-    (match, prefix, url, suffix) => `${prefix}${localizedPath(url, locale)}${suffix}`,
-  );
-  result = result.replace(
-    /https:\/\/docs\.6mm\.com(\/(?!\/)[^\s)"']*)/g,
-    (match, url) => `https://docs.6mm.com${localizedPath(url, locale)}`,
-  );
-  return result;
+  const rewrite = (_, prefix, url, suffix) => `${prefix}${localizedPath(url, locale)}${suffix}`;
+  content = content.replace(/(\b(?:href|src)=["'])(\/(?!\/)[^"']*)(["'])/g, rewrite);
+  if (content.includes("](/")) content = content.replace(/(\]\()(\/(?!\/)[^)\s]*)(\))/g, rewrite);
+  if (content.includes("https://docs.6mm.com/")) {
+    content = content.replace(/https:\/\/docs\.6mm\.com(\/(?!\/)[^\s)"']*)/g,
+      (_, url) => `https://docs.6mm.com${localizedPath(url, locale)}`);
+  }
+  return content;
 }
 
 function canonicalForLocale(content, locale) {
@@ -141,16 +102,27 @@ function canonicalForLocale(content, locale) {
 let edgeToken;
 let lastTranslationRequestAt = 0;
 
+async function fetchTranslation(url, options, context = "Translation service") {
+  const response = await fetch(url, { ...options, signal: AbortSignal.timeout(30_000) });
+  if (response.ok) return response;
+  const error = new Error(`${context} returned HTTP ${response.status}`);
+  error.status = response.status;
+  throw error;
+}
+
+function validTranslation(input, output) {
+  return typeof output === "string" && (!input.trim() || Boolean(output.trim()));
+}
+
+// The order may change in translation, but repeated placeholders must survive.
+function placeholderSignature(text) {
+  if (!text.includes("[[[ph")) return "";
+  return text.match(/\[\[\[ph\d+\]\]\]/g)?.sort().join("|") ?? "";
+}
+
 async function getEdgeToken() {
   if (edgeToken) return edgeToken;
-  const response = await fetch("https://edge.microsoft.com/translate/auth", {
-    signal: AbortSignal.timeout(30_000),
-  });
-  if (!response.ok) {
-    const error = new Error(`Translation authorization returned HTTP ${response.status}`);
-    error.status = response.status;
-    throw error;
-  }
+  const response = await fetchTranslation("https://edge.microsoft.com/translate/auth", {}, "Translation authorization");
   edgeToken = await response.text();
   return edgeToken;
 }
@@ -162,10 +134,9 @@ function edgeRequestBody(texts) {
   if (body === undefined) {
     body = JSON.stringify(
       texts.map((text) => ({
-        Text: text.replace(
-          /\[\[\[(ph\d+)\]\]\]/g,
-          '<span class="notranslate">$1</span>',
-        ),
+        Text: text.includes("[[[ph")
+          ? text.replace(/\[\[\[(ph\d+)\]\]\]/g, '<span class="notranslate">$1</span>')
+          : text,
       })),
     );
     edgeBodiesByTexts.set(texts, body);
@@ -186,7 +157,7 @@ async function requestEdgeTranslations(texts, sourceLanguage, targetLanguage, at
     const waitForInterval = Math.max(0, 350 - (Date.now() - lastTranslationRequestAt));
     if (waitForInterval > 0) await sleep(waitForInterval);
     lastTranslationRequestAt = Date.now();
-    const response = await fetch(url, {
+    const response = await fetchTranslation(url, {
       method: "POST",
       headers: {
         authorization: `Bearer ${token}`,
@@ -194,13 +165,7 @@ async function requestEdgeTranslations(texts, sourceLanguage, targetLanguage, at
         "user-agent": "6MM-Docs-Localization/1.0",
       },
       body: edgeRequestBody(texts),
-      signal: AbortSignal.timeout(30_000),
     });
-    if (!response.ok) {
-      const error = new Error(`Translation service returned HTTP ${response.status}`);
-      error.status = response.status;
-      throw error;
-    }
     const data = await response.json();
     if (!Array.isArray(data) || data.length !== texts.length) {
       throw new Error(
@@ -209,16 +174,13 @@ async function requestEdgeTranslations(texts, sourceLanguage, targetLanguage, at
     }
     return data.map((item, index) => {
       const translated = item?.translations?.[0]?.text;
-      if (typeof translated !== "string" || (texts[index].trim() && !translated.trim())) {
+      if (!validTranslation(texts[index], translated)) {
         throw new Error("Translation response contains missing, invalid or empty text");
       }
-      const normalized = translated.replace(
-        /<span class=["']notranslate["']>(ph\d+)<\/span>/g,
-        "[[[$1]]]",
-      );
-      const expected = (texts[index].match(/\[\[\[ph\d+\]\]\]/g) ?? []).sort().join("|");
-      const received = (normalized.match(/\[\[\[ph\d+\]\]\]/g) ?? []).sort().join("|");
-      if (expected !== received) {
+      const normalized = translated.includes("<span class=")
+        ? translated.replace(/<span class=["']notranslate["']>(ph\d+)<\/span>/g, "[[[$1]]]")
+        : translated;
+      if (placeholderSignature(texts[index]) !== placeholderSignature(normalized)) {
         throw new Error("Translation service lost or introduced a placeholder");
       }
       return normalized;
@@ -246,45 +208,55 @@ async function requestEdgeTranslations(texts, sourceLanguage, targetLanguage, at
 const translationProvider = process.env.DOCS_TRANSLATION_PROVIDER ?? "google";
 if (!["google", "edge"].includes(translationProvider)) throw new Error("Unknown translation provider");
 const googleTargetLanguages = { "es-MX": "es", "es-ES": "es", "pt-BR": "pt", "pt-PT": "pt-PT" };
+
+async function repairMissingPlaceholders(text, sourceLanguage, targetLanguage) {
+  // The captured tokens occupy odd positions. Translate only nonempty prose
+  // and replace it in place to keep the surrounding whitespace intact.
+  const parts = text.split(/(\[\[\[ph\d+\]\]\])/g);
+  const prose = [];
+  const positions = [];
+  for (let i = 0; i < parts.length; i += 2) {
+    const value = parts[i].trim();
+    if (!value) continue;
+    prose.push(value);
+    positions.push(i);
+  }
+  if (!prose.length) return text;
+  const output = await requestTranslations(prose, sourceLanguage, targetLanguage);
+  positions.forEach((position, i) => {
+    parts[position] = parts[position].replace(prose[i], () => output[i].trim());
+  });
+  return parts.join("");
+}
+
 async function requestTranslations(texts, sourceLanguage, targetLanguage, attempt = 1) {
   if (translationProvider === "edge") return requestEdgeTranslations(texts, sourceLanguage, targetLanguage, attempt);
   const url = new URL("https://clients5.google.com/translate_a/t");
   const target = googleTargetLanguages[targetLanguage] ?? targetLanguage;
-  url.search = new URLSearchParams({ client: "dict-chrome-ex", sl: sourceLanguage, tl: target });
-  texts.forEach(text => url.searchParams.append("q", text));
+  const params = new URLSearchParams({ client: "dict-chrome-ex", sl: sourceLanguage, tl: target });
+  for (const text of texts) params.append("q", text);
+  url.search = params;
   try {
     await sleep(Math.max(0, 650 - (Date.now() - lastTranslationRequestAt)));
     lastTranslationRequestAt = Date.now();
-    const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
-    if (!response.ok) {
-      const error = new Error(`Translation service returned HTTP ${response.status}`);
-      error.status = response.status;
-      throw error;
-    }
+    const response = await fetchTranslation(url);
     const output = await response.json();
     if (!Array.isArray(output) || output.length !== texts.length ||
-        output.some((text, index) => typeof text !== "string" || (texts[index].trim() && !text.trim()))) {
+        output.some((text, index) => !validTranslation(texts[index], text))) {
       throw new Error("Translation response shape mismatch");
     }
     const translated = [];
     // Keep repair requests sequential so they respect the shared request interval.
     for (const [index, text] of output.entries()) {
-      const normalized = text.replace(/(?:\[\s*)+p\s*h\s*((?:\d\s*)+)(?:\s*\])+/gi, (_, digits) => `[[[ph${digits.replace(/\s/g, "")}]]]`);
-      const tokens = texts[index].match(/\[\[\[ph\d+\]\]\]/g) ?? [];
-      const received = normalized.match(/\[\[\[ph\d+\]\]\]/g) ?? [];
-      if (tokens.sort().join("|") !== received.sort().join("|")) {
+      const normalized = text.includes("[")
+        ? text.replace(/(?:\[\s*)+p\s*h\s*((?:\d\s*)+)(?:\s*\])+/gi, (_, digits) => `[[[ph${digits.replace(/\s/g, "")}]]]`)
+        : text;
+      const expected = placeholderSignature(texts[index]);
+      if (expected !== placeholderSignature(normalized)) {
         // Splitting plain text would recurse with the same input forever.
         // Let the existing retry budget handle a fabricated placeholder.
-        if (tokens.length === 0) throw new Error("Translation service introduced an unexpected placeholder");
-        // Some providers omit placeholders inside natural sentences. Translate
-        // only the surrounding prose and retain every protected token verbatim.
-        const parts = texts[index].split(/(\[\[\[ph\d+\]\]\])/g);
-        const indices = parts.map((part, i) => ({part, i})).filter(({part}) => part.trim() && !/^\[\[\[ph\d+\]\]\]$/.test(part));
-        const prose = indices.length ? await requestTranslations(indices.map(({part}) => part.trim()), sourceLanguage, targetLanguage) : [];
-        indices.forEach(({part, i}, j) => {
-          parts[i] = (part.match(/^\s*/)?.[0] ?? "") + prose[j].trim() + (part.match(/\s*$/)?.[0] ?? "");
-        });
-        translated.push(parts.join(""));
+        if (!expected) throw new Error("Translation service introduced an unexpected placeholder");
+        translated.push(await repairMissingPlaceholders(texts[index], sourceLanguage, targetLanguage));
       } else {
         translated.push(normalized);
       }
@@ -299,23 +271,19 @@ async function requestTranslations(texts, sourceLanguage, targetLanguage, attemp
 
 function createBatches(records, maximumCharacters = 1_800, maximumItems = 30) {
   const batches = [];
-  let current = [];
+  let current;
   let currentLength = 0;
-
-  records.forEach((record, index) => {
-    const size = record.text.length + 1;
-    if (
-      current.length > 0 &&
-      (currentLength + size > maximumCharacters || current.length >= maximumItems)
-    ) {
+  // Records stay contiguous, so one starting index identifies the whole batch.
+  records.forEach(({ text }, index) => {
+    const size = text.length + 1;
+    if (!current || currentLength + size > maximumCharacters || current.texts.length >= maximumItems) {
+      current = { start: index, texts: [] };
       batches.push(current);
-      current = [];
       currentLength = 0;
     }
-    current.push({ index, record });
+    current.texts.push(text);
     currentLength += size;
   });
-  if (current.length > 0) batches.push(current);
   return batches;
 }
 
@@ -327,22 +295,20 @@ async function translateRecords(records, sourceLanguage, targetLanguage) {
   }
   let batches = batchesByRecords.get(records);
   if (!batches) {
-    batches = createBatches(records).map((items) => ({
-      items,
-      texts: items.map((item) => item.record.text),
-    }));
+    batches = createBatches(records);
     batchesByRecords.set(records, batches);
   }
   const translated = new Array(records.length);
-  for (const { items, texts } of batches) {
+  for (const { start, texts } of batches) {
     const output = await requestTranslations(
       texts,
       sourceLanguage,
       targetLanguage,
     );
-    items.forEach((item, itemIndex) => {
-      translated[item.index] = records[item.index].restore(output[itemIndex].trimEnd());
-    });
+    for (let offset = 0; offset < texts.length; offset++) {
+      const index = start + offset;
+      translated[index] = records[index].restore(output[offset].trimEnd());
+    }
   }
   return translated;
 }
@@ -396,9 +362,8 @@ function prepareDocument(content, relativePagePath) {
 }
 
 async function translateDocument(content, locale, relativePagePath) {
-  const route = locale.route ?? locale.code;
   if (!locale.targetLanguage) {
-    return canonicalForLocale(localizeInternalLinks(content, route), route);
+    return canonicalForLocale(localizeInternalLinks(content, locale.code), locale.code);
   }
   const document = prepareDocument(content, relativePagePath);
   const lines = [...document.lines];
@@ -421,8 +386,8 @@ async function translateDocument(content, locale, relativePagePath) {
     }
   });
   let output = lines.join("\n");
-  output = localizeInternalLinks(output, route);
-  output = canonicalForLocale(output, route);
+  output = localizeInternalLinks(output, locale.code);
+  output = canonicalForLocale(output, locale.code);
   if (locale.code === "vi" && /^slug:\s*legal\/privacy-policy\s*$/m.test(output)) {
     output = output.replace(/^title:.*$/m, 'title: "Chính sách quyền riêng tư"');
   }
@@ -497,21 +462,12 @@ function isRecord(value) {
 }
 
 async function loadManifest() {
-  try {
-    return JSON.parse(await readFile(manifestPath, "utf8"));
-  } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-    return { version: generatorVersion, locales: {} };
-  }
+  const text = await readOptionalText(manifestPath);
+  return text === null ? { version: generatorVersion, locales: {} } : JSON.parse(text);
 }
 
 async function saveTextFile(destination, content) {
-  try {
-    if (await readFile(destination, "utf8") === content) return;
-  } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-  }
-  await writeGeneratedFile(destination, content);
+  if (await readOptionalText(destination) !== content) await writeGeneratedFile(destination, content);
 }
 
 async function saveManifest(manifest) {
@@ -530,10 +486,9 @@ async function hasTranslationOutput(outputPath) {
   }
 }
 
-const config = loadYamlAsJson(docsConfigPath);
-const navigationSource = JSON.stringify([config.tabs ?? {}, config.navigation ?? []]);
+const config = await readDocsConfig();
+const navigationHash = createNavigationHasher(config);
 const activePages = activeDocumentationPages(config);
-const activePageSet = new Set(activePages);
 
 const manifest = await loadManifest();
 if (!isRecord(manifest)) throw new Error("Invalid translation manifest: root must be an object");
@@ -542,7 +497,6 @@ if (manifest.locales !== undefined && !isRecord(manifest.locales)) {
 }
 manifest.version = generatorVersion;
 manifest.locales ??= {};
-const generatedLocaleCodes = new Set(localeSpecs.map((locale) => locale.code));
 Object.keys(manifest.locales).forEach((locale) => {
   if (!generatedLocaleCodes.has(locale)) {
     delete manifest.locales[locale];
@@ -553,28 +507,55 @@ Object.keys(manifest.locales).forEach((locale) => {
   }
 });
 
+// Accept reviewed label edits independently of article translations. Validate
+// every selected overlay first so a missing label cannot advance the cache.
+if (refreshNavigation) {
+  for (const locale of selectedLocales) {
+    const overlay = await readDocsConfig(translationPath(locale.code));
+    const valid = Object.keys(config.tabs).every(key => overlay.tabs?.[key]?.["display-name"]?.trim()) &&
+      config.navigation.length === overlay.navigation?.length &&
+      config.navigation.every(({ tab, layout }, i) => {
+        const item = overlay.navigation[i];
+        return item?.tab === tab && item.layout?.length === layout.length &&
+          layout.every(({ contents }, j) => {
+            const section = item.layout[j];
+            return section?.section?.trim() && section.contents?.length === contents.length &&
+              section.contents.every(entry => entry.page?.trim());
+          });
+      });
+    if (!valid || !manifest.locales[locale.code]) {
+      throw new Error("Incomplete navigation or missing locale manifest: " + locale.code);
+    }
+    manifest.locales[locale.code].navigationHash = navigationHash(locale);
+  }
+  await saveManifest(manifest);
+  console.log("Reviewed navigation recorded for " + selectedLocales.length + " locales.");
+  process.exit(0);
+}
+
 // Load the source snapshot before requesting translations or replacing files.
 // Later page generation reuses these reads through the per-run source cache.
 if (!labelsOnly && !refreshManifestOnly && selectedLocales.length) {
-  for (const relativePagePath of activePages) await readSource(relativePagePath);
+  for await (const [page, source] of orderedBatches(activePages, readSource)) {
+    sourceDocuments.set(page, source);
+  }
 }
 if (!labelsOnly && selectedLocales.length) await assertSourcePagesListed(fernRoot, activePages);
 
 console.log(`Generating ${activePages.length} active pages for ${selectedLocales.length} locale(s).`);
 
 for (const locale of selectedLocales) {
-  const localeRoot = localeOutputRoot(locale);
+  const localeRoot = translationPath(locale.code);
   const localeManifest = (manifest.locales[locale.code] ??= { pages: {} });
   await mkdir(localeRoot, { recursive: true });
 
   if (refreshManifestOnly) {
     localeManifest.pages = {};
     for await (const [relativePagePath, hash] of orderedBatches(activePages, async relativePagePath => {
-      const source = await readSource(relativePagePath);
+      const source = sourceDocuments.get(relativePagePath) ?? await readSource(relativePagePath);
+      sourceDocuments.set(relativePagePath, source);
       await readFile(path.join(localeRoot, relativePagePath), "utf8");
-      return sha256(
-        `${generatorVersion}\0${locale.code}\0${locale.targetLanguage ?? "copy"}\0${source}`,
-      );
+      return translationPageHash(locale, source);
     })) {
       localeManifest.pages[relativePagePath] = hash;
     }
@@ -586,17 +567,15 @@ for (const locale of selectedLocales) {
   }
 
   const navigationPath = path.join(localeRoot, "docs.yml");
-  const navigationHash = sha256(
-    `${generatorVersion}\0${locale.code}\0${locale.sourceLanguage ?? ""}\0${locale.targetLanguage ?? "copy"}\0${navigationSource}`,
-  );
+  const currentNavigationHash = navigationHash(locale);
   // Reuse the existing overlay, including edits made after generation. A
   // missing output must be rebuilt even when its input hash still matches.
   const reuseNavigation = !force && !labelsOnly &&
-    localeManifest.navigationHash === navigationHash && await hasTranslationOutput(navigationPath);
+    localeManifest.navigationHash === currentNavigationHash && await hasTranslationOutput(navigationPath);
   if (!reuseNavigation) {
     const labels = await translatedLabelMap(locale);
     await saveTextFile(navigationPath, renderNavigationOverlay(config, labels));
-    localeManifest.navigationHash = navigationHash;
+    localeManifest.navigationHash = currentNavigationHash;
   }
   if (labelsOnly) {
     console.log(`[${locale.code}] ${locale.label}: navigation labels generated`);
@@ -606,17 +585,22 @@ for (const locale of selectedLocales) {
   let generatedCount = 0;
   let skippedCount = 0;
   const preparedDirectories = new Set();
-  for (const relativePagePath of activePages) {
-    const outputPath = path.join(localeRoot, relativePagePath);
-    const source = await readSource(relativePagePath);
-    const sourceHash = sha256(
-      `${generatorVersion}\0${locale.code}\0${locale.targetLanguage ?? "copy"}\0${source}`,
-    );
-    if (!force && localeManifest.pages[relativePagePath] === sourceHash &&
-        await hasTranslationOutput(outputPath)) {
+  // Only preflight reads run concurrently. Keep requests, writes and errors in page order.
+  async function checkPage(page) {
+    const outputPath = path.join(localeRoot, page);
+    const source = sourceDocuments.get(page);
+    const sourceHash = translationPageHash(locale, source);
+    if (!force && localeManifest.pages[page] === sourceHash && await hasTranslationOutput(outputPath)) {
+      return null;
+    }
+    return { outputPath, source, sourceHash };
+  }
+  for await (const [relativePagePath, pending] of orderedBatches(activePages, checkPage)) {
+    if (!pending) {
       skippedCount += 1;
       continue;
     }
+    const { outputPath, source, sourceHash } = pending;
     const translated = await translateDocument(
       source,
       locale,
@@ -632,7 +616,7 @@ for (const locale of selectedLocales) {
     generatedCount += 1;
   }
 
-  const retiredPages = Object.keys(localeManifest.pages).filter(page => !activePageSet.has(page));
+  const retiredPages = Object.keys(localeManifest.pages).filter(page => !sourceDocuments.has(page));
   for (const page of retiredPages) delete localeManifest.pages[page];
   if (!reuseNavigation || generatedCount > 0 || retiredPages.length > 0) {
     localeManifest.generatedAt = new Date().toISOString();

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { runInNewContext } from 'node:vm';
+import { readBrowserScript } from './test-browser-host.mjs';
 import test from 'node:test';
 
-const script = await readFile(new URL('../fern/safari-hydration.js', import.meta.url), 'utf8');
+const script = await readBrowserScript('safari-hydration.js');
 const safari = 'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Version/26.6.2 Safari/605.1.15';
 const chrome = 'Mozilla/5.0 (Macintosh) AppleWebKit/537.36 Chrome/157.0.0.0 Safari/537.36';
 const storageKey = 'sixmm:safari-hydration-reload';
@@ -67,7 +67,7 @@ function fixture({ ua = safari, storage = new Map(), storageBlocked = false, reg
     return island;
   }
   const context = { window, document, navigator, Date: { now: () => now } };
-  function boot() { runInNewContext(script, context); }
+  function boot() { script.runInNewContext(context); }
   function emit(name) { for (const fn of listeners.get(name) || []) fn(); }
   function tick(ms) {
     const until = now + ms;
@@ -95,6 +95,9 @@ test('healthy Safari and ordinary slow imports are left alone', () => {
   for (const state of [{ healthy: true }, { loaded: false }]) {
     const f = fixture(); const island = f.addIsland(state); f.boot(); f.tick(20_000);
     assert.equal(island.starts, 0); assert.equal(f.reloads, 0); assert.equal(f.notice, undefined);
+    const queries = f.queries;
+    for (let i = 0; i < 100; i++) f.emit('fern:island-hydrated');
+    assert.equal(f.queries, queries, 'Healthy island events have no notice to dismiss');
   }
 });
 

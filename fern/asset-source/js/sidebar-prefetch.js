@@ -8,35 +8,42 @@ function createSidebarPrefetch() {
     if (!link.closest("astro-island")) link.setAttribute("data-astro-prefetch", "hover");
   }
 
+  function tuneDescendants(root) {
+    if (root.firstElementChild) root.querySelectorAll(earlyPrefetchSelector).forEach(tunePrefetchLink);
+  }
+
   function tuneStaticSidebarPrefetch(root) {
     var sidebar = root && root.getElementById && root.getElementById(staticSidebarId);
-    if (sidebar) sidebar.querySelectorAll(earlyPrefetchSelector).forEach(tunePrefetchLink);
+    if (sidebar) tuneDescendants(sidebar);
   }
 
   function tuneAddedSidebarLinks(records) {
     var sidebar = document.getElementById(staticSidebarId);
     if (!sidebar) return;
-    var added = new Set();
+    var added;
     for (var index = 0; index < records.length; index++) {
       var nodes = records[index].addedNodes;
       for (var offset = 0; offset < nodes.length; offset++) {
         var node = nodes[offset];
-        if (node.nodeType !== 1) continue;
+        if (node.nodeType !== 1 || (!node.firstElementChild && node.localName !== "a")) continue;
         // The parser may attach the entire sidebar (or a wrapper) in one batch.
         if (node === sidebar || node.contains(sidebar)) {
-          sidebar.querySelectorAll(earlyPrefetchSelector).forEach(tunePrefetchLink);
+          tuneDescendants(sidebar);
           return;
         }
-        if (sidebar.contains(node)) added.add(node);
+        if (!sidebar.contains(node)) continue;
+        if (!added) added = new Set();
+        added.add(node);
       }
     }
+    if (!added) return;
     added.forEach(function (node) {
       // The same batch may report both a new branch and individual children.
       for (var parent = node.parentElement; parent !== sidebar; parent = parent.parentElement) {
         if (added.has(parent)) return;
       }
       if (node.matches(earlyPrefetchSelector)) tunePrefetchLink(node);
-      node.querySelectorAll(earlyPrefetchSelector).forEach(tunePrefetchLink);
+      tuneDescendants(node);
     });
   }
 
