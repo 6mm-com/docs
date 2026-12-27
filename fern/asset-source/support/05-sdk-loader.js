@@ -47,7 +47,7 @@ function showSdkFallback() {
 }
 
 function loadWidget() {
-  if (document.querySelector('script[data-sixmm-support-widget="true"]')) return;
+  if (document.querySelector('script[data-sixmm-support-widget="true"]')) return false;
 
   var initialLang = currentLang();
   var initialTheme = currentTheme();
@@ -72,6 +72,10 @@ function loadWidget() {
     clearSdkDeadline();
     script.remove();
     sdkFailed = true;
+    // Only explicit retry can load the SDK after a script error. A slow
+    // script that merely exceeded the deadline can still complete normally.
+    syncWidgetLanguageFromHost.cancel();
+    syncWidgetThemeFromHost.cancel();
     showSdkFallback();
   };
   sdkDeadline = window.setTimeout(function () {
@@ -80,6 +84,7 @@ function loadWidget() {
   }, 12000);
   lastTheme = initialTheme;
   document.body.appendChild(script);
+  return true;
 }
 
 function syncHostNavigation() {
@@ -92,6 +97,7 @@ function boot() {
   window.addEventListener('cs-widget-lang-change', onWidgetLanguageChange);
   window.addEventListener('cs-widget-theme-change', onWidgetThemeChange);
   document.addEventListener('astro:before-swap', prepareWidgetSwap);
+  document.addEventListener('astro:after-swap', restoreRetainedWidgetState);
   document.addEventListener('astro:page-load', restoreWidgetAfterSwap);
 
   window.addEventListener('popstate', syncHostNavigation);
@@ -100,7 +106,8 @@ function boot() {
   observeWidgetBody(document.body);
   // Initialize in the background on every fresh page load, so the iframe can
   // mount before the user opens support. Astro navigation retains this SDK.
-  loadWidget();
+  // An existing launcher may have mounted before our body observer.
+  if (!loadWidget()) syncWidgetAccessibility();
 
   var observer = new MutationObserver(function () {
     syncWidgetThemeFromHost(20, false);
@@ -109,8 +116,6 @@ function boot() {
     attributes: true,
     attributeFilter: ['class', 'data-theme']
   });
-
-  document.addEventListener('astro:page-load', syncHostNavigation);
 }
 
 if (document.readyState === 'loading') {

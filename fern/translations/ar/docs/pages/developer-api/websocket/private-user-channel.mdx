@@ -53,9 +53,11 @@ Content-Type: application/json
 { "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
+<span id="اتصل-ب-websocket" data-sixmm-anchor-target="connect-to-private-websocket" aria-hidden="true"></span>
+
 <span id="connect-to-private-websocket" data-sixmm-canonical-anchor="connect-to-private-websocket" aria-hidden="true"></span>
 
-## اتصل ب WebSocket
+## الاتصال بخدمة WebSocket الخاصة
 
 ```
 wss://ws.6mm.com/ws?listenKey=YOUR_LISTEN_KEY
@@ -67,7 +69,7 @@ wss://ws.6mm.com/ws?listenKey=YOUR_LISTEN_KEY
 wss://ws.6mm.com/ws?token=YOUR_ACCESS_TOKEN
 ```
 
-بعد نجاح المصادقة، يشترك الخادم تلقائيا في الاتصال بقناة المستخدم الخاصة الحالية. لا يتطلب اشتراكا يدويا.
+بعد نجاح المصادقة، يفعّل الخادم تلقائيًا اشتراك الاتصال في القناة الخاصة بالمستخدم الحالي. لا يلزم الاشتراك يدويًا.
 
 تأكيد المصادقة الناجح:
 
@@ -75,14 +77,16 @@ wss://ws.6mm.com/ws?token=YOUR_ACCESS_TOKEN
 { "event": "auth", "success": true, "data": "1188041528" }
 ```
 
+<span id="الفعاليات-الخاصة-الشائعة" data-sixmm-anchor-target="common-private-events" aria-hidden="true"></span>
+
 <span id="common-private-events" data-sixmm-canonical-anchor="common-private-events" aria-hidden="true"></span>
 
-## الفعاليات الخاصة الشائعة
+## الأحداث الشائعة في القناة الخاصة
 
 | الحدث                | الوصف                                                                   |
 | -------------------- | ----------------------------------------------------------------------------- |
-| `ORDER_TRADE_UPDATE` | تغييرات حالة الطلب، بما في ذلك الطلب الجديد، والتعديل، والتبادل، والإلغاء |
-| `ACCOUNT_UPDATE`     | توازن الحساب وتغيرات المراكز                                          |
+| `ORDER_TRADE_UPDATE` | تغيّرات حالة الأمر، بما في ذلك إرسال أمر جديد وتعديله وتنفيذه وإلغاؤه |
+| `ACCOUNT_UPDATE`     | تغيّرات رصيد الحساب والمراكز                                          |
 
 غلاف الرسالة الدفعية الخاص:
 
@@ -96,7 +100,7 @@ wss://ws.6mm.com/ws?token=YOUR_ACCESS_TOKEN
 }
 ```
 
-REST الاستعلام تستخدم نقاط نهاية التدفقات الخاصة WebSocket مخططات منفصلة. يجب على العملاء تحليل كل مخطط بشكل مستقل وعدم افتراض أن أسماء الحقول متطابقة.
+تستخدم نقاط نهاية استعلامات REST وتدفقات WebSocket الخاصة مخططات منفصلة. يجب على التطبيقات العميلة تحليل كل مخطط على حدة وعدم افتراض تطابق أسماء الحقول.
 
 <span id="common-differences" data-sixmm-canonical-anchor="common-differences" aria-hidden="true"></span>
 
@@ -105,15 +109,17 @@ REST الاستعلام تستخدم نقاط نهاية التدفقات الخ
 | المجال         | REST الحقل     | WebSocket الحقل                                             |
 | -------------- | -------------- | ----------------------------------------------------------- |
 | حالة الأمر   | `status`       | `orderStatus`                                               |
-| التوازن المجمد | `frozenMargin` | `frozenBalance`                                             |
-| وضع الهامش    | `marginMode`   | `marginMode`، يعاد كوتار في المراكز والتيارات |
+| الرصيد المجمّد | `frozenMargin` | `frozenBalance`                                             |
+| وضع الهامش    | `marginMode`   | `marginMode`، يُعاد كسلسلة نصية في بيانات المراكز وتدفقات البيانات |
+
+<span id="التعافي-والمصالحة" data-sixmm-anchor-target="recovery-and-reconciliation" aria-hidden="true"></span>
 
 <span id="recovery-and-reconciliation" data-sixmm-canonical-anchor="recovery-and-reconciliation" aria-hidden="true"></span>
 
-## التعافي والمصالحة
+## استعادة الاتصال ومطابقة البيانات
 
 - تجديد listenKey قبل انتهاء الصلاحية وإنشاء  جديد إذا فشل التجديد.
 - إعادة الاتصال، وإعادة المصادقة، والتعامل مع المقبس الجديد كجلسة حدث جديدة.
 - إلغاء تكرار الأحداث قبل تغيير أرصدة الشركاء أو سجلات الأوامر.
-- إذا كان قد فاتت أحداث، استفسر عن [الأوامر](/ar/developer-api/rest-api/order) ، [المراكز](/ar/developer-api/rest-api/position) و[حالة الحساب](/ar/developer-api/rest-api/user-and-account) عبر REST.
+- إذا كان من المحتمل أن تكون بعض الأحداث قد فاتتك، فاستعلم عن [الأوامر](/ar/developer-api/rest-api/order) و[المراكز](/ar/developer-api/rest-api/position) و[حالة الحساب](/ar/developer-api/rest-api/user-and-account) عبر REST.
 - اتبع [دليل الاتصال ونبض القلب](/ar/developer-api/websocket/connection-subscription-and-heartbeat) لإعادة المحاولة والتعامل مع الاتصال الراكد.

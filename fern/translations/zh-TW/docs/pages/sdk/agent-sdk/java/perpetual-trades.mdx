@@ -1,6 +1,6 @@
 ---
-title: "永續交易成交"
-subtitle: "永久交易填充：Agent Java SDK v0.3.0 集成、示例、參數和響應語義。"
+title: "永續合約成交明細"
+subtitle: "永續合約成交明細：Agent Java SDK v0.3.0 集成、示例、參數和響應語義。"
 slug: sdk/agent-sdk/java/perpetual-trades
 canonical-url: https://docs.6mm.com/zh-TW/sdk/agent-sdk/java/perpetual-trades
 ---
@@ -46,7 +46,7 @@ System.out.println(response.data.nextCursor);
 
 ### 請求字段
 
-| 場地 | Java 類型 | 必需的 | 意義 |
+| 欄位 | Java 類型 | 必需的 | 意義 |
 | --- | --- | --- | --- |
 | `platformUserIds` | `java.util.List<String>` | 是的 | 明確提供屬於當前合作伙伴的1-100個唯一的公共平臺用戶ID；省略和空數組無效。 |
 | `symbol` | `String` | 不 | 可選的交易對過濾器。 |
@@ -56,32 +56,34 @@ System.out.println(response.data.nextCursor);
 | `limit` | `Integer` | 不 | 默認500； 1–1000。 |
 | `cursor` | `String` | 不 | 使用返回的 nextCursor 和未更改的過濾器；當 hasMore 為 false 時停止。 |
 
-該示例讀取一頁。對於必填字段、播放器範圍、過濾器語義、限制、光標和有界重試，請遵循 [查詢概覽](/zh-TW/sdk/agent-sdk/java/perpetual-queries)。分頁時保持所有過濾器不變；不要將錯誤解釋為空結果。
+該示例讀取一頁。對於必填字段、玩家範圍、過濾器語義、限制、游標和有界重試，請遵循 [查詢概覽](/zh-TW/sdk/agent-sdk/java/perpetual-queries)。分頁時保持所有過濾器不變；不要將錯誤解釋為空結果。
+
+<span id="交易填寫詳細信息" data-sixmm-anchor-target="transaction-details" aria-hidden="true"></span>
 
 <span id="transaction-details" data-sixmm-canonical-anchor="transaction-details" aria-hidden="true"></span>
 
-## 交易填寫詳細信息
+## 成交明細
 
 接口：`trades`。需要明確的platformUserIds。
 
 | `data` 字段 | 類型 | 意義 |
 | --- | --- | --- |
-| `fillId` | string | 交易填寫明細ID，對應這條記錄entityId |
-| `tradeId` | string | 與交易關聯的匹配交易ID；不取代詳細 ID |
-| `orderId` | string | 該明細所屬的通用訂單ID |
-| `positionId` | string | 關聯職位 ID |
+| `fillId` | string | 成交明細 ID，對應這筆記錄的 entityId |
+| `tradeId` | string | 成交關聯的撮合交易 ID；不能取代成交明細 ID |
+| `orderId` | string | 該明細所屬的普通訂單 ID |
+| `positionId` | string | 關聯倉位 ID |
 | `symbol` | string | 交易對 |
 | `side` | string | 該玩家的買賣方向 BUY / SELL |
-| `roleType` | string | 該玩家的交易角色 MAKER / TAKER |
-| `positionSide` | string | 位置方向，按實際值解釋LONG / SHORT / BOTH等 |
-| `price` | string | 本次交易價格 |
-| `quantity` | string | 本次交易數量並非原訂單總數量。 |
-| `tradeValue` | string | 本次交易的名義價值來源於交易名義 |
-| `handlingFee` | string | 本次交易的交易手續費保留來源符號和準確性，本身不取絕對值。 |
-| `realizedPnl` | string | 本次交易對應的已實現損益；並非當前倉位的實時浮動盈虧 |
-| `tradedAt` | integer | 交易時間，毫秒；使用該字段進行時間過濾 |
+| `roleType` | string | 該玩家的成交角色 MAKER / TAKER |
+| `positionSide` | string | 倉位方向，按實際值解釋LONG / SHORT / BOTH等 |
+| `price` | string | 本次成交價格 |
+| `quantity` | string | 本次成交數量並非原訂單總數量。 |
+| `tradeValue` | string | 本次成交的名義價值，取自成交的 notional |
+| `handlingFee` | string | 本次成交手續費，保留來源的正負號與精度，不自行取絕對值。 |
+| `realizedPnl` | string | 本次成交對應的已實現損益；並非當前倉位的實時浮動盈虧 |
+| `tradedAt` | integer | 成交時間，毫秒；使用該字段進行時間過濾 |
 
-一個訂單可能有多次成交，應詳細保存。不要合併不同玩家的記錄/按tradeId填充角色，然後丟棄他們的記錄身份。
+一筆訂單可能有多筆成交，應以明細為單位保存。請勿將不同玩家或不同成交角色的記錄按 tradeId 合併，以免遺失各筆明細的識別資訊。
 
 
 <span id="example-response-envelope" data-sixmm-canonical-anchor="example-response-envelope" aria-hidden="true"></span>

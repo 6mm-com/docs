@@ -17,8 +17,8 @@ function translationRequestFixture(scenario, label, manifestState, extraArgs = [
     const manifest = path.join(root, 'fern/translations/.translation-manifest.json');
     const manifestContent = manifestState?.content ?? '{';
     await copyFixtureScripts(root, [
-      'generate-translations.mjs', 'locale-config.mjs', 'polish-core-translations.mjs', 'translation-text.mjs',
-      'write-generated-file.mjs', 'read-optional-text.mjs', 'ordered-batches.mjs', 'documentation-pages.mjs', 'documentation-config.mjs',
+      'generate-translations.mjs', 'heading-anchors.mjs', 'locale-config.mjs', 'polish-core-translations.mjs', 'translation-text.mjs',
+      'write-generated-file.mjs', 'read-optional-text.mjs', 'documentation-pages.mjs', 'documentation-config.mjs',
     ]);
     await linkFixtureDependencies(root);
     await mkdir(path.join(root, 'fern'));
@@ -44,6 +44,7 @@ function translationRequestFixture(scenario, label, manifestState, extraArgs = [
         const sourcePath = path.join(root, 'fern', relative);
         const lastPage = i === fixturePageCount - 1;
         if (lastPage && cachedPageState === 'source-directory') await mkdir(sourcePath);
+        else if (lastPage && cachedPageState === 'source-empty') await writeFile(sourcePath, ' \r\n');
         else if (!(lastPage && cachedPageState === 'source-missing')) await writeFile(sourcePath, source);
         pages[relative] = createHash('sha256').update(`${generatorVersion}\0ja\0ja\0${source}`).digest('hex');
         const destination = path.join(root, 'fern/translations/ja', relative);
@@ -135,11 +136,13 @@ globalThis.fetch = async (input, options) => {
       if (mode === 'edge-missing-text' || (mode === 'edge-transient' && calls === 1)) return { translations: [{}] };
       if (mode === 'edge-null-item') return null;
       if (mode === 'edge-number-text') return { translations: [{ text: 123 }] };
+      if (mode === 'edge-only-placeholders') text = text.replace('Review the ', '');
       if (mode === 'edge-empty-text') return { translations: [{ text: '   ' }] };
       if (mode === 'edge-missing-placeholder') text = text.replace(/<span[^>]*>ph\\d+<\\/span>/g, '');
       if (mode === 'edge-extra-placeholder') text += ' <span class="notranslate">ph999999</span>';
       return { translations: [{ text }] };
     }
+    if (mode === 'only-placeholders') text = text.replace('Review the ', '').replace(' or ', '/');
     if (mode === 'empty-text') return '   ';
     if (mode === 'poison' || (mode === 'transient' && calls === 1)) return text + ' [[[ph999999]]]';
     if (mode === 'missing' && calls === 1) return text.replace(/\\[\\[\\[ph\\d+\\]\\]\\]/g, '');
@@ -199,6 +202,47 @@ describe("translation generation", { concurrency: Math.min(4, availableParalleli
       assert.deepEqual(result.temporaryWrites, []);
     });
   }
+
+  test('manual article refresh records all selected locales together', async () => {
+    const args = ['--refresh-manifest', '--locales=ja,fr'];
+    const failed = await translationRequestFixture('normal', 'Example', undefined, args, 'present', undefined,
+      async ({ root, runGenerator }) => {
+        const base = path.join(root, 'fern/translations');
+        const french = path.join(base, 'fr');
+        await assert.rejects(readdir(french), { code: 'ENOENT' });
+        const pages = path.join(french, 'docs/pages');
+        await mkdir(pages, { recursive: true });
+        for (let i = 0; i < fixturePageCount; i++) {
+          await writeFile(path.join(pages, `page-${i}.mdx`), 'Reviewed translation');
+        }
+        const retry = await runGenerator(args);
+        assert.equal(retry.status, 0, retry.stderr);
+        const saved = JSON.parse(await readFile(path.join(base, '.translation-manifest.json'), 'utf8'));
+        for (const locale of ['ja', 'fr']) {
+          assert.ok(saved.locales[locale].manifestRefreshedAt);
+          assert.equal(Object.keys(saved.locales[locale].pages).length, fixturePageCount);
+        }
+      });
+    assert.equal(failed.status, 1);
+    assert.match(failed.stderr, /ENOENT/);
+    assert.doesNotMatch(failed.stdout, /manifest refreshed/);
+    assert.equal(failed.preservedManifest, true);
+    assert.equal(failed.requests.length, 0);
+  });
+
+  test('placeholder-only output cannot replace a sentence around a protected term', async () => {
+    const google = await translationRequestFixture('only-placeholders', 'Review the FAQ');
+    assert.equal(google.status, 0, google.stderr);
+    assert.ok(google.output.includes('display-name: "Review the FAQ"'));
+    assert.deepEqual(JSON.parse(google.requests.at(-1)), ['Review the']);
+    const connector = await translationRequestFixture('only-placeholders', 'API or SDK');
+    assert.equal(connector.status, 0, connector.stderr);
+    assert.ok(connector.output.includes('display-name: "API/SDK"'));
+    const edge = await translationRequestFixture('edge-only-placeholders', 'Review the FAQ');
+    assert.equal(edge.status, 1);
+    assert.match(edge.stderr, /dropped prose/);
+    assert.equal(edge.output, null);
+  });
 
   test('multiple placeholder repairs finish in order without overlapping provider requests', async () => {
     const body = 'First SDK  and API  again\nSecond API\n';
@@ -267,6 +311,33 @@ describe("translation generation", { concurrency: Math.min(4, availableParalleli
     assert.doesNotMatch(result.recoveredPage, /\[\[\[(?:ph|attr)\d+\]\]\]/);
   });
 
+  test('regeneration carries old localized bookmarks to the matching shared heading', async () => {
+    const marker = '<span data-sixmm-canonical-anchor="setup" aria-hidden="true"></span>';
+    const alias = '<span id="古い見出し" data-sixmm-anchor-target="setup" aria-hidden="true"></span>';
+    const body = marker + '\n\n## Setup\n';
+    await translationRequestFixture('normal', 'Example', undefined, [], 'present', body,
+      async ({ root, runGenerator }) => {
+        const source = path.join(root, 'fern/docs/pages/page-0.mdx');
+        const file = path.join(root, 'fern/translations/ja/docs/pages/page-0.mdx');
+        const seed = await readFile(source, 'utf8');
+        await writeFile(file, alias + '\n\n' + marker + '\n\n## 設定\n');
+        for (const text of ['First update', 'Second update']) {
+          await writeFile(source, seed + '\n' + text + '\n');
+          const result = await runGenerator(['--locales=ja']);
+          assert.equal(result.status, 0, result.stderr);
+          const updated = await readFile(file, 'utf8');
+          assert.equal(updated.split(alias).length, 2);
+          assert.ok(updated.includes(alias + '\n\n' + marker));
+        }
+        const previous = await readFile(file, 'utf8');
+        await writeFile(source, seed.replace('anchor="setup"', 'anchor="removed"'));
+        const result = await runGenerator(['--locales=ja']);
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /Invalid legacy alias target.*setup/);
+        assert.equal(await readFile(file, 'utf8'), previous);
+      });
+  });
+
   test('localizes only unprefixed page links and keeps fragments, queries and static paths', async () => {
     const body = [
       '<Card href="/sdk?a=1#use" src="/assets/test.png">Example</Card>',
@@ -282,14 +353,18 @@ describe("translation generation", { concurrency: Math.min(4, availableParalleli
     assert.ok(result.recoveredPage?.endsWith(expected), result.recoveredPage);
   });
 
-  for (const state of ['source-missing', 'source-directory']) {
+  for (const [state, error] of [
+    ['source-missing', /ENOENT/],
+    ['source-directory', /EISDIR/],
+    ['source-empty', /Empty translation source: docs\/pages\/page-2\.mdx/],
+  ]) {
     test(`${state} stops full generation before translation requests or writes`, async () => {
       const result = await translationRequestFixture('normal', 'Example', undefined, [], state);
       assert.equal(result.status, 1, result.stderr);
       assert.equal(result.requests.length, 0);
       assert.equal(result.output, null);
       assert.equal(result.preservedManifest, true);
-      assert.match(result.stderr, state === 'source-missing' ? /ENOENT/ : /EISDIR/);
+      assert.match(result.stderr, error);
     });
   }
   test('labels-only generation does not require article sources', async () => {
@@ -354,6 +429,30 @@ describe("translation generation", { concurrency: Math.min(4, availableParalleli
     });
   }
 
+  test('empty translations cannot advance the manifest or count as a cache hit', async () => {
+    await translationRequestFixture('normal', 'Example', undefined, [], 'present', undefined,
+      async ({ root, runGenerator, result }) => {
+        assert.equal(result.status, 0, result.stderr);
+        const base = path.join(root, 'fern/translations');
+        const manifest = path.join(base, '.translation-manifest.json');
+        const overlay = path.join(base, 'ja/docs.yml');
+        const page = path.join(base, 'ja/docs/pages/page-0.mdx');
+        const before = await readFile(manifest, 'utf8');
+        await writeFile(page, '');
+        const refresh = await runGenerator(['--locales=ja', '--refresh-manifest']);
+        assert.equal(refresh.status, 1);
+        assert.match(refresh.stderr, /empty translation.*page-0\.mdx/i);
+        assert.equal(await readFile(manifest, 'utf8'), before);
+
+        await writeFile(overlay, '');
+        const repair = await runGenerator(['--locales=ja']);
+        assert.equal(repair.status, 0, repair.stderr);
+        assert.ok(repair.stdout.includes(`1 generated, ${fixturePageCount - 1} unchanged`));
+        assert.match(await readFile(page, 'utf8'), /canonical-url: .*page-0/);
+        assert.match(await readFile(overlay, 'utf8'), /display-name: "Example"/);
+      });
+  });
+
   test('a later cache error preserves earlier repairs and stops subsequent ones', async () => {
     await translationRequestFixture('normal', 'Example', undefined, [], 'present', undefined,
       async ({ root, runGenerator, result }) => {
@@ -395,12 +494,14 @@ describe("translation generation", { concurrency: Math.min(4, availableParalleli
           return calls.at(-1);
         }
 
+        const page = path.join(root, 'fern/docs/pages/page-0.mdx');
+        const article = (await readFile(page, 'utf8')).replaceAll('\n', '\r\n');
+        await writeFile(page, article);
         await run(1);
         assert.equal(await readFile(overlayPath, 'utf8'), reviewedOverlay);
         assert.equal(await readFile(manifestPath, 'utf8'), originalManifest);
 
-        const page = path.join(root, 'fern/docs/pages/page-0.mdx');
-        const article = await readFile(page, 'utf8');
+        // Only the actual edit below should invalidate the reviewed page.
         await writeFile(page, article.replace('Example content.', 'Updated page content.'));
         assert.ok((await run(2)).includes('Updated page content.'));
         assert.equal(await readFile(overlayPath, 'utf8'), reviewedOverlay);
@@ -524,6 +625,26 @@ describe("translation generation", { concurrency: Math.min(4, availableParalleli
       }
     });
   }
+});
+
+test('navigation overlay labels must match the source structure at every level', async () => {
+  const { navigationOverlayError } = await import('./documentation-pages.mjs');
+  const base = {
+    tabs: { home: { 'display-name': 'Home' } },
+    navigation: [{ tab: 'home', layout: [{ section: 'Start', contents: [{ page: 'Guide', path: 'guide.mdx' }] }] }],
+  };
+  const overlay = structuredClone(base);
+  const section = overlay.navigation[0].layout[0];
+  section.contents[0] = { page: '手引き' };
+  assert.equal(navigationOverlayError(base, overlay), undefined);
+  for (const entry of [null, {}, { page: 1 }, { page: '  ' }]) {
+    section.contents[0] = entry;
+    assert.match(navigationOverlayError(base, overlay), /guide\.mdx/);
+  }
+  section.contents = [];
+  assert.match(navigationOverlayError(base, overlay), /Start/);
+  overlay.navigation[0].tab = 'unknown';
+  assert.match(navigationOverlayError(base, overlay), /tab/);
 });
 
 test('manual navigation refresh validates labels without translating or accepting stale articles', async () => {

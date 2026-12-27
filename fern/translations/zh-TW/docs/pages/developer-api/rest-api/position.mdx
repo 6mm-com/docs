@@ -1,13 +1,13 @@
 ---
 title: "倉位"
-description: "利用 6MM 部位端點查詢未開放部位、保證金細節、槓桿、未實現損益及部位相關操作。"
+description: "透過 6MM 倉位端點查詢未平倉部位、保證金明細、槓桿倍數、未實現損益及倉位相關操作。"
 slug: developer-api/rest-api/position
 canonical-url: https://docs.6mm.com/zh-TW/developer-api/rest-api/position
 ---
 
 > **註解**
 >
-> 倉位端點需要交易許可。
+> 倉位端點需要交易權限。
 
 <span id="set-leverage" data-sixmm-canonical-anchor="set-leverage" aria-hidden="true"></span>
 
@@ -29,15 +29,17 @@ Content-Type: application/json
 
 回應欄位：
 
-| 場地       | 類型   | 描述 |
+| 欄位 | 類型 | 描述 |
 | ----------- | ------ | ----------- |
-| `symbol`    | string | 象徵      |
+| `symbol` | string | 交易對 |
 | `leverage`  | int32  | 槓桿    |
 | `timestamp` | int64  | 時間戳記   |
 
+<span id="設定邊際模式" data-sixmm-anchor-target="set-margin-mode" aria-hidden="true"></span>
+
 <span id="set-margin-mode" data-sixmm-canonical-anchor="set-margin-mode" aria-hidden="true"></span>
 
-## 設定邊際模式
+## 設定保證金模式
 
 ```http
 POST /v1/private/position/margin-mode
@@ -53,7 +55,7 @@ Content-Type: application/json
 }
 ```
 
-`marginMode`： `1` 十字架， `2` 孤立。
+`marginMode`：`1` 全倉，`2` 逐倉。
 
 <span id="position-settings" data-sixmm-canonical-anchor="position-settings" aria-hidden="true"></span>
 
@@ -65,15 +67,17 @@ GET /v1/private/position/settings?symbol=BTCUSDT
 
 回應欄位：
 
-| 場地        | 類型   | 描述             |
+| 欄位 | 類型 | 描述 |
 | ------------ | ------ | ----------------------- |
-| `symbol`     | string | 象徵                  |
-| `marginMode` | int32  | `1` 十字架， `2` 孤立 |
+| `symbol` | string | 交易對 |
+| `marginMode` | int32  | `1` 全倉，`2` 逐倉   |
 | `leverage`   | int32  | 槓桿                |
+
+<span id="現任職務" data-sixmm-anchor-target="current-positions" aria-hidden="true"></span>
 
 <span id="current-positions" data-sixmm-canonical-anchor="current-positions" aria-hidden="true"></span>
 
-## 現任職務
+## 目前持倉
 
 ```http
 GET /v1/private/position/positions?symbol=BTCUSDT
@@ -81,26 +85,26 @@ GET /v1/private/position/positions?symbol=BTCUSDT
 
 請求參數：
 
-| 參數 | 類型   | 必修 | 描述 |
+| 參數 | 類型 | 必填 | 描述 |
 | --------- | ------ | -------- | ----------- |
-| `symbol`  | string | 不       | 象徵      |
+| `symbol` | string | 否 | 交易對 |
 
 回應欄位：
 
-| 場地                         | 類型   | 描述                |
+| 欄位 | 類型 | 描述 |
 | ----------------------------- | ------ | -------------------------- |
-| `positions[].symbol`          | string | 象徵                     |
-| `positions[].marginMode`      | string | 邊際模式                |
-| `positions[].positionSide`    | string | 倉位側              |
+| `positions[].symbol` | string | 交易對 |
+| `positions[].marginMode`      | string | 保證金模式               |
+| `positions[].positionSide` | string | 持倉方向 |
 | `positions[].leverage`        | int32  | 槓桿                   |
-| `positions[].quantity`        | string | 倉位量          |
-| `positions[].entryPrice`      | string | 入場價格                |
+| `positions[].quantity` | string | 持倉數量 |
+| `positions[].entryPrice` | string | 開倉均價 |
 | `positions[].breakEvenPrice`  | string | 損益平衡價格           |
-| `positions[].liqPrice`        | string | 清算價格          |
-| `positions[].marginRatio`     | string | 利潤率               |
-| `positions[].unrealizedPnl`   | string | 未實現的PnL             |
-| `positions[].roe`             | string | 股東權益報酬率           |
-| `positions[].nextFundingFee`  | string | 預計下一筆資金 |
+| `positions[].liqPrice` | string | 強制平倉價格 |
+| `positions[].marginRatio`     | string | 保證金率              |
+| `positions[].unrealizedPnl` | string | 未實現損益 |
+| `positions[].roe` | string | 收益率（ROE） |
+| `positions[].nextFundingFee` | string | 預估下次資金費 |
 | `positions[].fundingFeeAccum` | string | 累積資金費    |
 | `positions[].tpPrice`         | string | 獲利了結價格          |
 | `positions[].slPrice`         | string | 停損價格            |
@@ -115,44 +119,44 @@ GET /v1/private/position/history?symbol=BTCUSDT&page=1&pageSize=20
 
 請求參數：
 
-| 參數   | 類型   | 必修 | 描述                  |
+| 參數 | 類型 | 必填 | 描述 |
 | ----------- | ------ | -------- | ---------------------------- |
-| `symbol`    | string | 不       | 象徵                       |
-| `side`      | string | 不       | `long` / `short`             |
-| `startTime` | int64  | 不       | 開賽時間                   |
-| `endTime`   | int64  | 不       | 終結時間                     |
-| `page`      | int64  | 不       | 頁碼，預設 `1`     |
-| `pageSize`  | int64  | 不       | 每頁項目數，預設 `20` |
+| `symbol` | string | 否 | 交易對 |
+| `side`      | string | 否       | `long` / `short`             |
+| `startTime` | int64 | 否 | 開始時間 |
+| `endTime` | int64 | 否 | 結束時間 |
+| `page`      | int64  | 否       | 頁碼，預設 `1`     |
+| `pageSize`  | int64  | 否       | 每頁項目數，預設 `20` |
 
 回應欄位：
 
-| 場地                    | 類型   | 描述               |
+| 欄位 | 類型 | 描述 |
 | ------------------------ | ------ | ------------------------- |
-| `list[].symbol`          | string | 象徵                    |
-| `list[].positionSide`    | string | 倉位側             |
+| `list[].symbol` | string | 交易對 |
+| `list[].positionSide` | string | 持倉方向 |
 | `list[].leverage`        | int32  | 槓桿                  |
 | `list[].maxQuantity`     | string | 最大倉位量 |
-| `list[].entryPrice`      | string | 入場價格               |
-| `list[].closePrice`      | string | 收盤價               |
-| `list[].pnl`             | string | 實現的PnL              |
-| `list[].roe`             | string | 股東權益報酬率          |
-| `list[].marginMode`      | string | 邊際模式               |
-| `list[].triggerMode`     | int32  | 關閉觸發模式        |
+| `list[].entryPrice` | string | 開倉均價 |
+| `list[].closePrice` | string | 平倉均價 |
+| `list[].pnl` | string | 已實現損益 |
+| `list[].roe` | string | 收益率（ROE） |
+| `list[].marginMode`      | string | 保證金模式              |
+| `list[].triggerMode` | int32 | 平倉觸發方式 |
 | `list[].fundingFeeAccum` | string | 累積資金費   |
-| `list[].openedAt`        | int64  | 開放時間                 |
-| `list[].closedAt`        | int64  | 收工時間                |
+| `list[].openedAt` | int64 | 開倉時間 |
+| `list[].closedAt` | int64 | 平倉時間 |
 | `total`                  | int64  | 總計數               |
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 
 ## 相關文件
 
-- [保證金規則]（/trading/margin-rules）
-- 【槓桿機制】（/trading/leverage-mechanics）
-- [風險與清算]（/trading/risk-and-liquidations）
-- [私人用戶通道]（/developer-api/websocket/private-user-channel）
+- [保證金規則](/zh-TW/trading/margin-rules)
+- [槓桿機制](/zh-TW/trading/leverage-mechanics)
+- [風險與清算](/zh-TW/trading/risk-and-liquidations)
+- [私人用戶通道](/zh-TW/developer-api/websocket/private-user-channel)
 {/* sixmm-localized-link-repair:start */}
-<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" aria-hidden="true"></span>
+<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" data-sixmm-related-locales="zh-TW pt-BR es-ES ar" data-sixmm-related-fallback="related-documentation" aria-hidden="true"></span>
 
 ## 相關頁面
 

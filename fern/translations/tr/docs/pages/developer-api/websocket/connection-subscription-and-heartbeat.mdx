@@ -5,7 +5,7 @@ slug: developer-api/websocket/connection-subscription-and-heartbeat
 canonical-url: https://docs.6mm.com/tr/developer-api/websocket/connection-subscription-and-heartbeat
 ---
 
-Piyasa verileri ve özel kullanıcı durumu güncellemeleri için WebSocket akışlarını kullanın; bu güncellemeler anket olmadan güncel kalmalıdır.
+Düzenli sorgulama yapmadan piyasa verilerini ve kullanıcıya özel durum güncellemelerini güncel tutmak için WebSocket akışlarını kullanın.
 
 <span id="connection-url" data-sixmm-canonical-anchor="connection-url" aria-hidden="true"></span>
 
@@ -56,7 +56,7 @@ Başarılı abonelik onayı:
 
 ## Mesaj zarfı
 
-Kamu baskıları tutarlı bir zafı kullanır:
+Herkese açık kanallardan gönderilen mesajlar aynı dış yapıyı kullanır:
 
 ```json
 {
@@ -72,9 +72,9 @@ Kamu baskıları tutarlı bir zafı kullanır:
 ## Operasyonel öneriler
 
 - Her abonelik, abonelikten çıkarma ve ping talebi için benzersiz bir istemci tarafı `id` oluşturun.
-- Yeniden bağlantı kurmayı yeni bir oturum olarak ele alın ve gerekli konulara yeniden abone olun.
+- Her yeniden bağlantıyı yeni bir oturum olarak ele alın ve gerekli herkese açık piyasa verisi konularına elle yeniden abone olun.
 - Geri gönderilen `topic` hizmetinizin beklediği kanalla eşleşip eşleşmediğini doğrulayın.
-- Özel sipariş veya hesap olayları olduğunda mesaj işleme idempotent kalın.
+- Özel emir veya hesap olaylarında mesaj işlemenin idempotent olmasını sağlayın.
 - Bağlantı durumu değişikliklerini, abonelik onaylarını ve anormal bağlantı kesilmelerini kaydet.
 
 <span id="reconnect-workflow" data-sixmm-canonical-anchor="reconnect-workflow" aria-hidden="true"></span>
@@ -83,20 +83,22 @@ Kamu baskıları tutarlı bir zafı kullanır:
 
 1. Önceki soketi kapatın veya atın ve yeni bir bağlantı oluşturun.
 2. Geçerli bir listenKey veya erişim tokenı ile özel akışları yeniden doğrulayın.
-3. Gerekli her konuya yeniden abone olun ve başarılı teşekkürleri bekleyin.
-4. Yerel sipariş defteri durumunu yeni, ardından kademeli güncellemeler uygulamadan önce yeni bir anlık görüntüyle değiştirin.
-5. Açık emirleri, pozisyonları ve bakiyeleri REST özel etkinliklerin kaçırıldığı durumlarda uzlaştırın.
+3. Herkese açık piyasa verileri için gerekli tüm konulara elle yeniden abone olun ve her aboneliğin başarılı olduğuna dair onay bekleyin.
+4. Artımlı güncellemeleri uygulamadan önce yerel emir defterinin durumunu yeni bir anlık görüntüyle değiştirin.
+5. Özel olayların gözden kaçmış olma ihtimali varsa açık emirleri, pozisyonları ve bakiyeleri REST üzerinden karşılaştırın.
 
 Yeniden bağlantı girişimleri için jitter ile sınırlı üstel geri çekilme kullanın. Sürekli yeniden bağlanan bir istemci, görünürlük olmadan süresiz tekrar denemek yerine operatörleri uyarmalıdır.
 
+<span id="kalp-atışı-ve-bayat-bağlantılar" data-sixmm-anchor-target="heartbeat-and-stale-connections" aria-hidden="true"></span>
+
 <span id="heartbeat-and-stale-connections" data-sixmm-canonical-anchor="heartbeat-and-stale-connections" aria-hidden="true"></span>
 
-## Kalp atışı ve bayat bağlantılar
+## Heartbeat ve geçersiz bağlantılar
 
 - En son gelen mesajı ve başarılı ping onayını takip edin.
-- Üretim ortamı için onaylanan kalp atış aralığı ve boşta eşik değerini kullanın.
-- Yapılandırma eşiği aşıldığında, TCP soketi hala açık görünse bile, bağlantıyı bayat olarak kabul edin.
-- Eski bir soketten abonelikleri tekrar kullanmayın; Her yeniden bağlantıdan sonra açıkça yeniden abone ol.
+- Üretim ortamı için onaylanmış heartbeat aralığını ve boşta kalma süresi eşiğini kullanın.
+- Yapılandırılan eşik aşıldığında, TCP soketi hâlâ açık görünse bile bağlantıyı geçersiz kabul edin.
+- Önceki bağlantının aboneliklerini yeniden kullanmayın. Kimlik doğrulaması başarılı olduğunda sunucu bağlantıyı otomatik olarak mevcut kullanıcının özel kanalına abone eder. Bu kanala elle abone olmanız gerekmez.
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 

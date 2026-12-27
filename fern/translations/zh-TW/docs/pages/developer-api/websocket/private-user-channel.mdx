@@ -27,9 +27,11 @@ POST /v1/private/user/listen-key
 
 `listenKey` 預設有效期為60分鐘。建議每30分鐘續訂一次。
 
+<span id="續約" data-sixmm-anchor-target="renew" aria-hidden="true"></span>
+
 <span id="renew" data-sixmm-canonical-anchor="renew" aria-hidden="true"></span>
 
-## 續約
+## 續期
 
 ```http
 PUT /v1/private/user/listen-key
@@ -67,7 +69,7 @@ wss://ws.6mm.com/ws?listenKey=YOUR_LISTEN_KEY
 wss://ws.6mm.com/ws?token=YOUR_ACCESS_TOKEN
 ```
 
-認證成功後，伺服器會自動訂閱目前使用者的私人通道連線。不需要手動訂閱。
+認證成功後，伺服器會自動為此連線訂閱目前使用者的私人通道。不需要手動訂閱。
 
 成功認證確認：
 
@@ -75,13 +77,15 @@ wss://ws.6mm.com/ws?token=YOUR_ACCESS_TOKEN
 { "event": "auth", "success": true, "data": "1188041528" }
 ```
 
+<span id="常見的私人活動" data-sixmm-anchor-target="common-private-events" aria-hidden="true"></span>
+
 <span id="common-private-events" data-sixmm-canonical-anchor="common-private-events" aria-hidden="true"></span>
 
-## 常見的私人活動
+## 常見私有事件
 
-| 活動                | 描述                                                                   |
+| 事件 | 描述 |
 | -------------------- | ----------------------------------------------------------------------------- |
-| `ORDER_TRADE_UPDATE` | 訂單狀態變更，包括新訂單、變更、交易及取消 |
+| `ORDER_TRADE_UPDATE` | 訂單狀態更新，包括新增、修改、成交和取消 |
 | `ACCOUNT_UPDATE`     | 帳戶餘額與持倉變動                                          |
 
 私人推送訊息包裝器：
@@ -96,29 +100,33 @@ wss://ws.6mm.com/ws?token=YOUR_ACCESS_TOKEN
 }
 ```
 
-REST 查詢端點與 WebSocket 私有串流使用不同的結構結構。用戶端應獨立解析每個結構，且不應假設欄位名稱相同。
+REST 查詢和 WebSocket 私有推送各有獨立的資料結構。用戶端應分別解析，請勿假設欄位名稱完全相同。
+
+<span id="共同差異" data-sixmm-anchor-target="common-differences" aria-hidden="true"></span>
 
 <span id="common-differences" data-sixmm-canonical-anchor="common-differences" aria-hidden="true"></span>
 
-## 共同差異
+## 常見欄位差異
 
-| 領域         | REST 場     | WebSocket 場                                             |
+| 項目 | REST 欄位 | WebSocket 欄位 |
 | -------------- | -------------- | ----------------------------------------------------------- |
-| 修會狀態   | `status`       | `orderStatus`                                               |
+| 訂單狀態 | `status` | `orderStatus` |
 | 凍結餘額 | `frozenMargin` | `frozenBalance`                                             |
-| 邊際模式    | `marginMode`   | `marginMode`，以一串字節的形式回歸於倉位與流中 |
+| 保證金模式 | `marginMode` | `marginMode`，在倉位資料與推送訊息中以字串回傳 |
+
+<span id="復原與和解" data-sixmm-anchor-target="recovery-and-reconciliation" aria-hidden="true"></span>
 
 <span id="recovery-and-reconciliation" data-sixmm-canonical-anchor="recovery-and-reconciliation" aria-hidden="true"></span>
 
-## 復原與和解
+## 復原與對帳
 
-- 在 listenKey 到期前續約，若續期失敗則重新建立新。
-- 重新連接、重新認證，並將新套接字視為新的事件會話。
-- 在更改合作夥伴餘額或訂單紀錄前，先進行重複事件。
-- 若事件可能未被漏接，請查詢 [orders]（/developer-api/rest-api/order）、[positions]（/developer-api/rest-api/position）、以及[account state]（/developer-api/rest-api/user-and-account） 透過 REST查詢。
-- 請依照[連線與心跳指南]（/developer-api/websocket/connection-subscription-and-heartbeat）進行重試及連線過期處理。
+- 在 listenKey 到期前續期。若續期失敗，請建立新的 listenKey。
+- 重新連線後再次驗證身分，並將新連線視為新的事件工作階段。
+- 更新合作夥伴的餘額或訂單紀錄前，請先排除重複事件。
+- 若可能漏接事件，請透過 REST 查詢[訂單](/zh-TW/developer-api/rest-api/order)、[倉位](/zh-TW/developer-api/rest-api/position)和[帳戶狀態](/zh-TW/developer-api/rest-api/user-and-account)以完成對帳。
+- 請依照[連線與心跳指南](/zh-TW/developer-api/websocket/connection-subscription-and-heartbeat)進行重試及連線過期處理。
 {/* sixmm-localized-link-repair:start */}
-<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" aria-hidden="true"></span>
+<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" data-sixmm-related-locales="zh-TW pt-BR" data-sixmm-related-fallback="recovery-and-reconciliation" aria-hidden="true"></span>
 
 ## 相關頁面
 

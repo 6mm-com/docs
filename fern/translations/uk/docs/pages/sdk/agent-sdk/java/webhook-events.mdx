@@ -15,8 +15,8 @@ canonical-url: https://docs.6mm.com/uk/sdk/agent-sdk/java/webhook-events
 
 | `event` | Сенс | `targetStatus` / ключ дедуплікації |
 | --- | --- | --- |
-| `transfer.completed` | Стан терміналу переказу, включаючи оновлення початкового замовлення після сторнування; не обов'язково успішно | `SUCCESS` / `FAILED` / `REVERSED`; `orderType:orderId:targetStatus` |
-| `reverse.completed` | Термінальний стан сторнованого замовлення | `SUCCESS` / `FAILED`; `orderType:orderId:targetStatus` |
+| `transfer.completed` | Кінцевий стан переказу, зокрема оновлення початкового ордера після сторнування. Не обов’язково означає успіх | `SUCCESS` / `FAILED` / `REVERSED`; `orderType:orderId:targetStatus` |
+| `reverse.completed` | Кінцевий стан ордера на сторнування | `SUCCESS` / `FAILED`; `orderType:orderId:targetStatus` |
 | `transfer.dead` | Остаточний стан замовлення коштів залишається непідтвердженим після повторних спроб і потребує ручної звірки; не підтверджена помилка | `DEAD`; `orderType:orderId:targetStatus` |
 | `liquidation.warning` | Попередження про ризик ліквідації, без полів термінального стану замовлення | `liquidation.warning:notificationId` |
 
@@ -38,7 +38,7 @@ canonical-url: https://docs.6mm.com/uk/sdk/agent-sdk/java/webhook-events
 | `eventType` | `FIRST`: перше попередження в поточному епізоді; `UPGRADE`: нормальний ризик підвищено до високого ризику в цьому епізоді; `REMINDER`: ще одне нагадування про постійний ризик. |
 | `severity` | `NORMAL` / `HIGH`. `FIRST` вже може бути `HIGH`; `UPGRADE` це `HIGH`; `REMINDER` може бути `NORMAL` або `HIGH`. |
 | `occurredAt` | JSON номер; Unix мілісекунди, коли було викликано попередження, а не коли надійшла доставка HTTP. |
-| `object` | `type=CROSS`: міжмаржинальний рахунок із порожніми рядками для `symbol`, `side` і `positionId`. `ISOLATED`: ізольована маржинальна позиція, що містить відповідний контракт, сторону та ідентифікатор позиції. |
+| `object` | `type=CROSS`: рахунок із крос-маржею із порожніми рядками для `symbol`, `side` і `positionId`. `ISOLATED`: ізольована маржинальна позиція, що містить відповідний контракт, сторону та ідентифікатор позиції. |
 | `episode` | рядок; поточний епізод попередження. `FIRST` не означає перше в історії попередження користувача. |
 | `stateVersion` / `configVersion` | рядки; вихідний стан / версія конфігурації. Не відхиляйте самостійно сповіщення на основі цих полів. |
 | `riskRatio` / `minLargePositionValue` / `liquidationHighRiskThreshold` | Десяткові рядки для коефіцієнта ризику, нормального порогового значення попередження та високого порогового значення. Зберігайте точність; upstream обчислює порогові правила. |

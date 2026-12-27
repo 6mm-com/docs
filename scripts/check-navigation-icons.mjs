@@ -45,7 +45,7 @@ export function inspectNavigationIcons(navigation) {
     function visit(nodes, parent) {
       for (const node of nodes) {
         const section = node.section ? `${parent} / ${node.section}` : parent;
-        if (node.page) {
+        if (Object.hasOwn(node, "page")) {
           pageCount++;
           const label = `${section} / ${node.page}`;
           // Families and weights do not distinguish repeated glyphs.

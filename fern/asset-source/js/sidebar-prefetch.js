@@ -3,7 +3,6 @@ function createSidebarPrefetch() {
   var earlyPrefetchSelector = 'a[data-astro-prefetch="viewport"], a[data-astro-prefetch="load"]';
 
   function tunePrefetchLink(link) {
-    // Fern scans the static sidebar before the afterInteractive script runs.
     // Leave React-owned links to the existing post-hydration bridge.
     if (!link.closest("astro-island")) link.setAttribute("data-astro-prefetch", "hover");
   }
@@ -47,5 +46,26 @@ function createSidebarPrefetch() {
     });
   }
 
-  return { tuneStaticSidebarPrefetch, tuneAddedSidebarLinks };
+  // Fern registers viewport links before the next animation frame. Both
+  // portals mount outside SSR islands, sometimes before their content arrives.
+  function tunePortalPrefetch(record) {
+    if (record.target === document.body) {
+      record.addedNodes.forEach(function (node) {
+        if (node.nodeType !== 1 || !node.hasAttribute("data-radix-popper-content-wrapper")) return;
+        node.querySelectorAll('.fern-language-dropdown-content a.fern-language-dropdown-item[data-astro-prefetch="viewport"]')
+          .forEach(tunePrefetchLink);
+      });
+      return;
+    }
+    var parent = record.target.parentElement;
+    if (record.target.id !== "fern-sidebar" && (!parent || parent.id !== "fern-mobile-menu-portal")) return;
+    var area = document.getElementById("fern-sidebar-mobile-scroll-area");
+    if (!area || !area.closest("#fern-mobile-menu-portal")) return;
+    // Scope the scan to a newly inserted mobile scroll area, never the desktop sidebar.
+    if (Array.prototype.some.call(record.addedNodes, function (node) { return node.contains(area); })) {
+      area.querySelectorAll('a.fern-sidebar-link[data-astro-prefetch="viewport"]').forEach(tunePrefetchLink);
+    }
+  }
+
+  return { tuneStaticSidebarPrefetch, tuneAddedSidebarLinks, tunePortalPrefetch };
 }

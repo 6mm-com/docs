@@ -206,7 +206,7 @@ SDK 예외는 두 가지 범주로 나뉩니다.
 | 예외 | 대본 | 권장 취급 |
 | --- | --- | --- |
 | `AgentApiException` | HTTP 상태가 2xx가 아니거나 에이전트 응답 `code != 0` | `getHttpStatus()`, `getCode()`, `getResponseBody()`를 읽고 비즈니스/API 실패로 처리합니다. |
-| `AgentSdkException` | 네트워크, 직렬화, 구성 또는 서명 실패 | 이를 기록하고 시스템 예외로 처리합니다. |
+| `AgentSdkException` | 네트워크, 직렬화, 구성 또는 서명 실패 | 예외 세부 정보 없이 고정된 오류 메시지를 로그에 기록하고 시스템 예외로 처리합니다. |
 
 예:
 
@@ -220,11 +220,11 @@ try {
     // Update the local order according to resp.orderStatus.
 } catch (AgentApiException e) {
     // Business rejection or HTTP error.
-    log.warn("6mm agent api rejected request, httpStatus={}, code={}, body={}",
-            e.getHttpStatus(), e.getCode(), e.getResponseBody());
+    log.warn("6mm agent api rejected request, httpStatus={}, code={}",
+            e.getHttpStatus(), e.getCode());
 } catch (AgentSdkException e) {
     // Local SDK error or network error.
-    log.error("6mm agent sdk request failed", e);
+    log.error("6mm agent sdk request failed");
 }
 ```
 

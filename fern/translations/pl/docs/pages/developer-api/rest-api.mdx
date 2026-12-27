@@ -33,13 +33,13 @@ O ile nie zakreślono inaczej, następujące punkty końcowe mogą używać znak
 | Punkt końcowy                 | Metoda | Ścieżka                                      | Pozwolenie   | Opis                                 |
 | ------------------------ | ------ | ----------------------------------------- | ------------ | ------------------------------------------- |
 | Informacje o użytkowniku                | GET    | `/v1/private/user/info`                   | Przeczytaj         | Zapytaj aktualny profil użytkownika                  |
-| Zasoby użytkownika              | GET    | `/v1/private/user/asset`                  | Przeczytaj         | Zapytaj saldo portfela i wykorzystanie marży       |
+| Aktywa użytkownika              | GET    | `/v1/private/user/asset`                  | Przeczytaj         | Zapytaj saldo portfela i wykorzystanie marży       |
 | Stwórz listenKey         | POST   | `/v1/private/user/listen-key`             | Przeczytaj         | Stwórz prywatny klucz uwierzytelniający WebSocket |
 | Odnowić listenKey          | PUT    | `/v1/private/user/listen-key`             | Przeczytaj         | Przedłuż listenKey ważność                   |
-| Close listenKey          | DELETE | `/v1/private/user/listen-key`             | Przeczytaj         | Close listenKey                             |
-| Logi zmian konta      | GET    | `/v1/private/user/account-change-log`     | Przeczytaj         | Rejestry przepływu funduszu zapytania                 |
-| Statystyki objętości za 30 dni | GET    | `/v1/private/user/volume-stats`           | Przeczytaj         | Zapytanie o najnowszy 30-dniowy wolumen handlu i opłaty |
-| Historia balansu          | GET    | `/v1/private/user/balance-history`        | Przeczytaj         | Historia bilansu zapytań                       |
+| Zamknij listenKey          | DELETE | `/v1/private/user/listen-key`             | Przeczytaj         | Zamknij listenKey                             |
+| Historia operacji na koncie      | GET    | `/v1/private/user/account-change-log`     | Przeczytaj         | Rejestry przepływu funduszu zapytania                 |
+| Statystyki wolumenu obrotu za 30 dni | GET    | `/v1/private/user/volume-stats`           | Przeczytaj         | Zapytanie o najnowszy 30-dniowy wolumen handlu i opłaty |
+| Historia salda          | GET    | `/v1/private/user/balance-history`        | Przeczytaj         | Pobierz historię salda                       |
 | Przegląd handlu           | GET    | `/v1/private/user/trade-overview`         | Przeczytaj         | Zapytanie PnL, wolumen i trend aktywów          |
 | Podsumowanie przeglądu zasobów   | GET    | `/v1/private/user/asset/overview/summary` | Przeczytaj         | Metryki podsumowania zapytywania zasobów                 |
 | Przegląd trendów aktywów     | GET    | `/v1/private/user/asset/overview/trend`   | Przeczytaj         | Trend zapytywania zasobów                           |
@@ -61,52 +61,56 @@ API Key endpointów zarządzania akceptuje tylko JWT.
 | Usuń API Key      | POST   | `/v1/private/user/api-key/delete`     | Usuń określony API Key                          |
 | Usuń wszystkie API Keys | POST   | `/v1/private/user/api-key/delete-all` | Usuń wszystkie API klucze obecnego użytkownika             |
 
+<span id="punkty-końcowe-zamówień" data-sixmm-anchor-target="order-endpoints" aria-hidden="true"></span>
+
 <span id="order-endpoints" data-sixmm-canonical-anchor="order-endpoints" aria-hidden="true"></span>
 
-## Punkty końcowe zamówień
+## Punkty końcowe zleceń
 
-Punkty końcowe zamawiania wymagają zgody na handel.
+Punkty końcowe zleceń wymagają uprawnień do handlu.
 
 | Punkt końcowy                    | Metoda | Ścieżka                                  | Opis                                                       |
 | --------------------------- | ------ | ------------------------------------- | ----------------------------------------------------------------- |
-| Zapytanie pojedynczego porządku          | GET    | `/v1/private/order`                   | Dokładne zapytanie przez `symbol + orderId/clientOrderId`                   |
-| Kolejność miejsca                 | POST   | `/v1/private/order/place`             | Zlecenie limitowe lub rynkowe                                             |
-| Kolejność warunków miejsca       | POST   | `/v1/private/order/place-condition`   | Stop loss, take profit, trailing stop i inne polecenia stanowe |
-| Kolejność strategii pozycjonuj        | POST   | `/v1/private/order/place-strategy`    | OTO / OCO / OTOCO kolejność strategii                                  |
-| Zamówienia na składanie partii          | POST   | `/v1/private/order/batch-place`       | Złóż kilka zwykłych zamówień                                     |
-| Anuluj zamówienie                | POST   | `/v1/private/order/cancel`            | Anuluj określony porządek normalny                                   |
-| Zmienij porządek                 | POST   | `/v1/private/order/move`              | Zmodyfikuj normalną cenę i ilość zamówień oczekujących                    |
-| Zarządzenia zmian w partiach          | POST   | `/v1/private/order/batch-move`        | Wsadowa modyfikacja normalnych zamówień oczekujących dla tego samego symbolu            |
-| Zamówienia na anulowanie wsadowe         | POST   | `/v1/private/order/batch-cancel`      | Zwykłe zamówienia anulują wsadowo                                        |
-| Anuluj wszystko                  | POST   | `/v1/private/order/batch-cancel-all`  | Zamówienia anulowania wsadowe według typu                                       |
-| Kolejność anulowania warunków      | POST   | `/v1/private/order/cancel-condition`  | Anuluj określony porządek warunku                                |
-| Obecne rozkazy normalne       | GET    | `/v1/private/order/current`           | Zapytaj aktualne normalne zamówienia oczekujące                               |
-| Rozkazy obecnego stanu    | GET    | `/v1/private/order/current-condition` | Zapytaj aktualne niewywołane porządki warunkowe                        |
-| Historyczne porządki normalne    | GET    | `/v1/private/order/history`           | Paginat historyczne porządki normalne                                 |
-| Porządki stanu historycznego | GET    | `/v1/private/order/history-condition` | Paginate porządki stanu historycznego                              |
-| Rekordy handlowe               | GET    | `/v1/private/order/trades`            | Rekordy handlowe Paginate                                            |
-| Szczegóły kolejności strategii       | GET    | `/v1/private/order/strategy`          | Kolejność strategii zapytań i podrzędy                               |
+| Zapytanie o jedno zlecenie | GET    | `/v1/private/order`                   | Dokładne wyszukiwanie na podstawie `symbol + orderId/clientOrderId` |
+| Złożenie zlecenia | POST   | `/v1/private/order/place`             | Zlecenie z limitem ceny lub zlecenie rynkowe |
+| Złożenie zlecenia warunkowego | POST   | `/v1/private/order/place-condition`   | Zlecenia stop loss, take profit, trailing stop i inne zlecenia warunkowe |
+| Złożenie zlecenia strategicznego | POST   | `/v1/private/order/place-strategy`    | Zlecenie strategiczne OTO / OCO / OTOCO |
+| Zbiorcze składanie zleceń | POST   | `/v1/private/order/batch-place`       | Złożenie kilku zwykłych zleceń |
+| Anuluj zlecenie | POST   | `/v1/private/order/cancel`            | Anuluj wskazane zwykłe zlecenie |
+| Zmień zlecenie | POST   | `/v1/private/order/move`              | Zmień cenę i ilość w zwykłym zleceniu oczekującym |
+| Zbiorcza zmiana zleceń | POST   | `/v1/private/order/batch-move`        | Zmień zbiorczo zwykłe zlecenia oczekujące dla tego samego symbolu |
+| Zbiorcze anulowanie zleceń | POST   | `/v1/private/order/batch-cancel`      | Anuluj zbiorczo zwykłe zlecenia |
+| Anuluj wszystko                  | POST   | `/v1/private/order/batch-cancel-all`  | Anuluj zbiorczo zlecenia według typu |
+| Anuluj zlecenie warunkowe | POST   | `/v1/private/order/cancel-condition`  | Anuluj wskazane zlecenie warunkowe |
+| Bieżące zwykłe zlecenia | GET    | `/v1/private/order/current`           | Pobierz bieżące zwykłe zlecenia oczekujące |
+| Bieżące zlecenia warunkowe | GET    | `/v1/private/order/current-condition` | Pobierz bieżące zlecenia warunkowe, które nie zostały jeszcze aktywowane |
+| Historia zwykłych zleceń | GET    | `/v1/private/order/history`           | Pobierz historię zwykłych zleceń z podziałem na strony |
+| Historia zleceń warunkowych | GET    | `/v1/private/order/history-condition` | Pobierz historię zleceń warunkowych z podziałem na strony |
+| Historia transakcji | GET    | `/v1/private/order/trades`            | Pobierz historię transakcji z podziałem na strony |
+| Szczegóły zlecenia strategicznego | GET    | `/v1/private/order/strategy`          | Pobierz zlecenie strategiczne i jego zlecenia podrzędne |
 
 <span id="position-endpoints" data-sixmm-canonical-anchor="position-endpoints" aria-hidden="true"></span>
 
 ## Punkty końcowe pozycji
 
-Punkty końcowe pozycji wymagają zgody na wymianę.
+Punkty końcowe pozycji wymagają uprawnień do handlu.
 
 | Punkt końcowy          | Metoda | Ścieżka                               | Opis                                  |
 | ----------------- | ------ | ---------------------------------- | -------------------------------------------- |
-| Ustaw tryb marginesów   | POST   | `/v1/private/position/margin-mode` | Przełącznik izolowany / margines krzyżowy               |
-| Ustalcie dźwigni      | POST   | `/v1/private/position/leverage`    | Dźwignia symbolu ustaw                          |
-| Ustawienia pozycji | GET    | `/v1/private/position/settings`    | Tryb zapytania dźwigni i marginesów symbolu  |
-| Obecne stanowiska | GET    | `/v1/private/position/positions`   | Pytaj aktualne stanowiska                      |
-| Historia stanowiska  | GET    | `/v1/private/position/history`     | Zapytanie o historyczne stanowiska i rekordy |
+| Ustawianie trybu depozytu zabezpieczającego | POST   | `/v1/private/position/margin-mode` | Przełączanie między depozytem izolowanym a krzyżowym    |
+| Ustalenie dźwigni | POST   | `/v1/private/position/leverage`    | Ustawienie dźwigni dla danego symbolu |
+| Ustawienia pozycji | GET    | `/v1/private/position/settings`    | Pobieranie dźwigni i trybu depozytu zabezpieczającego dla danego symbolu |
+| Bieżące pozycje | GET    | `/v1/private/position/positions`   | Pobieranie bieżących pozycji |
+| Historia pozycji | GET    | `/v1/private/position/history`     | Pobieranie historii pozycji i zapisów ich zamknięcia |
+
+<span id="grupy-końcowe" data-sixmm-anchor-target="endpoint-groups" aria-hidden="true"></span>
 
 <span id="endpoint-groups" data-sixmm-canonical-anchor="endpoint-groups" aria-hidden="true"></span>
 
-## Grupy końcowe
+## Grupy punktów końcowych
 
 - [Publiczne Punkty Końcowe](/pl/developer-api/rest-api/public-endpoints)
 - [Użytkownik i konto](/pl/developer-api/rest-api/user-and-account)
-- [Rozkazy](/pl/developer-api/rest-api/order)
+- [Zlecenia](/pl/developer-api/rest-api/order)
 - [Pozycje](/pl/developer-api/rest-api/position)
 - [Dane rynkowe](/pl/developer-api/rest-api/market-data)

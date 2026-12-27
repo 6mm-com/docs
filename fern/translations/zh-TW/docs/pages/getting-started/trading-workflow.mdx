@@ -1,17 +1,19 @@
 ---
 title: "交易工作流程"
-description: "6MM 支援 U 保證金永續合約，允許用戶交易以穩定幣結算及保證金的永續期貨（例如 USDT）。"
+description: "6MM 支援 U 本位永續合約，使用者可用穩定幣（如 USDT）繳交保證金及進行結算。"
 slug: trading/getting-started/trading-workflow
 canonical-url: https://docs.6mm.com/zh-TW/trading/getting-started/trading-workflow
 ---
 
+<span id="u-邊界永續合約" data-sixmm-anchor-target="u-margined-perpetual-contracts" aria-hidden="true"></span>
+
 <span id="u-margined-perpetual-contracts" data-sixmm-canonical-anchor="u-margined-perpetual-contracts" aria-hidden="true"></span>
 
-## U 邊界永續合約
+## U 本位永續合約
 
-6MM 支援 U 保證金永續合約，允許用戶交易以穩定幣結算及保證金的永續期貨（例如 USDT）。
+6MM 支援 U 本位永續合約，使用者可用穩定幣（如 USDT）繳交保證金及進行結算。
 
-本節說明核心交易流程及在 6MM下注與管理永續合約訂單的關鍵機制。
+本節說明在 6MM 下單及管理永續合約訂單的主要流程與運作方式。
 
 ***
 
@@ -19,10 +21,10 @@ canonical-url: https://docs.6mm.com/zh-TW/trading/getting-started/trading-workfl
 
 ## 合約概述
 
-* 合約類型：U 邊際永續合約
+* 合約類型：U 本位永續合約
 * 結算資產：穩定幣（例如 USDT）
-* 無到期：持倉不會過期，且可無限期持有
-* 標記價格風險控制：用於保證金計算與清算
+* 無到期日：倉位不會到期，可無限期持有
+* 以標記價格控管風險：用於計算保證金及判斷是否強制平倉
 
 ***
 
@@ -44,76 +46,84 @@ canonical-url: https://docs.6mm.com/zh-TW/trading/getting-started/trading-workfl
 
 ## 限價單
 
-* 僅以指定價格或更高價格執行
-* 提供價格控制
-* 可能持續營業，直到報滿或取消
+* 僅以指定價格或更有利的價格成交
+* 可控制成交價格
+* 可能持續掛單，直到成交或取消
+
+<span id="停止命令" data-sixmm-anchor-target="stop-order" aria-hidden="true"></span>
 
 <span id="stop-order" data-sixmm-canonical-anchor="stop-order" aria-hidden="true"></span>
 
-## 停止命令
+## 觸發單
 
-* 當觸發價格達到時，觸發市價或限價單
+* 當市場價格達到觸發價時，觸發市價單或限價單
 * 常用於止損或突破策略
 
 > 訂單可用性可能因交易對及整合模式而異。
 
 ***
 
-提交表示已發送訂單請求；受理、觸發和成交是不同狀態。觸發後的市價單受可用流動性影響；觸發後的限價單還需滿足限價條件，可能保持未成交。
+提交訂單表示已送出下單請求。受理、觸發與成交是不同的狀態。市價單觸發後，能否成交取決於可用流動性。限價單觸發後還須符合限價條件，可能維持未成交狀態。
 
 <span id="leverage-and-margin" data-sixmm-canonical-anchor="leverage-and-margin" aria-hidden="true"></span>
 
 ## 槓桿與保證金
 
-* 槓桿讓用戶能以較少資本控制較大的部位
+* 槓桿讓使用者能以較少資金控制較大的倉位
 * 保證金的計算依據：
   * 倉位大小
-  * 槓桿等級
-  * 馬克·普萊斯
+  * 槓桿倍數
+  * 標記價格
 
 較高的槓桿會增加潛在報酬，但也增加了清算風險。
 
 ***
 
+<span id="資金率機制" data-sixmm-anchor-target="funding-rate-mechanism" aria-hidden="true"></span>
+
 <span id="funding-rate-mechanism" data-sixmm-canonical-anchor="funding-rate-mechanism" aria-hidden="true"></span>
 
-## 資金率機制
+## 資金費率機制
 
-永續合約採用資金利率機制，使合約價格與現貨市場保持一致。
+永續合約透過資金費率機制，讓合約價格與現貨市場價格保持一致。
 
-* 資金支付於預定時間間隔進行
-* 若資金率為正：
-  * 多頭部位支付空頭
-* 若資金利率為負：
-  * 空頭部位支付多頭
+* 資金費用按預定的時間間隔結算
+* 資金費率為正時：
+  * 由多方支付資金費用給空方
+* 資金費率為負時：
+  * 由空方支付資金費用給多方
 
 6MM 不收取資金費用。資金費用按合約規則結算，與成交手續費分別記錄。具體收付方向、金額和結算結果，以賬戶資金費記錄及關聯流水為準。
 
 ***
 
+<span id="費用與滑落" data-sixmm-anchor-target="fees-and-slippage" aria-hidden="true"></span>
+
 <span id="fees-and-slippage" data-sixmm-canonical-anchor="fees-and-slippage" aria-hidden="true"></span>
 
-## 費用與滑落
+## 手續費與滑點
 
 <span id="trading-fees" data-sixmm-canonical-anchor="trading-fees" aria-hidden="true"></span>
 
 ## 交易費用
 
-* 訂單執行時會收取費用
-* 費用率可能有所不同：
-  * 製作者訂單
-  * 執行命令
+* 訂單成交時收取交易手續費
+* 下列兩種成交角色適用的費率可能不同：
+  * Maker（掛單方）
+  * Taker（吃單方）
 
 適用的 Maker / Taker 費率按所屬合作方或白標平臺的規則執行，可能因交易對及配置不同而有所差異。
 
+<span id="滑移" data-sixmm-anchor-target="slippage" aria-hidden="true"></span>
+
 <span id="slippage" data-sixmm-canonical-anchor="slippage" aria-hidden="true"></span>
 
-## 滑移
+## 滑點
 
-* 滑點發生在市場流動性不足以以預期價格完成訂單時
-* 在高波動性或使用市價單時較為常見
+* 市場流動性不足，訂單無法按預期價格成交時，就會產生滑點
+* 市場波動劇烈或使用市價單時，較容易出現滑點
 
-用戶可以透過使用限價單和管理訂單大小來降低滑點。
+使用者可透過限價單及控制下單數量來降低滑點。
 
 ***
 
@@ -122,11 +132,11 @@ canonical-url: https://docs.6mm.com/zh-TW/trading/getting-started/trading-workfl
 ## 倉位生命週期
 
 1. 資金分配至永續帳戶
-2. 下單並由 6MM 匹配引擎配對
-3. 執行時倉位空缺
-4. 即時的邊際與平均差更新
-5. 資金費用按預定時間間隔繳納
-6. 倉位可手動或透過 TP/SL 關閉
+2. 送出訂單，由 6MM 撮合引擎撮合
+3. 訂單成交後建立倉位
+4. 保證金與損益（PnL）即時更新
+5. 多空雙方按預定週期結算資金費用
+6. 手動平倉，或透過止盈／止損（TP/SL）平倉
 7. 最終損益結算至永續帳戶
 
 ***
@@ -143,10 +153,10 @@ canonical-url: https://docs.6mm.com/zh-TW/trading/getting-started/trading-workfl
 
 ## 摘要
 
-6MM 上的 U 保證金永續交易工作流程設計為：
+6MM 的 U 本位永續合約交易流程具有以下特點。
 
 * 提供熟悉且彈性的訂單類型
-* 透過資金利率維持價格一致
+* 透過資金費率機制讓合約價格與現貨市場價格保持一致
 * 提供透明的費用與結算機制
 * 提供機構級風險控制
 
@@ -156,12 +166,12 @@ canonical-url: https://docs.6mm.com/zh-TW/trading/getting-started/trading-workfl
 
 ## 相關交易指南
 
-- [永續合約]（/trading/perpetual-contracts）：合約、資金、保證金及結算基礎。
-- [訂單類型]（/trading/order-types）：限價、市場、條件及生效時間行為。
-- [費用與滑移]（/trading/fees-and-slippage）：執行成本與流動性影響。
-- [風險與清算]（/trading/risk-and-liquidations）：保證金風險與強制收盤行為。
+- [永續合約](/zh-TW/trading/perpetual-contracts)：合約、資金、保證金及結算基礎。
+- [訂單類型](/zh-TW/trading/order-types)：限價單、市價單、條件單及訂單有效期限。
+- [手續費與滑點](/zh-TW/trading/fees-and-slippage)：成交成本與流動性的影響。
+- [風險與清算](/zh-TW/trading/risk-and-liquidations)：保證金風險與強制平倉機制。
 {/* sixmm-localized-link-repair:start */}
-<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" aria-hidden="true"></span>
+<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" data-sixmm-related-locales="zh-TW ar" data-sixmm-related-fallback="related-trading-guides" aria-hidden="true"></span>
 
 ## 相關頁面
 

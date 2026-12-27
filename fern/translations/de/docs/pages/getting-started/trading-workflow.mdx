@@ -11,7 +11,7 @@ canonical-url: https://docs.6mm.com/de/trading/getting-started/trading-workflow
 
 6MM unterstützt U-Margin perpetual contracts und ermöglicht es Nutzern, perpetual futures in Stablecoins (z. B. USDT) zu handeln.
 
-Dieser Abschnitt erklärt den zentralen Handelsablauf und die wichtigsten Mechanismen, die bei der Platzierung und Verwaltung von Terminaufträgen auf 6MMbeteiligt sind.
+Dieser Abschnitt erläutert den grundlegenden Handelsablauf und die wichtigsten Mechanismen beim Erteilen und Verwalten von Aufträgen für unbefristete Verträge auf 6MM.
 
 ***
 
@@ -22,7 +22,7 @@ Dieser Abschnitt erklärt den zentralen Handelsablauf und die wichtigsten Mechan
 * Vertragstyp: U-Margin unbefristete Verträge
 * Abwicklungsvermögen: Stablecoin (z. B. USDT)
 * Kein Ablauf: Positionen laufen nicht ab und können unbegrenzt gehalten werden
-* Markpreisbasierte Risikokontrolle: Verwendet für Margenberechnung und Liquidation
+* Risikokontrolle auf Basis des Markpreises (Mark Price): für die Berechnung der Margin und die Liquidation.
 
 ***
 
@@ -32,9 +32,11 @@ Dieser Abschnitt erklärt den zentralen Handelsablauf und die wichtigsten Mechan
 
 6MM unterstützt häufig verwendete Ordertypen, um verschiedene Handelsstrategien zu unterstützen:
 
+<span id="marktordnung" data-sixmm-anchor-target="market-order" aria-hidden="true"></span>
+
 <span id="market-order" data-sixmm-canonical-anchor="market-order" aria-hidden="true"></span>
 
-## Marktordnung
+## Marktorder
 
 Bei einer Marktorder wird die Ausführung gegen die verfügbare Liquidität zum besten verfügbaren Preis angestrebt. Die Ausführung hängt von der Tiefe des Orderbuchs und den Handelsbeschränkungen ab: Die Order kann zu mehreren Preisen, teilweise oder gar nicht ausgeführt werden. Überprüfen Sie den tatsächlichen Auftragsstatus und die Ausführungen.
 
@@ -44,22 +46,22 @@ Bei einer Marktorder wird die Ausführung gegen die verfügbare Liquidität zum 
 
 ## Limit-Order
 
-* Führt nur zum angegebenen Preis oder besser aus
-* Bietet Preiskontrolle
-* Kann geöffnet bleiben, bis es besetzt oder abgesagt wird
+* Wird nur zum angegebenen Preis oder zu einem besseren Preis ausgeführt
+* Ermöglicht die Kontrolle über den Preis
+* Kann bis zur Ausführung oder Stornierung offen bleiben
 
 <span data-sixmm-canonical-anchor="stop-order" aria-hidden="true"></span>
 
 ## Stop-Order
 
-* Löst eine Markt- oder Limitorder aus, sobald der Auslöserpreis erreicht ist
+* Löst beim Erreichen des Auslösepreises eine Marktorder oder eine Limit-Order aus
 * Häufig für Stop-Loss- oder Ausbruchsstrategien verwendet
 
 > Die Orderverfügbarkeit kann je nach Handelspaar und Integrationsmodus variieren.
 
 ***
 
-Übermittlung bedeutet, dass eine Bestellanfrage gesendet wurde; Annahme, Auslösung und Ausführung sind getrennte Zustände. Eine ausgelöste Marktorder hängt von der verfügbaren Liquidität ab. Eine ausgelöste Limit-Order muss ebenfalls ihren Limitpreis erfüllen und kann nicht ausgeführt werden.
+Beim Absenden wird die Orderanfrage übermittelt. Annahme, Auslösung und Ausführung sind getrennte Vorgänge. Die Ausführung einer ausgelösten Marktorder hängt von der verfügbaren Liquidität ab. Bei einer ausgelösten Limit-Order muss zusätzlich das Preislimit eingehalten werden. Die Order kann daher unausgeführt bleiben.
 
 <span id="leverage-and-margin" data-sixmm-canonical-anchor="leverage-and-margin" aria-hidden="true"></span>
 
@@ -82,10 +84,10 @@ Eine höhere Verschuldung erhöht die potenziellen Renditen, erhöht aber auch d
 Ewige Verträge verwenden einen Finanzierungszinsmechanismus, um die Vertragspreise mit dem Spotmarkt auszugleichen.
 
 * Finanzierungszahlungen erfolgen in festen Abständen
-* Wenn die Förderquote positiv ist:
-  * Long-Positionen zahlen Shorts aus
-* Wenn der Fördersatz negativ ist:
-  * Short-Positionen zahlen Long-Positionen
+* Bei einem positiven Finanzierungssatz:
+  * Long-Positionen zahlen die Finanzierungsgebühr an Short-Positionen
+* Bei einem negativen Finanzierungssatz:
+  * Short-Positionen zahlen die Finanzierungsgebühr an Long-Positionen
 
 6MM erhebt keine Finanzierungsgebühren. Finanzierungszahlungen werden gemäß den Vertragsregeln abgerechnet und getrennt von den Handelsgebühren erfasst. Überprüfen Sie die Richtung, den Betrag und das Abrechnungsergebnis anhand der Kontofinanzierungs-/Zahlungsaufzeichnungen und der verknüpften Saldotransaktionen.
 
@@ -101,8 +103,8 @@ Ewige Verträge verwenden einen Finanzierungszinsmechanismus, um die Vertragspre
 
 * Gebühren werden erhoben, wenn Aufträge ausgeführt werden
 * Die Gebührensätze können variieren für:
-  * Erbauer befiehlt
-  * Orders
+  * Maker-Orders
+  * Taker-Orders
 
 Die geltenden Maker/Taker-Tarife richten sich nach den Regeln des Partners oder der White-Label-Plattform und können je nach Handelspaar und Konfiguration variieren.
 
@@ -121,13 +123,13 @@ Nutzer können Slippage reduzieren, indem sie Limit-Orders verwenden und die Auf
 
 ## Positionslebenszyklus
 
-1. Die Mittel werden dem Ewigen Konto zugewiesen
-2. Eine Order wird von der 6MM passenden Engine aufgegeben und abgestimmt
-3. Bei der Ausführung wird eine Position freigegeben
+1. Die Mittel werden dem Konto für Perpetual-Kontrakte zugewiesen
+2. Eine Order wird aufgegeben und von der Matching-Engine von 6MM mit passenden Gegenorders abgeglichen
+3. Bei der Ausführung der Order wird eine Position eröffnet
 4. Marge- und PnL-Aktualisierung in Echtzeit
-5. Fördergebühren werden in festen Abständen erhoben
+5. Finanzierungszahlungen werden zu den festgelegten Zeitpunkten abgerechnet
 6. Die Position wird manuell oder per TP/SL geschlossen
-7. Endgültige PnL wird auf das ewige Konto ausgeglichen.
+7. Der endgültige Gewinn oder Verlust (PnL) wird auf dem Konto für Perpetual-Kontrakte abgerechnet
 
 ***
 

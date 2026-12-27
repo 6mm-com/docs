@@ -1,6 +1,6 @@
 ---
 title: "WebSocket 公開市場資料管道"
-description: "透過公開WebSocket頻道，並附有訂閱與重新連結指引，串流6MM訂單簿、交易、蠟燭及股票行情數據。"
+description: "透過公開 WebSocket 頻道即時接收 6MM 訂單簿、成交、K 線及行情資料，並瞭解如何訂閱及重新連線。"
 slug: developer-api/websocket/public-market-channels
 canonical-url: https://docs.6mm.com/zh-TW/developer-api/websocket/public-market-channels
 ---
@@ -17,19 +17,21 @@ wss://ws.6mm.com/ws
 
 公開 WebSocket 不需要驗證。
 
-關於連線生命週期、取消訂閱、ping 及重新連線行為，請參見 [Connection， Subscription and Heartbeat]（/developer-api/websocket/connection-subscription-and-heartbeat）。
+關於連線生命週期、取消訂閱、ping 及重新連線行為，請參見 [Connection， Subscription and Heartbeat](/zh-TW/developer-api/websocket/connection-subscription-and-heartbeat)。
+
+<span id="共用頻道" data-sixmm-anchor-target="common-channels" aria-hidden="true"></span>
 
 <span id="common-channels" data-sixmm-canonical-anchor="common-channels" aria-hidden="true"></span>
 
-## 共用頻道
+## 常用頻道
 
 | 頻道                            | 描述                                                        |
 | ---------------------------------- | ------------------------------------------------------------------ |
-| `market.depth.{symbol}`            | 訂購簿深度。先傳送快照，再進行增量更新 |
-| `market.trade.{symbol}`            | 最新交易                                                      |
-| `market.kline.{symbol}.{interval}` | 克萊恩                                                             |
-| `market.ticker.{symbol}`           | 單符號行情摘要                                       |
-| `market.tickers`                   | 全符號行情條摘要                                          |
+| `market.depth.{symbol}` | 訂單簿深度。先傳送快照，再推送增量更新 |
+| `market.trade.{symbol}` | 最新成交 |
+| `market.kline.{symbol}.{interval}` | K 線 |
+| `market.ticker.{symbol}` | 單一交易對的行情摘要 |
+| `market.tickers` | 所有交易對的行情摘要 |
 
 <span id="choose-a-channel" data-sixmm-canonical-anchor="choose-a-channel" aria-hidden="true"></span>
 
@@ -51,9 +53,11 @@ wss://ws.6mm.com/ws
 { "id": "1772007814666", "op": "subscribe", "args": ["market.depth.BTCUSDT"] }
 ```
 
+<span id="推送訊息包裝器" data-sixmm-anchor-target="push-message-wrapper" aria-hidden="true"></span>
+
 <span id="push-message-wrapper" data-sixmm-canonical-anchor="push-message-wrapper" aria-hidden="true"></span>
 
-## 推送訊息包裝器
+## 推送訊息外層格式
 
 ```json
 {
@@ -70,18 +74,20 @@ wss://ws.6mm.com/ws
 
 ## 訂單簿處理
 
-深度通道先傳送快照，然後再進行增量更新。在套用更新前，先從快照初始化本地書籍。重新連線後，建立新工作階段，再次訂閱，從下一個快照重建本地書籍，而不是從記憶體過時狀態繼續。
+深度頻道先傳送快照，再推送增量更新。請先用快照建立本機訂單簿，再套用增量更新。重新連線後，請建立新的工作階段，重新訂閱並使用下一份快照重建本機訂單簿，避免沿用記憶體中的過期狀態。
+
+<span id="製作建議" data-sixmm-anchor-target="production-recommendations" aria-hidden="true"></span>
 
 <span id="production-recommendations" data-sixmm-canonical-anchor="production-recommendations" aria-hidden="true"></span>
 
-## 製作建議
+## 正式環境建議
 
 - 為每個訂閱、取消訂閱及 ping 請求產生唯一 `id` 。
-- 在將頻道視為活躍前，先確認訂閱確認。
-- 重新連線後重新訂閱所有必讀主題。
+- 收到訂閱確認後，再將頻道視為已啟用。
+- 重新連線後，重新訂閱所有必要的主題。
 - 將網路讀取與較慢的資料庫或使用者介面處理分開。
 - 監控斷線頻率、訊息處理延遲及格式異常的有效載荷。
-- 使用 [Private User Channel]（/developer-api/websocket/private-user-channel）進行認證帳號及訂單更新。
+- 使用 [Private User Channel](/zh-TW/developer-api/websocket/private-user-channel)進行認證帳號及訂單更新。
 
 <span id="related-api-docs" data-sixmm-canonical-anchor="related-api-docs" aria-hidden="true"></span>
 
@@ -99,7 +105,7 @@ wss://ws.6mm.com/ws
 </Card>
 </CardGroup>
 {/* sixmm-localized-link-repair:start */}
-<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" aria-hidden="true"></span>
+<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" data-sixmm-related-locales="zh-TW" data-sixmm-related-fallback="production-recommendations" aria-hidden="true"></span>
 
 ## 相關頁面
 

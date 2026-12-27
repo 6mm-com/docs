@@ -51,11 +51,13 @@ function applyModalStyles(element, entries) {
   });
 }
 
-function restoreWidgetAfterSwap() {
-  observeWidgetBody(document.body);
+// Finish persistence as soon as the body is in place. The SDK can close
+// the panel and release its scroll lock while page scripts are still loading.
+function restoreRetainedWidgetState() {
+  if (!retainedWidgetNodes.length) return;
   retainedWidgetNodes.forEach(function (entry) {
     if (entry.node.isConnected) return;
-    // A request may have failed between before-swap and page-load.
+    // A request may have failed since before-swap.
     if (sdkFailed && entry.node.dataset.sixmmSupportWidget === 'true') return;
     // Fallback for hosts that did not preserve the marked nodes during a swap.
     var target = entry.inHead ? document.head : document.body;
@@ -69,6 +71,12 @@ function restoreWidgetAfterSwap() {
     });
     retainedModalStyles = null;
   }
+}
+
+function restoreWidgetAfterSwap() {
+  observeWidgetBody(document.body);
+  // Also cover hosts that only dispatch page-load after swapping the body.
+  restoreRetainedWidgetState();
   if (sdkFallback) showSdkFallback();
   else loadWidget();
   syncWidgetAccessibility();

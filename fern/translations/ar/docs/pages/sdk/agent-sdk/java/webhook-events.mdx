@@ -9,14 +9,16 @@ canonical-url: https://docs.6mm.com/ar/sdk/agent-sdk/java/webhook-events
 
 تستخدم جميع أنواع الأحداث الأربعة رد الاتصال الفردي الذي تم تكوينه للتاجر URL (`agents.webhook_url`). إرسال على الجسم `event`؛ لا يلزم وجود تحذير منفصل URL. توضح الأمثلة بنية الحمولة ويجب عدم استخدامها لإدخال البيانات في بيئة اختبار.
 
+<span id="الأحداث-والعجز" data-sixmm-anchor-target="events-and-idempotency" aria-hidden="true"></span>
+
 <span id="events-and-idempotency" data-sixmm-canonical-anchor="events-and-idempotency" aria-hidden="true"></span>
 
-## الأحداث والعجز
+## الأحداث ومنع تكرار المعالجة
 
 | `event` | معنى | `targetStatus` / مفتاح إلغاء البيانات المكررة |
 | --- | --- | --- |
-| `transfer.completed` | نقل الحالة النهائية، بما في ذلك تحديث الأمر الأصلي بعد الإلغاء؛ ليس بالضرورة ناجحا | `SUCCESS` / `FAILED` / `REVERSED`; `orderType:orderId:targetStatus` |
-| `reverse.completed` | عكس حالة النظام النهائي | `SUCCESS` / `FAILED`; `orderType:orderId:targetStatus` |
+| `transfer.completed` | الحالة النهائية للتحويل، بما في ذلك تحديث الأمر الأصلي بعد عكس التحويل. لا تعني بالضرورة نجاح التحويل | `SUCCESS` / `FAILED` / `REVERSED`; `orderType:orderId:targetStatus` |
+| `reverse.completed` | الحالة النهائية لأمر عكس التحويل | `SUCCESS` / `FAILED`; `orderType:orderId:targetStatus` |
 | `transfer.dead` | تظل حالة أمر الأموال النهائية غير مؤكدة بعد إعادة المحاولة وتحتاج إلى تسوية يدوية؛ ليس فشلا مؤكدا | `DEAD`; `orderType:orderId:targetStatus` |
 | `liquidation.warning` | تحذير من مخاطر التصفية، بدون حقول الحالة النهائية للطلب | `liquidation.warning:notificationId` |
 
@@ -26,7 +28,7 @@ canonical-url: https://docs.6mm.com/ar/sdk/agent-sdk/java/webhook-events
 
 **`WebhookVerifier.idempotencyKey` الحالي يستخرج فقط `orderType:orderId:targetStatus` لأحداث الأموال ويعيد سلسلة فارغة لحمولات التحذير.** لم يتم إصدار أي قطعة أثرية جديدة SDK تحتوي على أساليب مساعد تحذير مع تحديث الوثائق هذا. استمر في استخدام طريقة `verify` الحالية للتحقق من نص التحذير الأولي. بعد التحقق من التوقيع والملكية، يجب أن يتعرف رمز العمل التجاري على اسمي الحدثين، ويتحقق من أن `notificationId` عبارة عن سلسلة عدد صحيح عشري موجب، وينشئ `liquidation.warning:<notificationId>`. لا تستخدم مطلقًا مفتاح إلغاء البيانات المكررة الفارغ أو تطلب تحذيرات تحتوي على حقول أوامر الأموال.
 
-استمر في إلغاء البيانات المكررة داخل نطاق التاجر و`environment` والتزم بها تلقائيًا في معالجة الأعمال. `FIRST` / `UPGRADE` / `REMINDER` مع قيم `notificationId` مختلفة تكون مستقلة؛ لا تتخلص منها عن طريق التجميع حسب المستخدم أو الحلقة أو `eventType`. المفتاح الفارغ يعني أنه لا يمكن استخراج هوية صالحة. يقوم SDK بإرجاع مفتاح مساعد فقط؛ ولا يحتفظ بالسجلات أو يقوم بمعالجة الأعمال. تسجيل نفس الهوية مع هيئة مختلفة كالصراع؛ لا تكتب فوق الجسم المعالج.
+احفظ سجلات منع التكرار بشكل دائم لكل تاجر ولكل بيئة `environment`، وثبّتها مع نتيجة معالجة العملية في معاملة واحدة. إشعارات `FIRST` / `UPGRADE` / `REMINDER` التي تختلف فيها قيم `notificationId` مستقلة. لا تحذف إشعارات بتجميعها حسب المستخدم أو دورة التحذير أو `eventType`. يعني المفتاح الفارغ تعذّر استخراج معرّف صالح. تعيد حزمة SDK مفتاحًا مساعدًا فقط، ولا تحفظ السجلات أو تنفذ معالجة الأعمال. إذا اختلف المحتوى مع تطابق المفتاح، فسجّل تعارضًا ولا تستبدل المحتوى الذي سبق أن عالجته.
 
 <span id="liquidation-warning-fields-and-example" data-sixmm-canonical-anchor="liquidation-warning-fields-and-example" aria-hidden="true"></span>
 
@@ -38,13 +40,13 @@ canonical-url: https://docs.6mm.com/ar/sdk/agent-sdk/java/webhook-events
 | `eventType` | `FIRST`: الإنذار الأول في الحلقة الحالية؛ `UPGRADE`: تمت ترقية المخاطر العادية إلى مخاطر عالية في هذه الحلقة؛ `REMINDER`: تذكير آخر بالمخاطر المستمرة. |
 | `severity` | `NORMAL` / `HIGH`. `FIRST` قد يكون بالفعل `HIGH`؛ `UPGRADE` هو `HIGH`؛ `REMINDER` قد يكون `NORMAL` أو `HIGH`. |
 | `occurredAt` | JSON الرقم؛ Unix بالمللي ثانية عندما تم تشغيل التحذير، وليس عند وصول التسليم HTTP. |
-| `object` | `type=CROSS`: حساب هامشي، مع سلاسل فارغة لـ `symbol`، `side`، و`positionId`. `ISOLATED`: موضع هامش معزول، يحمل العقد المقابل ومعرف الجانب والموقع. |
-| `episode` | خيط؛ حلقة التحذير الحالية. `FIRST` لا يعني التحذير الأول للمستخدم على الإطلاق. |
+| `object` | `type=CROSS`: حساب بهامش متقاطع، مع سلاسل فارغة لـ `symbol`، `side`، و`positionId`. `ISOLATED`: مركز بهامش معزول، يتضمن العقد المعني واتجاه المركز ومعرّف المركز. |
+| `episode` | سلسلة نصية؛ حلقة التحذير الحالية. `FIRST` لا يعني التحذير الأول للمستخدم على الإطلاق. |
 | `stateVersion` / `configVersion` | سلاسل؛ حالة المنبع/إصدار التكوين. لا تتجاهل الإشعارات بشكل مستقل بناءً على هذه الحقول. |
 | `riskRatio` / `minLargePositionValue` / `liquidationHighRiskThreshold` | سلاسل عشرية لنسبة المخاطر، وعتبة التحذير العادية، وعتبة المخاطر العالية. الحفاظ على الدقة. المنبع يحسب قواعد العتبة. |
 | `environment` | `PRODUCTION` / `SIMULATED`; عزل بواسطة بيئة الأموال التي تم تكوينها، وليس اسم الخادم. |
 | `agentId` / `agentCode` / `agentUserId` | سلاسل؛ معرف الوكيل ورمز الوكيل ومعرف المستخدم من جانب التاجر. |
-| `platformUserId` | خيط؛ معرف مستخدم النظام الأساسي العام المطابق لنتيجة الربط، وليس `user_id` الداخلي للخدمة. |
+| `platformUserId` | سلسلة نصية؛ معرف مستخدم النظام الأساسي العام المطابق لنتيجة الربط، وليس `user_id` الداخلي للخدمة. |
 
 ```json
 {
@@ -159,6 +161,6 @@ canonical-url: https://docs.6mm.com/ar/sdk/agent-sdk/java/webhook-events
 }
 ```
 
-تظهر هذه الأمثلة البروتوكول فقط. بالنسبة إلى `FAILED`، و`rejectCode`، و`rejectMessage`، و`failReason` تعكس الرفض الفعلي. اسم الحدث وحده لا يثبت أنه تم إضافة الأموال.
+تظهر هذه الأمثلة البروتوكول فقط. في حالة `FAILED`، تعكس الحقول `rejectCode`، و`rejectMessage`، و`failReason` نتيجة الرفض الفعلية. اسم الحدث وحده لا يثبت أنه تم إضافة الأموال.
 
 [التحقق من التوقيع والاستجابات وإعادة المحاولة](/ar/sdk/security/webhooks-idempotency)

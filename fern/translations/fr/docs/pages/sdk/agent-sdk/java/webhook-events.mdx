@@ -15,8 +15,8 @@ Les quatre types d'événements utilisent le rappel configuré unique du commer�
 
 | `event` | Signification | `targetStatus` / clé de déduplication |
 | --- | --- | --- |
-| `transfer.completed` | Transférer l’état du terminal, y compris une mise à jour de la commande originale après annulation ; pas forcément réussi | `SUCCESS` / `FAILED` / `REVERSED` ; `orderType:orderId:targetStatus` |
-| `reverse.completed` | État du terminal de l’ordre d’inversion | `SUCCESS` / `FAILED` ; `orderType:orderId:targetStatus` |
+| `transfer.completed` | État final du transfert, y compris la mise à jour de l’ordre initial après contrepassation. Le transfert n’a pas nécessairement réussi | `SUCCESS` / `FAILED` / `REVERSED` ; `orderType:orderId:targetStatus` |
+| `reverse.completed` | État final de l’ordre de contrepassation | `SUCCESS` / `FAILED` ; `orderType:orderId:targetStatus` |
 | `transfer.dead` | L'état final de l'ordre de fonds n'est pas confirmé après de nouvelles tentatives et nécessite un rapprochement manuel ; pas un échec confirmé | `DEAD` ; `orderType:orderId:targetStatus` |
 | `liquidation.warning` | Avertissement de risque de liquidation, sans champs d'état terminal de commande | `liquidation.warning:notificationId` |
 
@@ -24,7 +24,7 @@ L'événement d'avertissement du commerçant est `liquidation.warning` ; l'util
 
 Notifications historiques des marchands utilisées `LIQUIDATION_WARNING`. Les charges utiles gelées conservent leur corps d'origine lors des tentatives, les récepteurs doivent donc reconnaître les deux noms. Si les enregistrements professionnels existants utilisent un préfixe de clé d'avertissement en majuscule, conservez la clé d'origine ou vérifiez les deux clés pendant la migration pour éviter de traiter à nouveau la notification.
 
-**Le `WebhookVerifier.idempotencyKey` actuel extrait uniquement `orderType:orderId:targetStatus` pour les événements de fonds et renvoie une chaîne vide pour les charges utiles d'avertissement.** Aucun nouvel artefact SDK contenant des méthodes d'assistance d'avertissement n'a été publié avec cette mise à jour de la documentation. Continuez à utiliser la méthode `verify` existante pour vérifier le corps brut de l'avertissement. Après les vérifications de signature et de propriété, le code commercial du commerçant doit reconnaître les deux noms d'événements, valider que `notificationId` est une chaîne d'entiers décimaux positifs et construire `liquidation.warning:<notificationId>`. N’utilisez jamais une clé de déduplication vide et n’exigez jamais que les avertissements contiennent des champs d’ordre de fonds.
+**Le `WebhookVerifier.idempotencyKey` actuel extrait uniquement `orderType:orderId:targetStatus` pour les événements de fonds et renvoie une chaîne vide pour les charges utiles d'avertissement.** Aucun nouvel artefact SDK contenant des méthodes d'assistance d'avertissement n'a été publié avec cette mise à jour de la documentation. Continuez à utiliser la méthode `verify` existante pour vérifier le corps brut de l'avertissement. Après les vérifications de signature et de propriété, le code commercial du commerçant doit reconnaître les deux noms d'événements, valider que `notificationId` est une chaîne représentant un entier positif en base décimale et construire `liquidation.warning:<notificationId>`. N’utilisez jamais une clé de déduplication vide et n’exigez jamais que les avertissements contiennent des champs d’ordre de fonds.
 
 Conservez la déduplication au sein du commerçant et de la portée `environment` et validez-la de manière atomique avec le traitement métier. Les notifications `FIRST` / `UPGRADE` / `REMINDER` avec des valeurs `notificationId` différentes sont indépendantes ; ne les supprimez pas en les regroupant par utilisateur, épisode ou `eventType`. Une clé vide signifie qu'une identité valide n'a pas pu être extraite. Le SDK renvoie uniquement une clé d'assistance ; il ne conserve pas les enregistrements et n'effectue pas de traitement commercial. Enregistrez la même identité avec un corps différent comme un conflit ; n'écrasez pas le corps traité.
 
@@ -34,16 +34,16 @@ Conservez la déduplication au sein du commerçant et de la portée `environment
 
 | Champ | Type/description |
 | --- | --- |
-| `notificationId` | Chaîne d'entiers décimaux positifs ; ID de notification unique. Ne le convertissez pas en nombre à virgule flottante. |
+| `notificationId` | Chaîne représentant un entier positif en base décimale ; ID de notification unique. Ne le convertissez pas en nombre à virgule flottante. |
 | `eventType` | `FIRST` : premier avertissement dans l'épisode en cours ; `UPGRADE` : risque normal augmenté à risque élevé dans cet épisode ; `REMINDER` : un autre rappel du risque permanent. |
 | `severity` | `NORMAL` / `HIGH`. `FIRST` est peut-être déjà `HIGH` ; `UPGRADE` est `HIGH` ; `REMINDER` peut être `NORMAL` ou `HIGH`. |
 | `occurredAt` | numéro JSON ; Millisecondes Unix lorsque l'avertissement a été déclenché, pas lorsque la livraison HTTP est arrivée. |
 | `object` | `type=CROSS` : compte à marge croisée, avec des chaînes vides pour `symbol`, `side` et `positionId`. `ISOLATED` : position à marge isolée, portant le contrat, le côté et l'ID de position correspondants. |
 | `episode` | Chaîne; épisode d’avertissement actuel. `FIRST` ne signifie pas le premier avertissement de l'utilisateur. |
-| `stateVersion` / `configVersion` | Cordes ; état en amont/version de configuration. Ne supprimez pas indépendamment les notifications basées sur ces champs. |
+| `stateVersion` / `configVersion` | Chaînes de caractères ; état en amont/version de configuration. Ne supprimez pas indépendamment les notifications basées sur ces champs. |
 | `riskRatio` / `minLargePositionValue` / `liquidationHighRiskThreshold` | Chaînes décimales pour le rapport de risque, le seuil d’avertissement normal et le seuil de risque élevé. Préserver la précision ; en amont calcule les règles de seuil. |
 | `environment` | `PRODUCTION` / `SIMULATED` ; isoler par l'environnement de fonds configuré, pas par un nom de serveur. |
-| `agentId` / `agentCode` / `agentUserId` | Cordes ; ID d'agent, code d'agent et ID d'utilisateur côté commerçant. |
+| `agentId` / `agentCode` / `agentUserId` | Chaînes de caractères ; ID d'agent, code d'agent et ID d'utilisateur côté commerçant. |
 | `platformUserId` | Chaîne; ID utilisateur de la plate-forme publique correspondant au résultat de la liaison, et non au `user_id` interne du service. |
 
 ```json

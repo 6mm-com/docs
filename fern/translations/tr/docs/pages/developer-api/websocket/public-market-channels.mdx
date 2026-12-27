@@ -1,11 +1,11 @@
 ---
 title: "WebSocket Kamu Piyasa Veri Kanalları"
-description: "Abonelik ve yeniden bağlantı rehberiyle 6MM sipariş defterleri, işlemler, şamdanlar ve ticker verilerini halka açık WebSocket kanalları üzerinden yayınlayın."
+description: "Abonelik ve yeniden bağlantı adımlarını izleyerek herkese açık WebSocket kanallarından 6MM emir defteri, işlem, mum ve ticker verilerini alın."
 slug: developer-api/websocket/public-market-channels
 canonical-url: https://docs.6mm.com/tr/developer-api/websocket/public-market-channels
 ---
 
-Bir uygulamanın sürekli güncellenen fiyatlar, işlemler, şamdanlar veya sipariş defteri derinliği gerektiğinde, REST uç noktalarını tekrar tekrar sormadan kamu piyasası kanallarını kullanın. Bu akışlar, işlem ekranlarını, fiyat gösterimlerini, uyarıları ve piyasa izlemeyi destekleyebilir.
+Bir uygulamanın fiyatları, işlemleri, mumları veya emir defteri derinliğini sürekli güncel tutması gerekiyorsa REST uç noktalarını tekrar tekrar sorgulamadan herkese açık piyasa kanallarını kullanın. Bu akışlar, işlem ekranlarını, fiyat gösterimlerini, uyarıları ve piyasa izlemeyi destekleyebilir.
 
 <span id="connection-url" data-sixmm-canonical-anchor="connection-url" aria-hidden="true"></span>
 
@@ -25,8 +25,8 @@ Bağlantı yaşam döngüsü, abonelikten çıkma, ping ve yeniden bağlanma dav
 
 | Kanal                            | Tanım                                                        |
 | ---------------------------------- | ------------------------------------------------------------------ |
-| `market.depth.{symbol}`            | Kitap derinliği siparişi verin. Önce bir anlık görüntü gönderir, sonra kademeli güncellemeler |
-| `market.trade.{symbol}`            | Son takaslar                                                      |
+| `market.depth.{symbol}`            | Emir defteri derinliği. Önce anlık görüntü, ardından artımlı güncellemeler gönderilir |
+| `market.trade.{symbol}`            | Son işlemler                                                      |
 | `market.kline.{symbol}.{interval}` | Klines'lar                                                             |
 | `market.ticker.{symbol}`           | Tek sembollü ticker özeti                                       |
 | `market.tickers`                   | Tüm sembol ticker özeti                                          |
@@ -37,9 +37,9 @@ Bağlantı yaşam döngüsü, abonelikten çıkma, ping ve yeniden bağlanma dav
 
 | Uygulama ihtiyacı | Kanal |
 | --- | --- |
-| Sipariş defteri oluştur veya sürdür | `market.depth.{symbol}` |
-| Canlı bir takas akışı göster | `market.trade.{symbol}` |
-| Bir şamdan tablosu çiz | `market.kline.{symbol}.{interval}` |
+| Emir defteri oluşturma veya güncel tutma | `market.depth.{symbol}` |
+| Gerçekleşen işlemleri canlı gösterme | `market.trade.{symbol}` |
+| Mum grafiği çizme | `market.kline.{symbol}.{interval}` |
 | Bir pazar özetini göster | `market.ticker.{symbol}` |
 | Piyasa genel bakışı tutun | `market.tickers` |
 
@@ -66,18 +66,20 @@ Bağlantı yaşam döngüsü, abonelikten çıkma, ping ve yeniden bağlanma dav
 
 Her mesajı doğru işleyiciye yönlendirmek için `topic` kullanın ve teslimat zamanlamasını gözlemlemek için `ts` kullanın. `data` nesne, abone kanalın yükünü içerir.
 
+<span id="sipariş-defteri-yönetimi" data-sixmm-anchor-target="order-book-handling" aria-hidden="true"></span>
+
 <span id="order-book-handling" data-sixmm-canonical-anchor="order-book-handling" aria-hidden="true"></span>
 
-## Sipariş defteri yönetimi
+## Emir defteri yönetimi
 
-Derinlik kanalı önce bir anlık görüntü gönderiyor, ardından kademeli güncellemeler gönderiyor. Güncellemeleri uygulamadan önce yerel kitabı anlık görüntüden başlatın. Yeniden bağlandıktan sonra yeni bir oturum oluşturun, tekrar abone olun ve yerel kitabı bir sonraki anlık görüntüden yeniden oluşturun, bayat hafıza durumundan devam etmek yerine.
+Derinlik kanalı önce anlık görüntü, ardından artımlı güncellemeler gönderir. Güncellemeleri uygulamadan önce yerel emir defterini anlık görüntüden oluşturun. Yeniden bağlandığınızda yeni bir oturum oluşturun, tekrar abone olun ve bellekteki eski durumu kullanmadan yerel emir defterini bir sonraki anlık görüntüden yeniden oluşturun.
 
 <span id="production-recommendations" data-sixmm-canonical-anchor="production-recommendations" aria-hidden="true"></span>
 
 ## Üretim önerileri
 
 - Her abonelik, abonelikten çıkma ve ping talebi için benzersiz bir `id` oluşturun.
-- Bir kanalı aktif olarak kabul etmeden önce abonelik onaylarını onaylayın.
+- Bir kanalı etkin saymadan önce abonelik onayının alındığını doğrulayın.
 - Yeniden bağlandıktan sonra gerekli tüm konulara yeniden abone olun.
 - Ağ okumalarını daha yavaş veritabanı veya kullanıcı arayüzü işlemesinden ayrı tutun.
 - Bağlantı kesme sıklığı, mesaj işleme gecikmesi ve yanlış şekillendirilmiş yükleri izler.

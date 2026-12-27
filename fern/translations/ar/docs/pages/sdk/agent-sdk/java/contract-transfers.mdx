@@ -68,8 +68,7 @@ TransferResponse resp = client.transfer(TransferRequest.fixedByPlatformUserId(
 
 ### توفير كلا المعرفات
 
-إذا تم توفير كلا المعرفين، تتحقق الخدمة من أنهما يشيران إلى نفس المعرفين
-المستخدم المقيد.
+عند تقديم المعرّفين معًا، تتحقق الخدمة من أنهما يشيران إلى المستخدم المرتبط نفسه.
 
 ```java
 TransferRequest req = TransferRequest
@@ -81,7 +80,7 @@ TransferResponse resp = client.transfer(req);
 
 حقول الطلب:
 
-| مجال | يكتب | مطلوب | وصف |
+| الحقل | النوع | مطلوب | الوصف |
 | --- | --- | --- | --- |
 | `agentOrderNo` | string | نعم | رقم طلب الشريك الفريد عالميًا |
 | `agentUserId` | string | بشروط | مطلوب عند غياب `platformUserId` |
@@ -92,7 +91,7 @@ TransferResponse resp = client.transfer(req);
 
 حقول الاستجابة:
 
-| مجال | يكتب | وصف |
+| الحقل | النوع | الوصف |
 | --- | --- | --- |
 | `orderNo` | string | رقم طلب المنصة |
 | `orderStatus` | string | `SUCCESS`، `FAILED`، `PROCESSING`، إلخ. |
@@ -149,13 +148,13 @@ TransferAllOutResponse resp = client.transferAllOut(
 `amount` في الرد هو المبلغ الفعلي المحول.
 
 
+<span id="ترتيب-عكسي" data-sixmm-anchor-target="reverse-order" aria-hidden="true"></span>
+
 <span id="reverse-order" data-sixmm-canonical-anchor="reverse-order" aria-hidden="true"></span>
 
-## ترتيب عكسي
+## أمر عكس التحويل
 
-يتم استخدام العكس لتعويض أمر النقل الناجح عند الواجهة الخلفية
-يدعم التدفق العكسي. تتضمن الحالات النموذجية استثناءات الطلب المحلي للشريك
-أو التراجع عن التسوية اليدوية.
+إذا كان الخادم يدعم عكس التحويل، فيمكن استخدام أمر عكس التحويل لعكس عملية تحويل ناجحة. من الحالات الشائعة حدوث خطأ في معالجة الطلب لدى الشريك أو الحاجة إلى التراجع عن التحويل عند المطابقة اليدوية.
 
 ```java
 import com.sixmm.agent.model.ReverseOrderRequest;
@@ -171,18 +170,17 @@ System.out.println(resp.orderStatus);
 
 الحقول:
 
-| مجال | يكتب | مطلوب | وصف |
+| الحقل | النوع | مطلوب | الوصف |
 | --- | --- | --- | --- |
-| `origOrderNo` | string | نعم | رقم أمر النقل الأصلي |
-| `reverseOrderNo` | string | نعم | رقم الطلب العكسي الفريد عالميًا |
-| `reverseReason` | string | نعم | سبب عكسي |
+| `origOrderNo` | string | نعم | رقم أمر التحويل الأصلي |
+| `reverseOrderNo` | string | نعم | رقم أمر عكس التحويل، ويجب أن يكون فريدًا على مستوى النظام بأكمله |
+| `reverseReason` | string | نعم | سبب عكس التحويل |
 
 ملحوظات:
 
-- العكس ليس عملية إلغاء عادية.
-- يجب أيضًا أن تكون الأوامر العكسية غير فعالة حسب رقم الطلب.
-- بعد إلغاء الأمر الأصلي، قد يقوم webhook بدفع الأمر الأصلي
-`REVERSED` الحالة النهائية.
+- يختلف عكس التحويل عن الإلغاء العادي للأمر.
+- يجب أيضًا أن يكون لتكرار معالجة أمر عكس التحويل برقم الأمر نفسه الأثر ذاته الذي تتركه معالجته مرة واحدة.
+- بعد عكس التحويل، قد يرسل Webhook إشعارًا بأن الحالة النهائية للأمر الأصلي هي `REVERSED`.
 
 
 <span id="query-order" data-sixmm-canonical-anchor="query-order" aria-hidden="true"></span>
@@ -208,7 +206,7 @@ System.out.println(resp.failReason);
 
 مجالات الاستجابة المشتركة:
 
-| مجال | يكتب | وصف |
+| الحقل | النوع | الوصف |
 | --- | --- | --- |
 | `orderType` | string | نوع الطلب |
 | `orderNo` | string | رقم طلب الشريك |
@@ -263,7 +261,7 @@ resp.orders.forEach(order -> System.out.println(order.orderNo));
 
 ## عمليات الاسترجاعات لحدث الأموال
 
-`transfer.completed` قد يحمل `SUCCESS`، `FAILED`، أو تحديث الطلب الأصلي لـ `REVERSED`؛ `reverse.completed` هو حدث طرفي لأمر عكسي. `transfer.dead` يعني أن الحالة النهائية تظل غير مؤكدة بعد إعادة المحاولة وتحتاج إلى تسوية يدوية، وليس فشلًا مؤكدًا. اسم الحدث وحده لا يثبت أنه تم إضافة الأموال.
+`transfer.completed` قد يحمل `SUCCESS`، `FAILED`، أو تحديث الطلب الأصلي لـ `REVERSED`؛ `reverse.completed` هو حدث يبيّن الحالة النهائية لأمر عكس التحويل. `transfer.dead` يعني أن الحالة النهائية تظل غير مؤكدة بعد إعادة المحاولة وتحتاج إلى مطابقة يدوية، وليس فشلًا مؤكدًا. اسم الحدث وحده لا يثبت أنه تم إضافة الأموال.
 
 يختلف الإقرار الناجح عن حركة الأموال الناجحة: بعد تسجيل إشعار `targetStatus=FAILED` صالح، قم بإرجاع HTTP 2xx أيضًا. استمرار إلغاء البيانات المكررة في حدث الأموال بواسطة `orderType:orderId:targetStatus` داخل نطاق التاجر و`environment`.
 

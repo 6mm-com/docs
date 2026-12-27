@@ -1,6 +1,6 @@
 ---
 title: "WebSocket Publiczne kanały danych rynkowych"
-description: "Przesyłaj 6MM zamawiaj książki, wymiany, świeczniki i dane z indeksów przez publiczne kanały WebSocket z poradami dotyczącymi subskrypcji i ponownego połączenia."
+description: "Odbieraj arkusze zleceń, transakcje, świece i notowania 6MM przez publiczne kanały WebSocket z instrukcjami subskrypcji i ponownego łączenia."
 slug: developer-api/websocket/public-market-channels
 canonical-url: https://docs.6mm.com/pl/developer-api/websocket/public-market-channels
 ---
@@ -25,11 +25,11 @@ O zachowaniu cyklu życia połączenia, wypisywania subskrypcji, pingu i ponowne
 
 | Kanał                            | Opis                                                        |
 | ---------------------------------- | ------------------------------------------------------------------ |
-| `market.depth.{symbol}`            | Zamów książkę na głębokość. Najpierw wysyła migawkę, potem stopniowe aktualizacje |
-| `market.trade.{symbol}`            | Najnowsze wydania                                                      |
+| `market.depth.{symbol}`            | Głębokość arkusza zleceń. Najpierw wysyłana jest migawka, a następnie aktualizacje przyrostowe |
+| `market.trade.{symbol}`            | Najnowsze transakcje                                                      |
 | `market.kline.{symbol}.{interval}` | Klines                                                             |
 | `market.ticker.{symbol}`           | Podsumowanie pojedynczego symbolu                                       |
-| `market.tickers`                   | Podsumowanie wszystkich symbolicznych sercówek                                          |
+| `market.tickers`                   | Podsumowanie notowań wszystkich symboli                                          |
 
 <span id="choose-a-channel" data-sixmm-canonical-anchor="choose-a-channel" aria-hidden="true"></span>
 
@@ -37,8 +37,8 @@ O zachowaniu cyklu życia połączenia, wypisywania subskrypcji, pingu i ponowne
 
 | Potrzeba zastosowania | Kanał |
 | --- | --- |
-| Zbuduj lub utrzymuj księgę zamówień | `market.depth.{symbol}` |
-| Wyświetlaj transmisję na żywo | `market.trade.{symbol}` |
+| Zbuduj lub utrzymuj arkusz zleceń | `market.depth.{symbol}` |
+| Wyświetlaj transakcje w czasie rzeczywistym | `market.trade.{symbol}` |
 | Narysuj wykres świecowy | `market.kline.{symbol}.{interval}` |
 | Wyświetl jedno podsumowanie rynku | `market.ticker.{symbol}` |
 | Utrzymuj przegląd rynku | `market.tickers` |
@@ -66,18 +66,20 @@ O zachowaniu cyklu życia połączenia, wypisywania subskrypcji, pingu i ponowne
 
 Użyj `topic` do kierowania każdej wiadomości do właściwego handlera oraz `ts` do obserwowania czasu dostawy. Obiekt `data` zawiera ładunek dla subskrybowanego kanału.
 
+<span id="obsługa-w-księdze-zamówień" data-sixmm-anchor-target="order-book-handling" aria-hidden="true"></span>
+
 <span id="order-book-handling" data-sixmm-canonical-anchor="order-book-handling" aria-hidden="true"></span>
 
-## Obsługa w księdze zamówień
+## Obsługa arkusza zleceń
 
-Kanał głębi najpierw wysyła migawkę, a potem stopniowe aktualizacje. Zainicjalizuj lokalną księgę z migawki przed wprowadzeniem aktualizacji. Po ponownym połączeniu utwórz nową sesję, ponownie subskrybuj i odbuduj lokalną książkę z następnego snapshotu zamiast kontynuować od starego stanu w pamięci.
+Kanał głębokości rynku wysyła najpierw migawkę, a następnie aktualizacje przyrostowe. Przed zastosowaniem aktualizacji zainicjuj lokalny arkusz zleceń na podstawie migawki. Po ponownym połączeniu utwórz nową sesję, ponownie zasubskrybuj kanał i odtwórz lokalny arkusz zleceń na podstawie kolejnej migawki, zamiast korzystać z nieaktualnego stanu w pamięci.
 
 <span id="production-recommendations" data-sixmm-canonical-anchor="production-recommendations" aria-hidden="true"></span>
 
 ## Zalecenia produkcyjne
 
-- Generuj unikalny `id` dla każdego zgłoszenia, wypisania i pingu.
-- Potwierdzenie potwierdzenia subskrypcji przed uznaniem kanału za aktywny.
+- Generuj unikalny `id` dla każdego żądania subskrypcji, anulowania subskrypcji i ping.
+- Przed uznaniem kanału za aktywny sprawdź, czy otrzymano potwierdzenie subskrypcji.
 - Ponownie subskrybuj każdy wymagany temat po ponownym połączeniu.
 - Trzymaj odczyty sieciowe oddzielnie od wolniejszego przetwarzania baz danych lub interfejsu użytkownika.
 - Monitorować częstotliwość rozłączeń, opóźnienia przetwarzania wiadomości oraz nieprawidłowe ładunki.

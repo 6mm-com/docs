@@ -1,6 +1,6 @@
 ---
 title: "Utilisateur et compte"
-description: "Utilisez 6MM points d’accès utilisateur et compte pour récupérer les profils, soldes, état du compte, permissions et informations liées au partenaire."
+description: "Consultez les API REST de 6MM pour les profils, les soldes, les mouvements du compte, le volume de trading, le PnL et la gestion de listenKey et des paires favorites."
 slug: developer-api/rest-api/user-and-account
 canonical-url: https://docs.6mm.com/fr/developer-api/rest-api/user-and-account
 ---
@@ -26,9 +26,11 @@ Champs de réponse :
 | `userInfo.lastLoginAt` | int64  | Dernière heure de connexion  |
 | `userInfo.lastLoginIp` | string | Dernière connexion IP    |
 
+<span id="ressources-utilisateur" data-sixmm-anchor-target="user-assets" aria-hidden="true"></span>
+
 <span id="user-assets" data-sixmm-canonical-anchor="user-assets" aria-hidden="true"></span>
 
-## Ressources utilisateur
+## Actifs de l’utilisateur
 
 ```http
 GET /v1/private/user/asset
@@ -60,6 +62,11 @@ Crée une clé d’authentification pour les flux privés WebSocket .
 
 ```http
 PUT /v1/private/user/listen-key
+Content-Type: application/json
+```
+
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
 Cela prolonge listenKey validité.
@@ -70,13 +77,20 @@ Cela prolonge listenKey validité.
 
 ```http
 DELETE /v1/private/user/listen-key
+Content-Type: application/json
+```
+
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
 Ferme la listenKeyspécifiée.
 
+<span id="journaux-de-modifications-de-compte" data-sixmm-anchor-target="account-change-logs" aria-hidden="true"></span>
+
 <span id="account-change-logs" data-sixmm-canonical-anchor="account-change-logs" aria-hidden="true"></span>
 
-## Journaux de modifications de compte
+## Historique des mouvements du compte
 
 ```http
 GET /v1/private/user/account-change-log?assetType=USDT&page=1&pageSize=20
@@ -87,9 +101,9 @@ Paramètres de la demande :
 | Paramètre    | Type   | Obligatoire | Description                  |
 | ------------ | ------ | -------- | ---------------------------- |
 | `assetType`  | string | Non       | Type d’actif, comme `USDT`   |
-| `changeType` | string | Non       | Changement de type                  |
+| `changeType` | string | Non       | Type de mouvement du compte                  |
 | `startTime`  | int64  | Non       | Heure de début                   |
-| `endTime`    | int64  | Non       | Fin des temps                     |
+| `endTime`    | int64  | Non       | Heure de fin                     |
 | `page`       | int32  | Non       | Numéro de page, `1` par défaut     |
 | `pageSize`   | int32  | Non       | Éléments par page, `20` par défaut |
 
@@ -103,8 +117,8 @@ Champs de réponse :
 | `list[].walletBalanceAfter`  | string | Solde portefeuille après changement  |
 | `list[].frozenBalanceBefore` | string | Solde figé avant le changement |
 | `list[].frozenBalanceAfter`  | string | Solde gelé après changement  |
-| `list[].changeType`          | string | Changement de type                  |
-| `list[].referenceId`         | string | Identification d’entreprise associée          |
+| `list[].changeType`          | string | Type de mouvement du compte                  |
+| `list[].referenceId`         | string | Identifiant de l’opération associée          |
 | `list[].createdAt`           | int64  | Temps de création                |
 | `total`                      | int64  | Comptage total                  |
 
@@ -123,9 +137,11 @@ Champs de réponse :
 | `volume30d`   | string | Volume cumulé des transactions sur les 30 derniers jours |
 | `feeTotal30d` | string | Frais cumulés sur les 30 derniers jours           |
 
+<span id="historique-de-la-balance" data-sixmm-anchor-target="balance-history" aria-hidden="true"></span>
+
 <span id="balance-history" data-sixmm-canonical-anchor="balance-history" aria-hidden="true"></span>
 
-## Historique de la balance
+## Historique des soldes
 
 ```http
 GET /v1/private/user/balance-history?period=1D&limit=30
@@ -168,10 +184,10 @@ Champs de réponse :
 | `todayVolume`        | string | Volume des contrats d’aujourd’hui                                      |
 | `totalVolume`        | string | Volume cumulatif des transactions de contrats                                   |
 | `totalPnl`           | string | PnL réalisé cumulatif                                              |
-| `maxDrawdown30d`     | string | Montant maximal de retrait sur les 30 derniers jours                        |
-| `maxDrawdown30dRate` | string | Taux maximal de réduction des 30 derniers jours, décimal de `0` à `1` |
-| `transferIn`         | string | Fonds cumulés transférés                                      |
-| `transferOut`        | string | Fonds transférés cumulés                                     |
+| `maxDrawdown30d`     | string | Montant du drawdown maximal sur les 30 derniers jours                        |
+| `maxDrawdown30dRate` | string | Taux de drawdown maximal sur les 30 derniers jours, exprimé en décimal de `0` à `1` |
+| `transferIn`         | string | Montant cumulé des transferts entrants                                      |
+| `transferOut`        | string | Montant cumulé des transferts sortants                                     |
 | `items[]`            | array  | Données sur les tendances des actifs                                                     |
 
 <span id="asset-overview-summary" data-sixmm-canonical-anchor="asset-overview-summary" aria-hidden="true"></span>
@@ -202,8 +218,8 @@ Champs de réponse :
 
 | Terrain                  | Type   | Description                     |
 | ---------------------- | ------ | ------------------------------- |
-| `items[].snapshotTime` | int64  | Temps de capture d’écran                   |
-| `items[].balance`      | string | Solde du compte courant         |
+| `items[].snapshotTime` | int64  | Horodatage de l’instantané                   |
+| `items[].balance`      | string | Solde actuel du compte         |
 | `items[].pnl`          | string | PnL pour la période actuelle      |
 | `items[].pnlRate`      | string | Taux PnL pour la période actuelle |
 | `items[].totalPnl`     | string | PnL cumulé                  |
@@ -241,7 +257,7 @@ Champs de réponse :
 
 | Terrain     | Type      | Description          |
 | --------- | --------- | -------------------- |
-| `symbols` | ficelle\[] | Liste de symboles préférés |
+| `symbols` | string\[] | Liste de symboles préférés |
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 

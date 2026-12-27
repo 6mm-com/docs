@@ -5,7 +5,7 @@ slug: developer-api/websocket/connection-subscription-and-heartbeat
 canonical-url: https://docs.6mm.com/pt-PT/developer-api/websocket/connection-subscription-and-heartbeat
 ---
 
-Use WebSocket fluxos para dados de mercado e atualizações privadas do estado dos utilizadores que devem manter-se atualizadas sem necessidade de sondagens.
+Use fluxos WebSocket para manter os dados de mercado e as atualizações privadas do estado do utilizador em dia sem consultas periódicas.
 
 <span id="connection-url" data-sixmm-canonical-anchor="connection-url" aria-hidden="true"></span>
 
@@ -25,7 +25,7 @@ Os fluxos privados requerem contexto de autenticação, como um listenKey ou tok
 { "id": "1772007814666", "op": "subscribe", "args": ["market.depth.BTCUSDT"] }
 ```
 
-Reconhecimento de subscrição bem-sucedida:
+Confirmação de subscrição bem-sucedida:
 
 ```json
 {
@@ -56,7 +56,7 @@ Reconhecimento de subscrição bem-sucedida:
 
 ## Envelope de mensagens
 
-As campanhas públicas usam um envelope consistente:
+As mensagens enviadas pelos canais públicos têm uma estrutura externa uniforme:
 
 ```json
 {
@@ -72,10 +72,10 @@ As campanhas públicas usam um envelope consistente:
 ## Recomendações operacionais
 
 - Gerar uma `id` única do lado do cliente para cada pedido de subscrição, cancelamento e ping.
-- Tratar a reconexão como uma nova sessão e subscrever novamente os tópicos exigidos.
+- Trate cada religação como uma nova sessão e volte a subscrever manualmente os tópicos de dados públicos de mercado necessários.
 - Validar se o `topic` devolvido corresponde ao canal que o seu serviço espera.
 - Manter o processamento de mensagens idempotente quando estão envolvidos eventos privados de ordem ou de conta.
-- Alterações ao estado da ligação no registo, confirmações de subscrição e desconexões anormais.
+- Registar as alterações do estado da ligação, as confirmações de subscrição e as desconexões anómalas.
 
 <span id="reconnect-workflow" data-sixmm-canonical-anchor="reconnect-workflow" aria-hidden="true"></span>
 
@@ -83,7 +83,7 @@ As campanhas públicas usam um envelope consistente:
 
 1. Feche ou descarte o soquete anterior e crie uma nova ligação.
 2. Re-autenticar fluxos privados com um listenKey ou token de acesso válido.
-3. Volte a subscrever todos os tópicos exigidos e aguarde por reconhecimentos bem-sucedidos.
+3. Volte a subscrever manualmente todos os tópicos de dados públicos de mercado necessários e aguarde a confirmação do êxito de cada subscrição.
 4. Substituir o estado local do livro de ordens por um novo snapshot antes de aplicar atualizações incrementais.
 5. Reconciliar ordens abertas, posições e saldos através da REST caso eventos privados possam ter sido perdidos.
 
@@ -94,9 +94,9 @@ Usa backoff exponencial limitado com jitter para tentativas de religação. Um c
 ## Batimentos cardíacos e ligações estagnadas
 
 - Rastrear a mensagem de entrada mais recente e o reconhecimento de ping bem-sucedido.
-- Utilizar o intervalo de batimentos cardíacos e o limiar de repouso aprovados para o ambiente de produção.
+- Utilizar o intervalo de heartbeat e o limiar de inatividade aprovados para o ambiente de produção.
 - Tratar uma ligação como obsoleta quando o limiar configurado é ultrapassado, mesmo que o soquete TCP ainda pareça aberto.
-- Não reutilizar subscrições de um socket antigo; Volte a subscrever explicitamente após cada reconexão.
+- Não reutilize as subscrições da ligação anterior. Após a autenticação bem-sucedida, o servidor subscreve automaticamente a ligação ao canal privado do utilizador atual. Não é necessário subscrever esse canal manualmente.
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 

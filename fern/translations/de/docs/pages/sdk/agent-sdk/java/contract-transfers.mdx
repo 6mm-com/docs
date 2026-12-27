@@ -68,8 +68,7 @@ TransferResponse resp = client.transfer(TransferRequest.fixedByPlatformUserId(
 
 ### Geben Sie beide IDs an
 
-Wenn beide IDs angegeben werden, überprüft der Dienst, ob sie auf dieselbe verweisen
-gebundener Benutzer.
+Wenn Sie beide IDs angeben, prüft der Dienst, ob sie auf denselben verknüpften Benutzer verweisen.
 
 ```java
 TransferRequest req = TransferRequest
@@ -149,13 +148,13 @@ TransferAllOutResponse resp = client.transferAllOut(
 `amount` in der Antwort ist der tatsächlich überwiesene Betrag.
 
 
+<span id="umgekehrte-reihenfolge" data-sixmm-anchor-target="reverse-order" aria-hidden="true"></span>
+
 <span id="reverse-order" data-sixmm-canonical-anchor="reverse-order" aria-hidden="true"></span>
 
-## Umgekehrte Reihenfolge
+## Rückbuchungsauftrag
 
-Reverse wird verwendet, um einen erfolgreichen Überweisungsauftrag beim Backend zu kompensieren
-unterstützt den Rückfluss. Typische Fälle sind Ausnahmen bei lokalen Bestellungen von Partnern
-oder manuelles Abgleichs-Rollback.
+Sofern das Backend Rückbuchungen unterstützt, können Sie eine erfolgreich ausgeführte Überweisung zurückbuchen. Das kann beispielsweise bei Fehlern in der lokalen Auftragsverarbeitung des Partners oder bei einer Korrektur im Rahmen eines manuellen Abgleichs erforderlich sein.
 
 ```java
 import com.sixmm.agent.model.ReverseOrderRequest;
@@ -174,15 +173,14 @@ Felder:
 | Feld | Typ | Erforderlich | Beschreibung |
 | --- | --- | --- | --- |
 | `origOrderNo` | string | Ja | Ursprüngliche Überweisungsauftragsnummer |
-| `reverseOrderNo` | string | Ja | Weltweit eindeutige Reverse-Order-Nummer |
-| `reverseReason` | string | Ja | Umgekehrter Grund |
+| `reverseOrderNo` | string | Ja | Global eindeutige Nummer des Rückbuchungsauftrags |
+| `reverseReason` | string | Ja | Grund für die Rückbuchung |
 
 Hinweise:
 
-- „Reverse“ ist kein normaler Abbruchvorgang.
-- Umgekehrte Bestellungen müssen auch nach Bestellnummer idempotent sein.
-- Nachdem eine ursprüngliche Bestellung storniert wurde, kann webhook die ursprüngliche Bestellung verschieben
-`REVERSED` Endzustand.
+- Eine Rückbuchung ist keine gewöhnliche Stornierung.
+- Auch Rückbuchungsaufträge müssen anhand der Auftragsnummer idempotent verarbeitet werden.
+- Nach der Rückbuchung kann ein Webhook den Endstatus `REVERSED` des ursprünglichen Auftrags melden.
 
 
 <span id="query-order" data-sixmm-canonical-anchor="query-order" aria-hidden="true"></span>
@@ -259,11 +257,13 @@ Empfehlungen zur Paginierung:
 - [Funding-Wallet](/de/sdk/agent-sdk/java/funding-wallet)
 - [Upgrade-Anleitung](/de/sdk/agent-sdk/java/upgrade)
 
+<span id="rückrufe-bei-fondsveranstaltungen" data-sixmm-anchor-target="funds-event-callbacks" aria-hidden="true"></span>
+
 <span id="funds-event-callbacks" data-sixmm-canonical-anchor="funds-event-callbacks" aria-hidden="true"></span>
 
-## Rückrufe bei Fondsveranstaltungen
+## Callbacks für Ereignisse bei Geldbewegungen
 
-`transfer.completed` kann `SUCCESS`, `FAILED` oder eine ursprüngliche Bestellaktualisierung von `REVERSED` enthalten; `reverse.completed` ist ein Terminalereignis für die Stornierung von Bestellungen. `transfer.dead` bedeutet, dass der endgültige Status nach Wiederholungsversuchen unbestätigt bleibt und einen manuellen Abgleich erfordert, kein bestätigter Fehler. Der Name der Ereignis allein ist kein Beweis dafür, dass Gelder gutgeschrieben wurden.
+`transfer.completed` kann den Status `SUCCESS` oder `FAILED` melden oder anzeigen, dass der ursprüngliche Auftrag nach einer Rückbuchung den Status `REVERSED` hat. `reverse.completed` meldet den Endstatus des Rückbuchungsauftrags. Bei `transfer.dead` ist der endgültige Status trotz erneuter Versuche unklar. Ein manueller Abgleich ist erforderlich. Ein Fehlschlag steht damit nicht fest. Der Ereignisname allein belegt keine Gutschrift.
 
 Eine erfolgreiche Bestätigung unterscheidet sich von einer erfolgreichen Geldbewegung: Nachdem Sie eine gültige `targetStatus=FAILED`-Benachrichtigung erfasst haben, geben Sie auch HTTP 2xx zurück. Behalten Sie die Deduplizierung von Geldereignissen durch `orderType:orderId:targetStatus` innerhalb des Händler- und `environment`-Bereichs bei.
 

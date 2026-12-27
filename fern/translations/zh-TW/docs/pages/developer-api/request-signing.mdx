@@ -1,6 +1,6 @@
 ---
 title: "請求簽署"
-description: "用HMAC簽署6MM API 請求——SHA256使用所需的有效載荷、時間戳、API 金鑰、簽名標頭和驗證規則。"
+description: "使用 HMAC-SHA256 為 6MM API 請求簽章。透過請求標頭傳送 X-API-KEY，並透過 URL 查詢參數傳送 timestamp 和 signature。"
 slug: developer-api/request-signing
 canonical-url: https://docs.6mm.com/zh-TW/developer-api/request-signing
 ---
@@ -9,12 +9,12 @@ canonical-url: https://docs.6mm.com/zh-TW/developer-api/request-signing
 
 ## 請求格式
 
-| 地理位置 | 場地       | 必修            | 描述                                   |
+| 位置 | 欄位       | 必填            | 描述                                   |
 | -------- | ----------- | ------------------- | --------------------------------------------- |
-| 標頭   | `X-API-KEY` | 是的                 | `apiKey` 在 API Key 建立時會回傳 |
-| 查詢    | `timestamp` | 是的                 | Unix 毫秒時間戳記                    |
-| 查詢    | `signature` | 是的                 | HMAC-SHA256 簽名，小寫十六進制字串   |
-| 車身     | JSON        | 這取決於終點 | POST / PUT / DELETE 請求正體              |
+| 標頭   | `X-API-KEY` | 是                 | `apiKey` 在 API Key 建立時會回傳 |
+| 查詢    | `timestamp` | 是                 | Unix 毫秒時間戳記                    |
+| 查詢    | `signature` | 是                 | HMAC-SHA256 簽名，小寫十六進制字串   |
+| 請求主體     | JSON        | 依 API 端點而定 | POST / PUT / DELETE 請求主體              |
 
 <span id="signature-payload" data-sixmm-canonical-anchor="signature-payload" aria-hidden="true"></span>
 
@@ -32,7 +32,7 @@ signature = HMAC-SHA256(apiSecret, payload)
 * 伺服器在移除 `signature`後驗證原始查詢字串;它不會重新排序查詢參數。
 * 用於簽署的查詢參數順序必須與實際請求 URL相符。
 * 若存在請求實體，用於簽署的 JSON 字串必須與實際傳送的實體完全一致。
-* 順序相關路徑會執行簽名重播檢查。在短時間內重複使用相同簽名會返回 `Signature replay detected`。
+* 訂單相關路徑會檢查簽名是否遭重放。若短時間內重複使用相同簽名，會回傳 `Signature replay detected`。
 
 <span id="server-time" data-sixmm-canonical-anchor="server-time" aria-hidden="true"></span>
 
@@ -70,7 +70,7 @@ GET /v1/time
 GET /v1/private/order/current?symbol=BTCUSDT&timestamp=1772710377808&signature=...
 ```
 
-特徵有效載荷：
+簽名用的原始資料：
 
 ```
 symbol=BTCUSDT&timestamp=1772710377808
@@ -92,7 +92,7 @@ POST /v1/private/order/place?timestamp=1772710377808&signature=...
 {"symbol":"BTCUSDT","type":"LIMIT","side":"BUY","price":"85000","quantity":"0.1","timeInForce":"GTC","makerOnly":true,"clientOrderId":"ext-1772710377808-001"}
 ```
 
-特徵有效載荷：
+簽名用的原始資料：
 
 ```
 timestamp=1772710377808{"symbol":"BTCUSDT","type":"LIMIT","side":"BUY","price":"85000","quantity":"0.1","timeInForce":"GTC","makerOnly":true,"clientOrderId":"ext-1772710377808-001"}
@@ -161,17 +161,17 @@ print(signed_request("GET", "/v1/private/order/current", {"symbol": "BTCUSDT"}))
 
 ## 相關安全指南
 
-- [認證]（/developer-api/authentication）
-- [API Key 管理 ]（/developer-api/api-key-management）
-- 【秘密與簽名】（/sdk/security/secrets-signing）
-- [錯誤代碼與故障排除]（/developer-api/error-codes-and-troubleshooting）
+- [認證](/zh-TW/developer-api/authentication)
+- [API Key 管理](/zh-TW/developer-api/api-key-management)
+- [密鑰與簽章](/zh-TW/sdk/security/secrets-signing)
+- [錯誤代碼與故障排除](/zh-TW/developer-api/error-codes-and-troubleshooting)
 {/* sixmm-localized-link-repair:start */}
-<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" aria-hidden="true"></span>
+<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" data-sixmm-related-locales="es-419 it fr zh-TW pt-BR pl pt-PT es-ES ar" data-sixmm-related-fallback="related-security-guides" aria-hidden="true"></span>
 
 ## 相關頁面
 
 - [6MM API 認證： JWT 與 API 金鑰](/zh-TW/developer-api/authentication)
 - [API Key 管理](/zh-TW/developer-api/api-key-management)
-- [Agent SDK 祕密與 HMAC 手語](/zh-TW/sdk/security/secrets-signing)
+- [Agent SDK 密鑰與 HMAC 簽章](/zh-TW/sdk/security/secrets-signing)
 - [錯誤代碼與故障排除](/zh-TW/developer-api/error-codes-and-troubleshooting)
 {/* sixmm-localized-link-repair:end */}

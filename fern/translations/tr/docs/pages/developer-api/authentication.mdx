@@ -15,7 +15,7 @@ canonical-url: https://docs.6mm.com/tr/developer-api/authentication
 | --- | --- | --- |
 | Kullanıcı oturumu API çağrıları | JWT | Giriş sonrası geri dönen erişim tokenini kullanır. |
 | API Anahtarları oluştur, güncelle veya iptal et | JWT | API Key yönetim uç noktaları API Key kendi kendini yönetmeyi kabul etmez. |
-| Sunucudan sunucuya hesap veya ticaret çağrıları | API Key + HMAC imzası | Kapsamlı izinleri ve imzalı arka uç isteklerini destekler. |
+| Sunucudan sunucuya hesap veya ticaret çağrıları | API Key + HMAC imzası | Kapsamı belirlenmiş izinleri ve imzalı arka uç isteklerini destekler. |
 
 <span data-sixmm-canonical-anchor="jwt" aria-hidden="true"></span>
 
@@ -39,9 +39,9 @@ Tokenı URL'lere ve loglara girme. Bir token süresi dolduğunda, onaylı giriş
 X-API-KEY: YOUR_API_KEY
 ```
 
-API Key yönetim uç noktaları JWTkullanmalıdır. API Anahtarlar kendi başlarına idare edemez.
+API anahtarı yönetim uç noktalarında JWT kullanılmalıdır. Bir API anahtarı kendisini yönetmek için kullanılamaz.
 
-API Key talepler ayrıca şu tarihte tanımlanan zaman damgası ve HMAC imzası gerektirir [İstek İmzaları](/tr/developer-api/request-signing). İlgili API sırrı yalnızca bir arka uç sır yönetim sisteminde saklayın.
+API anahtarıyla yapılan isteklerde [İstek imzalama](/tr/developer-api/request-signing) bölümünde açıklanan zaman damgası ve HMAC imzası da gereklidir. İlgili API sırrını yalnızca arka uçtaki bir gizli bilgi yönetim sisteminde saklayın.
 
 <span id="api-key-permissions" data-sixmm-canonical-anchor="api-key-permissions" aria-hidden="true"></span>
 
@@ -50,8 +50,8 @@ API Key talepler ayrıca şu tarihte tanımlanan zaman damgası ve HMAC imzası 
 | Değer | İzin | Tanım                                                                                                                                                                                    |
 | ----- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `1`   | Oku       | Kullanıcı bilgileri, varlıklar, hesap değişim kayıtları, istatistikler, listenKey, favori semboller ve ilgili kullanıcı/hesap uç noktaları. Sipariş ve pozisyon uç noktaları, sorgular dahil, Ticaret izni gerektirir |
-| `2`   | Ticaret      | Hem sorgu hem de yazma işlemlerini içeren sıra ve konum uç noktaları                                                                                                                        |
-| `4`   | Çekilme   | Rezerv fon izni                                                                                                                                                                       |
+| `2`   | İşlem | Sorgulama ve yazma işlemleri dâhil olmak üzere emir ve pozisyon uç noktaları |
+| `4`   | Para çekme | Fonlarla ilgili ayrılmış izin |
 
 Hem okuma hem de ticaret izni vermek için `permissions=3`kullanın.
 
@@ -62,11 +62,11 @@ Entegrasyon için gereken en küçük izin setini kullanın. Bir piyasa veri ser
 ## Üretim güvenlik kontrol listesi
 
 - Geliştirme, aşamalama ve üretim için ayrı API Anahtarları oluşturmak.
-- Entegrasyonun kararlı çıkış adreslerine sahip olduğu IP beyaz listesi uygulanır.
+- Entegrasyonun sabit çıkış adresleri varsa bir IP beyaz listesi uygulayın.
 - Tarayıcı, mobil veya masaüstü uygulama kodlarında API sırları asla açığa çıkarmayın.
 - İmzalı istekler oluşturmadan önce sunucu zamanını senkronize edin.
-- Yetkilendirme başlıklarını, API Anahtarları, imzaları ve uygulama kayıtlarından sırları düzeltin.
-- Bir anahtarı hemen geri alın ve değiştirin.
+- Uygulama günlüklerinden yetkilendirme başlıklarını, API anahtarlarını, imzaları ve gizli bilgileri kaldırın.
+- Bir anahtarın açığa çıkmış olabileceğinden şüpheleniyorsanız anahtarı hemen iptal edin ve yenisiyle değiştirin.
 
 <span id="next-steps" data-sixmm-canonical-anchor="next-steps" aria-hidden="true"></span>
 

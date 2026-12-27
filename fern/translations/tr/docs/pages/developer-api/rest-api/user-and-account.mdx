@@ -1,6 +1,6 @@
 ---
 title: "Kullanıcı ve Hesap"
-description: "Profilleri, bakiyeleri, hesap durumunu, izinleri ve partnere bağlı hesap bilgilerini almak için 6MM kullanıcı ve hesap uç noktalarını kullanın."
+description: "Kullanıcı profili, bakiye, hesap hareketleri, işlem hacmi, PnL, listenKey ve favori işlem çiftlerinin yönetimi için 6MM REST uç noktalarını inceleyin."
 slug: developer-api/rest-api/user-and-account
 canonical-url: https://docs.6mm.com/tr/developer-api/rest-api/user-and-account
 ---
@@ -41,12 +41,14 @@ Yanıt alanları:
 | `userAsset.userId`        | string | Dış kullanıcı Kimliği                |
 | `userAsset.assetType`     | string | Varlık türü                      |
 | `userAsset.walletBalance` | string | Cüzdan bakiyesi                  |
-| `userAsset.frozenMargin`  | string | Kayır, bekleyen emirler nedeniyle donduruldu |
+| `userAsset.frozenMargin`  | string | Bekleyen emirler nedeniyle dondurulan marjin |
 | `userAsset.usedMargin`    | string | Pozisyonlar tarafından kullanılan marj        |
+
+<span id="yarat-listenkey" data-sixmm-anchor-target="create-listenkey" aria-hidden="true"></span>
 
 <span id="create-listenkey" data-sixmm-canonical-anchor="create-listenkey" aria-hidden="true"></span>
 
-## Yarat listenKey
+## listenKey oluşturma
 
 ```http
 POST /v1/private/user/listen-key
@@ -54,29 +56,45 @@ POST /v1/private/user/listen-key
 
 Özel WebSocket akışları için kimlik doğrulama anahtarı oluşturur.
 
+<span id="yenileme-listenkey" data-sixmm-anchor-target="renew-listenkey" aria-hidden="true"></span>
+
 <span id="renew-listenkey" data-sixmm-canonical-anchor="renew-listenkey" aria-hidden="true"></span>
 
-## Yenileme listenKey
+## listenKey yenileme
 
 ```http
 PUT /v1/private/user/listen-key
+Content-Type: application/json
+```
+
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
 Geçerliliğini listenKey genişletiyor.
 
+<span id="yakın-listenkey" data-sixmm-anchor-target="close-listenkey" aria-hidden="true"></span>
+
 <span id="close-listenkey" data-sixmm-canonical-anchor="close-listenkey" aria-hidden="true"></span>
 
-## Yakın listenKey
+## listenKey kapatma
 
 ```http
 DELETE /v1/private/user/listen-key
+Content-Type: application/json
+```
+
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
 Belirtilen listenKeykapatır.
 
+<span id="hesap-değişiklik-kayıtları" data-sixmm-anchor-target="account-change-logs" aria-hidden="true"></span>
+
 <span id="account-change-logs" data-sixmm-canonical-anchor="account-change-logs" aria-hidden="true"></span>
 
-## Hesap Değişiklik Kayıtları
+## Hesap hareketleri
 
 ```http
 GET /v1/private/user/account-change-log?assetType=USDT&page=1&pageSize=20
@@ -87,7 +105,7 @@ GET /v1/private/user/account-change-log?assetType=USDT&page=1&pageSize=20
 | Parametre    | Tip   | Gerekli | Tanım                  |
 | ------------ | ------ | -------- | ---------------------------- |
 | `assetType`  | string | Hayır       | Varlık türü, örneğin `USDT`   |
-| `changeType` | string | Hayır       | Türü değiştir                  |
+| `changeType` | string | Hayır       | Hesap hareketi türü                  |
 | `startTime`  | int64  | Hayır       | Başlama zamanı                   |
 | `endTime`    | int64  | Hayır       | Son zaman                     |
 | `page`       | int32  | Hayır       | Sayfa numarası, varsayılan `1`     |
@@ -101,10 +119,10 @@ Yanıt alanları:
 | `list[].amount`              | string | Değişen miktar               |
 | `list[].walletBalanceBefore` | string | Değişimden önceki cüzdan bakiyesi |
 | `list[].walletBalanceAfter`  | string | Para değişikliğinden sonra cüzdan bakiyesi  |
-| `list[].frozenBalanceBefore` | string | Değişimden önce donmuş denge |
-| `list[].frozenBalanceAfter`  | string | Değişim sonrası donmuş denge  |
-| `list[].changeType`          | string | Türü değiştir                  |
-| `list[].referenceId`         | string | İlgili İşletme Kimliği          |
+| `list[].frozenBalanceBefore` | string | Değişimden önceki dondurulmuş bakiye |
+| `list[].frozenBalanceAfter`  | string | Değişimden sonraki dondurulmuş bakiye  |
+| `list[].changeType`          | string | Hesap hareketi türü                  |
+| `list[].referenceId`         | string | İlgili işleme ait kimlik          |
 | `list[].createdAt`           | int64  | Yaratım zamanı                |
 | `total`                      | int64  | Toplam sayım                  |
 
@@ -123,9 +141,11 @@ Yanıt alanları:
 | `volume30d`   | string | Son 30 günün kümülatif işlem hacmi |
 | `feeTotal30d` | string | Son 30 gündeki birikimli ücretler           |
 
+<span id="denge-tarihi" data-sixmm-anchor-target="balance-history" aria-hidden="true"></span>
+
 <span id="balance-history" data-sixmm-canonical-anchor="balance-history" aria-hidden="true"></span>
 
-## Denge Tarihi
+## Bakiye geçmişi
 
 ```http
 GET /v1/private/user/balance-history?period=1D&limit=30
@@ -136,7 +156,7 @@ GET /v1/private/user/balance-history?period=1D&limit=30
 | Parametre | Tip   | Gerekli | Tanım                            |
 | --------- | ------ | -------- | -------------------------------------- |
 | `period`  | string | Evet      | `1D` / `1W` / `1M`                     |
-| `limit`   | int    | Hayır       | Iade edilen eşya sayısı, varsayılan `30` |
+| `limit`   | int    | Hayır       | Döndürülen kayıt sayısı, varsayılan `30` |
 
 Yanıt alanları:
 
@@ -168,10 +188,10 @@ Yanıt alanları:
 | `todayVolume`        | string | Bugünün sözleşme işlem hacmi                                      |
 | `totalVolume`        | string | Kümülatif sözleşme işlem hacmi                                   |
 | `totalPnl`           | string | Kümülatif gerçekleşen PnL                                              |
-| `maxDrawdown30d`     | string | Son 30 gündeki maksimum çekim miktarı                        |
+| `maxDrawdown30d`     | string | Son 30 gündeki maksimum düşüş tutarı                        |
 | `maxDrawdown30dRate` | string | Son 30 gündeki maksimum azalma oranı, ondalık olarak `0` 'den `1` |
-| `transferIn`         | string | Kümülatif transfer edilen fonlar                                      |
-| `transferOut`        | string | Kümülatif aktarılan fonlar                                     |
+| `transferIn`         | string | Hesaba aktarılan toplam tutar                                      |
+| `transferOut`        | string | Hesaptan aktarılan toplam tutar                                     |
 | `items[]`            | array  | Varlık eğilimi verileri                                                     |
 
 <span id="asset-overview-summary" data-sixmm-canonical-anchor="asset-overview-summary" aria-hidden="true"></span>
@@ -241,7 +261,7 @@ Yanıt alanları:
 
 | Saha     | Tip      | Tanım          |
 | --------- | --------- | -------------------- |
-| `symbols` | String\[] | Favori sembol listesi |
+| `symbols` | string\[] | Favori sembol listesi |
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 

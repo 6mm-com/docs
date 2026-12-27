@@ -76,7 +76,7 @@ current.limit = 100;
 PerpetualResponse currentPage = client.listCurrentPerpetualOrders(current);
 ```
 
-查询最近一小时合约账变，并处理游标。下面示例不自动重试；实际应用遇限流或暂时故障时按相关指南恢复同一页。
+示例用游标分页查询最近一小时的合约账变，不会自动重试。遇到限流或临时故障时，按下文说明重试同一页。包含此代码的 Java 方法需捕获 `Thread.sleep` 抛出的 `InterruptedException`，或声明 `throws InterruptedException`。
 
 ```java
 PerpetualLedgerRequest ledger = new PerpetualLedgerRequest();
@@ -133,7 +133,7 @@ while (true) {
 
 ### 错误与恢复
 
-HTTP 成功不代表业务成功，必须检查 `code`。Java SDK 会以 `AgentApiException` 抛出业务错误。
+即使 HTTP 请求成功，也要检查 `code`。业务码非零时，Java SDK 会抛出 `AgentApiException`。若 `platformUserIds` 为空列表，SDK 会在发送请求前直接抛出 `AgentSdkException`，此时没有服务端错误码。
 
 | 业务码 | 典型含义 | 处理 |
 | --- | --- | --- |
@@ -145,7 +145,7 @@ HTTP 成功不代表业务成功，必须检查 `code`。Java SDK 会以 `AgentA
 | `6904` | 服务暂不可用、并发或查询资源保护 | 降低并发、缩小窗口；持续出现联系平台 |
 | `6905` | 六类查询共享额度已耗尽 | 退避后重新调用原失败页 |
 
-限流、超时或暂时故障后保留原失败页的 `cursor` 和所有筛选条件；每次重新调用 SDK 会生成新 `timestamp`、`nonce`、`sign`。不能直接跳到下一页，也不能把故障当作空结果。SDK 不负责自动重试资金业务。
+遇到限流、超时或暂时故障时，请保留失败页的 `cursor` 和所有筛选条件，重试同一页。每次重新调用 SDK 都会生成新的 `timestamp`、`nonce` 和 `sign`。请勿直接跳到下一页或将失败视为空结果。SDK 不会自动重试资金交易。
 
 
 <span id="common-response-and-pagination" data-sixmm-canonical-anchor="common-response-and-pagination" aria-hidden="true"></span>
@@ -176,7 +176,7 @@ HTTP 成功不代表业务成功，必须检查 `code`。Java SDK 会以 `AgentA
 | 条件委托 | `CONDITION_ORDER` | `data.conditionId` |
 | 成交明细 | `TRADE_FILL` | `data.fillId`，不是 tradeId |
 | 当前/历史持仓 | `POSITION` | `data.positionId` |
-| 合约账变明细 | `ACCOUNT_LEDGER` | 单条账变明细标识，**不是 data.ledgerId** |
+| 合约账变明细 | `ACCOUNT_LEDGER` | 单条账变明细的标识。**不能用 `data.ledgerId` 代替该标识。** |
 
 同一个 `ledgerId` 可以拆出手续费、盈亏等多条明细；按 ledgerId 去重会丢数据。不同资源的 ID 不能混用。分页和字段保存规则见接入指南相关指南。
 
@@ -208,14 +208,14 @@ HTTP 成功不代表业务成功，必须检查 `code`。Java SDK 会以 `AgentA
 
 普通委托的 CANCELED 与条件单的 CANCELLED 拼写不同；条件单已触发不等于生成的普通委托已成交。不要复用同一套 status 翻译表处理所有资源。
 
-条件委托 marginMode 返回 CROSS / ISOLATED；历史普通委托及持仓目前返回 "1" / "2"，分别为全仓/逐仓。当前普通委托不提供 marginMode。商户可以在自己的展示层按资源归一化，原始值仍需保存。
+条件委托的 marginMode 返回 CROSS 或 ISOLATED。历史普通委托、当前持仓和历史持仓返回字符串"1"（全仓）或"2"（逐仓）。当前普通委托不返回 marginMode。商户可按资源类型统一展示格式，仍需保存原始值。
 
 
 <span id="fields-declared-in-the-model-but-not-provided-in-this-query" data-sixmm-canonical-anchor="fields-declared-in-the-model-but-not-provided-in-this-query" aria-hidden="true"></span>
 
 ## 模型中声明但本次查询不提供的字段
 
-通用 RecordData / Java PerpetualData 模型还声明了下列字段，但当前六类正式读取逻辑不填充它们。**不应列为可用业务数据，也不能用字段默认值替代真实结果。**
+通用 RecordData 模型和 Java 的 PerpetualData 模型还声明了以下字段，目前六类正式查询均不填充这些字段。**不应将这些字段列为可用业务数据，也不能用字段默认值替代真实结果。**
 
 | 字段 | 模型类型 | 当前边界 |
 | --- | --- | --- |

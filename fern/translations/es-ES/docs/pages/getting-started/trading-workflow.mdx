@@ -21,8 +21,8 @@ Esta sección explica el flujo de trabajo principal de trading y los mecanismos 
 
 * Tipo de contrato: Contratos perpetuos con margen en U
 * Activo de asentamiento: Stablecoin (por ejemplo, USDT)
-* Sin expiración: Los puestos no expiran y pueden mantenerse indefinidamente
-* Control de Riesgos Basado en Precio Marca: Utilizado para el cálculo y liquidación de márgenes
+* Las posiciones no tienen fecha de vencimiento y se pueden mantener indefinidamente
+* Control del riesgo basado en el precio de marca (Mark Price): se utiliza para calcular el margen y determinar la liquidación.
 
 ***
 
@@ -40,17 +40,21 @@ Una orden de mercado busca ejecutarse contra la liquidez disponible a los mejore
 
 ***
 
+<span id="orden-límite" data-sixmm-anchor-target="limit-order" aria-hidden="true"></span>
+
 <span id="limit-order" data-sixmm-canonical-anchor="limit-order" aria-hidden="true"></span>
 
-## Orden límite
+## Orden limitada
 
-* Solo se ejecuta al precio especificado o mejor
-* Proporciona control de precios
-* Puede permanecer abierto hasta que se llene o se cancele
+* Solo se ejecuta al precio especificado o a uno mejor
+* Permite controlar el precio
+* Puede permanecer abierta hasta que se ejecute o se cancele
+
+<span id="orden-de-parada" data-sixmm-anchor-target="stop-order" aria-hidden="true"></span>
 
 <span id="stop-order" data-sixmm-canonical-anchor="stop-order" aria-hidden="true"></span>
 
-## Orden de parada
+## Orden stop
 
 * Activa una orden de mercado o límite una vez alcanzado el precio de disparo
 * Comúnmente usado para estrategias de stop-loss o breakout
@@ -59,7 +63,7 @@ Una orden de mercado busca ejecutarse contra la liquidez disponible a los mejore
 
 ***
 
-Envío significa que se ha enviado una solicitud de pedido; la aceptación, la activación y la ejecución son estados separados. Una orden de mercado activada depende de la liquidez disponible. Una orden límite activada también debe satisfacer su precio límite y puede permanecer sin ejecutar.
+El envío indica que se ha enviado la solicitud de orden. La aceptación, la activación y la ejecución son estados distintos. Una vez activada la orden de mercado, su ejecución depende de la liquidez disponible. Una orden limitada activada también debe respetar el precio límite y puede quedar sin ejecutar.
 
 <span id="leverage-and-margin" data-sixmm-canonical-anchor="leverage-and-margin" aria-hidden="true"></span>
 
@@ -69,7 +73,7 @@ Envío significa que se ha enviado una solicitud de pedido; la aceptación, la a
 * El margen se calcula en función de:
   * Tamaño de la posición
   * Nivel de apalancamiento
-  * Marca precio
+  * Precio de marca
 
 Un mayor apalancamiento aumenta los rendimientos potenciales, pero también aumenta el riesgo de liquidación.
 
@@ -83,9 +87,9 @@ Los contratos perpetuos utilizan un mecanismo de tipo de inversión para mantene
 
 * Los pagos de financiación se realizan a intervalos programados
 * Si la tasa de financiación es positiva:
-  * Posiciones largas pagan a corto
+  * Los titulares de posiciones largas pagan la comisión de financiación a los titulares de posiciones cortas
 * Si la tasa de financiación es negativa:
-  * Las posiciones cortas pagan a largo plazo
+  * Los titulares de posiciones cortas pagan la comisión de financiación a los titulares de posiciones largas
 
 6MM no cobra tarifas de financiación. Los pagos de financiación se liquidan según las reglas del contrato y se registran por separado de las tarifas comerciales. Verifique la dirección, el monto y el resultado de la liquidación con los registros de pago y financiación de la cuenta y las transacciones de saldo vinculadas.
 
@@ -101,8 +105,8 @@ Los contratos perpetuos utilizan un mecanismo de tipo de inversión para mantene
 
 * Se cobran honorarios cuando se ejecutan órdenes
 * Las tarifas pueden variar para:
-  * Órdenes de fabricante
-  * Órdenes de receptor
+  * Órdenes Maker
+  * Órdenes Taker
 
 Las tarifas Maker / Taker aplicables siguen las reglas del socio o plataforma de marca blanca y pueden variar según el par comercial y la configuración.
 
@@ -122,8 +126,8 @@ Los usuarios pueden reducir el deslizamiento utilizando órdenes límite y gesti
 ## Ciclo de vida de la posición
 
 1. Los fondos se asignan a la Cuenta Perpetua
-2. Se realiza un pedido y se empareja con el motor de 6MM
-3. Se abre una plaza al ejecución.
+2. Se envía una orden y el motor de 6MM la cruza con las órdenes correspondientes
+3. Al ejecutarse la orden, se abre una posición
 4. Actualización de márgenes y PnL en tiempo real
 5. Las tasas de financiación se aplican a intervalos programados
 6. La posición se cierra manualmente o mediante TP/SL

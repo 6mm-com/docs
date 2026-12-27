@@ -16,7 +16,7 @@ Keempat jenis peristiwa menggunakan satu panggilan balik pedagang URL dan dikiri
 | Tajuk | Keterangan |
 | --- | --- |
 | `X-Agent-Timestamp` | Stempel waktu Unix dalam hitungan detik. |
-| `X-Agent-Nonce` | Tidak sekali pun. |
+| `X-Agent-Nonce` | String acak (nonce). |
 | `X-Agent-Signature` | HMAC-SHA256 tanda tangan heksadesimal. |
 
 ```text
@@ -37,7 +37,7 @@ Gunakan rahasia pedagang API untuk menghitung HMAC-SHA256 tanda tangan heksadesi
 
 Verifikasi tanda tangan terlebih dahulu, lalu periksa rentang waktu (disarankan ±300 detik), pedagang, dan lingkungan. Selanjutnya ekstrak identitas idempotensi dan tangani notifikasi dengan andal. Pertahankan nilai peristiwa yang tidak diketahui untuk diagnosis; jangan pernah menafsirkannya sebagai kesuksesan dana. Pembantu verifikasi tidak melakukan pemeriksaan jangka waktu, kepemilikan, atau deduplikasi terus-menerus.
 
-Kembalikan HTTP 2xx setelah menyelesaikan pemrosesan atau mengonfirmasi duplikat yang identik; kembalikan non-2xx jika gagal. Pengirim peringatan mempunyai batas waktu HTTP 5 detik dan paling banyak 8 kali percobaan. Percobaan ulang mempertahankan tubuh yang membeku; hanya stempel waktu tanda tangan dan nonce yang berubah. Tanggapi segera setelah penerimaan yang dapat diandalkan; pekerjaan bisnis jangka panjang dapat menggunakan tugas-tugas terus-menerus dari pedagang itu sendiri.
+Kembalikan HTTP 2xx setelah pemrosesan selesai atau setelah memastikan bahwa notifikasi merupakan duplikat dengan isi yang identik. Jika pemrosesan gagal, kembalikan kode di luar rentang 2xx. Pengirim peringatan menerapkan batas waktu HTTP 5 detik dan melakukan maksimal 8 percobaan. Isi permintaan tetap sama pada setiap percobaan ulang. Hanya stempel waktu tanda tangan dan nonce yang berubah. Segera berikan respons setelah memastikan notifikasi telah diterima dengan andal. Merchant dapat menjalankan pekerjaan yang memakan waktu secara asinkron melalui tugas persisten miliknya sendiri.
 
 Notifikasi merchant tidak bergantung pada status online pengguna. Dorongan pengguna platform hanyalah penyampaian upaya terbaik secara online, tanpa pemutaran ulang offline; fase satu tidak memiliki kotak masuk notifikasi.
 
@@ -49,7 +49,7 @@ Panggilan balik dana dan peringatan likuidasi **hanya menggunakan kode status HT
 
 | Respon pedagang | Perilaku platform |
 | --- | --- |
-| HTTP 200–299, termasuk 200, 202, dan 204 | Pengiriman berhasil; pengiriman ulang otomatis berhenti setelah status sukses dipertahankan. |
+| HTTP 200–299, termasuk 200, 202, dan 204 | Pengiriman berhasil; pengiriman ulang otomatis berhenti setelah status sukses disimpan secara persisten. |
 | Respons akhir non-2xx, termasuk 400, 401, 403, 409, 429, 500, dan 503 | Pengiriman gagal dan percobaan ulang mengikuti kebijakan backoff yang ada; setelah batas percobaan ditandai `DEAD`. 4xx tidak secara otomatis mengakui pemberitahuan tersebut. |
 | Kegagalan koneksi atau batas waktu respons tanpa respons yang dapat digunakan | Hasilnya belum dikonfirmasi dan dicoba ulang berdasarkan kebijakan kegagalan. |
 
@@ -124,7 +124,7 @@ Jika kerangka kerja atau pengendali pengecualian global membungkus kegagalan bis
 
 Urutan yang disarankan: verifikasi tanda tangan dan periksa waktu / pedagang / lingkungan → ekstrak identitas idempotensi → proses data bisnis dan catatan deduplikasi yang berhasil dalam suatu transaksi, atau simpan tugas yang tertunda dengan andal → kembalikan 200/204 setelah penerapan berhasil. Jangan kembalikan 2xx atau tandai notifikasi diproses sebelum penulisan database berhasil.
 
-Pengiriman duplikat masih dapat terjadi setelah pemrosesan pedagang berhasil: respons mungkin hilang, atau platform mungkin menerima 2xx tetapi gagal bertahan `SUCCESS`. HTTP panggilan balik tidak menjamin pengiriman satu kali. Pertahankan deduplikasi dalam lingkup pedagang dan `environment`. Penggunaan dana `orderType:orderId:targetStatus`; peringatan gunakan `liquidation.warning:notificationId`. Untuk badan identik yang sudah diproses, kembalikan 2xx tanpa mengkredit dana atau mengeluarkan pengingat lagi. Untuk identitas yang sama dengan badan berbeda, catat konflik dan kembalikan non-2xx; jangan menimpa catatan aslinya.
+Notifikasi dapat terkirim lagi meskipun merchant telah berhasil memprosesnya. Respons bisa hilang, atau platform mungkin menerima 2xx tetapi gagal menyimpan status `SUCCESS` secara persisten. Callback HTTP tidak menjamin pengiriman hanya satu kali. Simpan catatan deduplikasi secara persisten untuk setiap kombinasi merchant dan `environment`. Gunakan kunci `orderType:orderId:targetStatus` untuk transaksi dana dan `liquidation.warning:notificationId` untuk peringatan. Jika isi notifikasi sama persis dengan yang sudah diproses, kembalikan 2xx tanpa mengkreditkan dana atau mengirim pengingat lagi. Jika kuncinya sama tetapi isinya berbeda, catat konflik dan kembalikan kode status di luar rentang 2xx. Jangan timpa catatan asli.
 
 Pengakuan berhasil berarti pedagang menerima/memproses pemberitahuan, bukan bahwa pengoperasian dana berhasil. Setelah mencatat notifikasi dana yang valid dengan `targetStatus=FAILED`, kembalikan juga 2xx; kegagalan pesanan bukan alasan untuk menolak pengakuan pemberitahuan.
 

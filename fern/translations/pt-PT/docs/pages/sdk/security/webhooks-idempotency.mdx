@@ -16,7 +16,7 @@ Todos os quatro tipos de eventos utilizam um callback de comerciante URL e são 
 | Cabeçalho | Descrição |
 | --- | --- |
 | `X-Agent-Timestamp` | Carimbo de data/hora Unix em segundos. |
-| `X-Agent-Nonce` | Uma vez. |
+| `X-Agent-Nonce` | Cadeia de caracteres aleatória (nonce). |
 | `X-Agent-Signature` | HMAC-SHA256 assinatura hexadecimal. |
 
 ```text
@@ -49,7 +49,7 @@ Os retornos de chamada de fundos e os avisos de liquidação utilizam **apenas o
 
 | Resposta do comerciante | Comportamento da plataforma |
 | --- | --- |
-| HTTP 200–299, incluindo 200, 202 e 204 | A entrega foi bem-sucedida; os reenvios automáticos param depois de o estado de sucesso persistir. |
+| HTTP 200–299, incluindo 200, 202 e 204 | A entrega foi bem-sucedida; os reenvios automáticos param após o armazenamento persistente do estado de sucesso. |
 | Resposta final não 2xx, incluindo 400, 401, 403, 409, 429, 500 e 503 | A entrega falha e as novas tentativas seguem a política de espera existente; após o limite de tentativas é marcado `DEAD`. Um 4xx não reconhece automaticamente a notificação. |
 | Falha de ligação ou tempo limite de resposta sem uma resposta utilizável | O resultado não é confirmado e é novamente tentado de acordo com a política de falhas. |
 
@@ -105,7 +105,7 @@ Content-Type: application/json
 {"result":"INVALID_SIGNATURE"}
 ```
 
-Estes órgãos de resposta não alteram as decisões de novas tentativas. Não espere que um 401 ou 409 interrompa permanentemente as novas tentativas; investigue a subscrição, o conteúdo da notificação ou a configuração do comerciante.
+Estes corpos de resposta não alteram as decisões de novas tentativas. Não espere que um 401 ou 409 interrompa permanentemente as novas tentativas; investigue a assinatura, o conteúdo da notificação ou a configuração do comerciante.
 
 **Exemplo incorreto: a resposta seguinte ainda conta como entrega bem-sucedida. A plataforma não tentará novamente por causa de `success:false`.**
 
@@ -124,7 +124,7 @@ Se a estrutura ou o gestor de exceções global agrupar falhas de negócio em HT
 
 Ordem recomendada: verificar a assinatura e verificar o horário/comerciante/ambiente → extrair a identidade de idempotência → processar dados de negócio e registos de desduplicação bem-sucedidos numa transação ou guardar de forma fiável uma tarefa pendente → retornar 200/204 após o commit ser bem-sucedido. Não devolva 2xx nem marque a notificação como processada antes de uma gravação bem-sucedida na base de dados.
 
-A entrega duplicada pode ainda ocorrer após o processamento do comerciante ser bem-sucedido: a resposta pode ser perdida ou a plataforma pode receber 2xx, mas não persistir `SUCCESS`. Os callbacks HTTP não garantem uma entrega única. Persista a desduplicação no âmbito do comerciante e `environment`. Utilização de fundos `orderType:orderId:targetStatus`; avisos utilizam `liquidation.warning:notificationId`. Para um corpo idêntico já processado, devolva 2xx sem creditar fundos ou emitir um lembrete novamente. Para a mesma identidade com órgão diferente, registar conflito e devolver não-2xx; não substitua o registo original.
+A notificação pode voltar a ser entregue mesmo depois de o comerciante a processar com êxito. A resposta pode perder-se ou a plataforma pode receber 2xx sem conseguir guardar de forma persistente o estado `SUCCESS`. Os callbacks HTTP não garantem que a notificação seja entregue uma única vez. Guarde os registos de deduplicação de forma persistente para cada combinação de comerciante e `environment`. Utilize a chave `orderType:orderId:targetStatus` para operações financeiras e `liquidation.warning:notificationId` para alertas. Se o corpo da notificação for idêntico ao de uma notificação já processada, devolva 2xx sem voltar a creditar o montante nem a enviar o lembrete. Se a chave for a mesma e o corpo for diferente, registe o conflito e devolva um código de estado fora do intervalo 2xx. Não substitua o registo original.
 
 O sucesso da confirmação significa que o comerciante recebeu/processou a notificação, e não que a operação de fundos foi bem-sucedida. Após registar uma notificação de fundos válida com `targetStatus=FAILED`, devolva também 2xx; uma falha no pedido não é motivo para rejeitar a confirmação da notificação.
 

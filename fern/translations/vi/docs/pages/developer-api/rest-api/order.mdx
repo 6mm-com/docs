@@ -1,17 +1,19 @@
 ---
 title: "Lệnh"
-description: "Sử dụng 6MM đầu cuối đơn hàng để tạo, truy vấn, hủy và quản lý các đơn hàng vĩnh viễn đồng thời xử lý quyền, định danh và trạng thái vòng đời."
+description: "Sử dụng các điểm cuối lệnh của 6MM để tạo, truy vấn, hủy và quản lý lệnh hợp đồng vĩnh cửu, đồng thời xử lý quyền, mã định danh và trạng thái trong vòng đời lệnh."
 slug: developer-api/rest-api/order
 canonical-url: https://docs.6mm.com/vi/developer-api/rest-api/order
 ---
 
 > **Lưu ý**
 >
-> Các điểm cuối đơn hàng yêu cầu quyền giao dịch.
+> Các điểm cuối lệnh yêu cầu quyền giao dịch.
+
+<span id="đặt-hàng" data-sixmm-anchor-target="place-order" aria-hidden="true"></span>
 
 <span id="place-order" data-sixmm-canonical-anchor="place-order" aria-hidden="true"></span>
 
-## đặt hàng
+## Đặt lệnh
 
 ```http
 POST /v1/private/order/place
@@ -22,7 +24,7 @@ Content-Type: application/json
 
 | Tham số       | Loại   | Bắt buộc               | Mô tả                                                                                                                   |
 | --------------- | ------ | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `symbol`        | string | Đúng vậy                    | Biểu tượng                                                                                                                        |
+| `symbol`        | string | Đúng vậy                    | Mã cặp giao dịch                                                                                                                        |
 | `type`          | string | Đúng vậy                    | `LIMIT` / `MARKET`                                                                                                            |
 | `side`          | string | Đúng vậy                    | `BUY` / `SELL`                                                                                                                |
 | `positionSide`  | string | Không                     | `BOTH` / `LONG` / `SHORT`, `BOTH` mặc định                                                                                     |
@@ -30,11 +32,11 @@ Content-Type: application/json
 | `quantity`      | string | Yêu cầu có điều kiện | Số lượng. Có thể bỏ qua khi `closePosition=true`                                                                            |
 | `timeInForce`   | string | Không                     | `GTC` / `IOC` / `FOK`, `GTC` mặc định                                                                                          |
 | `reduceOnly`    | bool   | Không                     | Chỉ giảm, `false` mặc định                                                                                                  |
-| `makerOnly`     | bool   | Không                     | Chỉ dành cho nhà sản xuất, `false` mặc định                                                                                                   |
-| `closePosition` | bool   | Không                     | Đóng toàn bộ vị trí, mặc định `false`                                                                                    |
+| `makerOnly`     | bool   | Không                     | Chỉ khớp lệnh với vai trò Maker, mặc định là `false` |
+| `closePosition` | bool   | Không                     | Đóng toàn bộ vị thế, mặc định `false`                                                                                    |
 | `clientOrderId` | string | Không                     | ID đơn hàng do khách hàng định nghĩa                                                                                                       |
 | `placeType`     | string | Không                     | Dấu hiệu loại đặt hàng                                                                                                   |
-| `priceType`     | int32  | Không                     | BBO loại giá: `0` giá xác định, `1` đối thủ là 1, `2` đối thủ 5, `3` cùng  1, `4` cùng đội 5 |
+| `priceType`     | int32  | Không                     | Loại giá BBO: `0` giá chỉ định, `1` giá mức 1 phía đối diện, `2` giá mức 5 phía đối diện, `3` giá mức 1 cùng phía, `4` giá mức 5 cùng phía |
 
 **Yêu cầu ví dụ:**
 
@@ -55,14 +57,16 @@ Content-Type: application/json
 
 | Lĩnh vực           | Loại   | Mô tả             |
 | --------------- | ------ | ----------------------- |
-| `orderId`       | string | ID đơn hàng máy chủ         |
+| `orderId`       | string | ID lệnh trên máy chủ         |
 | `clientOrderId` | string | ID đơn hàng do khách hàng định nghĩa |
-| `status`        | string | Tình trạng đơn hàng            |
+| `status`        | string | Trạng thái lệnh            |
 | `timestamp`     | int64  | dấu thời gian               |
+
+<span id="đặt-hàng-theo-lô" data-sixmm-anchor-target="batch-place-orders" aria-hidden="true"></span>
 
 <span id="batch-place-orders" data-sixmm-canonical-anchor="batch-place-orders" aria-hidden="true"></span>
 
-## Đặt hàng theo lô
+## Đặt lệnh hàng loạt
 
 ```http
 POST /v1/private/order/batch-place
@@ -90,13 +94,15 @@ Content-Type: application/json
 
 | Lĩnh vực          | Loại  | Mô tả                 |
 | -------------- | ----- | --------------------------- |
-| `successCount` | int32 | Số lượng đơn hàng thành công |
-| `failedCount`  | int32 | Số lượng đơn hàng thất bại     |
-| `results[]`    | array | Kết quả cho mỗi đơn hàng       |
+| `successCount` | int32 | Số lệnh thành công |
+| `failedCount`  | int32 | Số lệnh thất bại     |
+| `results[]`    | array | Kết quả của từng lệnh       |
+
+<span id="lệnh-điều-kiện-đặt-hàng" data-sixmm-anchor-target="place-condition-order" aria-hidden="true"></span>
 
 <span id="place-condition-order" data-sixmm-canonical-anchor="place-condition-order" aria-hidden="true"></span>
 
-## Lệnh Điều kiện Đặt hàng
+## Đặt lệnh điều kiện
 
 ```http
 POST /v1/private/order/place-condition
@@ -107,7 +113,7 @@ Content-Type: application/json
 
 | Tham số       | Loại   | Bắt buộc               | Mô tả                                                                                 |
 | --------------- | ------ | ---------------------- | ------------------------------------------------------------------------------------------- |
-| `symbol`        | string | Đúng vậy                    | Biểu tượng                                                                                      |
+| `symbol`        | string | Đúng vậy                    | Mã cặp giao dịch                                                                                      |
 | `type`          | string | Đúng vậy                    | `STOP_MARKET` / `TAKE_PROFIT_MARKET` / `STOP_LIMIT` / `TAKE_PROFIT_LIMIT` / `TRAILING_STOP` |
 | `side`          | string | Đúng vậy                    | `BUY` / `SELL`                                                                              |
 | `positionSide`  | string | Không                     | `BOTH` / `LONG` / `SHORT`                                                                   |
@@ -119,21 +125,21 @@ Content-Type: application/json
 | `stopPrice`     | string | Yêu cầu có điều kiện | Giá kích hoạt                                                                               |
 | `workingType`   | string | Không                     | `MARK_PRICE` / `CONTRACT_PRICE`, `CONTRACT_PRICE` mặc định                                   |
 | `priceProtect`  | bool   | Không                     | Việc bảo vệ giá có được kích hoạt hay không                                                         |
-| `activatePrice` | string | Yêu cầu có điều kiện | Giá kích hoạt lệnh theo dõi                                                             |
-| `callbackRate`  | string | Yêu cầu có điều kiện | Tỷ lệ gọi lại theo lệnh cuối cùng                                                                |
-| `closePosition` | bool   | Không                     | Đóng toàn bộ vị trí                                                                   |
+| `activatePrice` | string | Yêu cầu có điều kiện | Giá kích hoạt lệnh dừng lỗ theo sau |
+| `callbackRate`  | string | Yêu cầu có điều kiện | Tỷ lệ hồi giá của lệnh dừng lỗ theo sau |
+| `closePosition` | bool   | Không                     | Đóng toàn bộ vị thế                                                                   |
 
 **Trường phản hồi:**
 
 | Lĩnh vực             | Loại   | Mô tả            |
 | ----------------- | ------ | ---------------------- |
 | `conditionId`     | string | Mã lệnh điều kiện     |
-| `conditionStatus` | string | Tình trạng đơn hàng tình trạng |
+| `conditionStatus` | string | Trạng thái lệnh điều kiện |
 | `timestamp`       | int64  | dấu thời gian              |
 
 <span id="place-strategy-order" data-sixmm-canonical-anchor="place-strategy-order" aria-hidden="true"></span>
 
-## Đặt lệnh Chiến lược
+## Đặt lệnh chiến lược
 
 ```http
 POST /v1/private/order/place-strategy
@@ -145,17 +151,17 @@ Content-Type: application/json
 | Tham số      | Loại   | Bắt buộc | Mô tả             |
 | -------------- | ------ | -------- | ----------------------- |
 | `strategyType` | string | Đúng vậy      | `OTOCO` / `OTO` / `OCO` |
-| `subOrderList` | array  | Đúng vậy      | Danh sách các đơn vị phụ          |
+| `subOrderList` | array  | Đúng vậy      | Danh sách lệnh con          |
 
 Các trường trong `subOrderList[]` phần lớn giống với lệnh chuẩn và lệnh điều kiện, với các trường phụ thuộc bổ sung:
 
 | Tham số        | Loại   | Mô tả                                     |
 | ---------------- | ------ | ----------------------------------------------- |
-| `strategySubId`  | int64  | ID đơn hàng con                                    |
-| `firstDrivenId`  | int64  | ID lệnh lái xe đầu tiên. `0` nghĩa là không phụ thuộc |
+| `strategySubId`  | int64  | ID lệnh con                                    |
+| `firstDrivenId`  | int64  | ID của lệnh thứ nhất mà lệnh con phụ thuộc vào. `0` nghĩa là không có quan hệ phụ thuộc |
 | `firstDrivenOn`  | string | Điều kiện kích hoạt đầu tiên                         |
 | `firstTrigger`   | string | Hành động kích hoạt đầu tiên                            |
-| `secondDrivenId` | int64  | ID lệnh lái xe thứ hai                         |
+| `secondDrivenId` | int64  | ID của lệnh thứ hai mà lệnh con phụ thuộc vào                         |
 | `secondDrivenOn` | string | Điều kiện kích hoạt thứ hai                        |
 | `secondTrigger`  | string | Hành động kích hoạt thứ hai                           |
 
@@ -167,9 +173,11 @@ Các trường trong `subOrderList[]` phần lớn giống với lệnh chuẩn 
 | `strategyStatus` | string | Tình trạng chiến lược |
 | `timestamp`      | int64  | dấu thời gian       |
 
+<span id="truy-vấn-đơn-hàng-đơn-lẻ" data-sixmm-anchor-target="query-single-order" aria-hidden="true"></span>
+
 <span id="query-single-order" data-sixmm-canonical-anchor="query-single-order" aria-hidden="true"></span>
 
-## Truy vấn Đơn hàng Đơn lẻ
+## Truy vấn một lệnh
 
 ```http
 GET /v1/private/order?symbol=BTCUSDT&orderId=2022543809547603968
@@ -185,9 +193,11 @@ GET /v1/private/order?symbol=BTCUSDT&orderId=2022543809547603968
 
 Ít nhất một trong hai `orderId` và `clientOrderId` phải được cung cấp. Nếu cả hai đều được cung cấp, máy chủ sẽ thực hiện sự trùng khớp chính xác với cả hai điều kiện.
 
+<span id="đơn-hàng-bình-thường-hiện-tại" data-sixmm-anchor-target="current-normal-orders" aria-hidden="true"></span>
+
 <span id="current-normal-orders" data-sixmm-canonical-anchor="current-normal-orders" aria-hidden="true"></span>
 
-## Đơn hàng bình thường hiện tại
+## Lệnh thông thường hiện tại
 
 ```http
 GET /v1/private/order/current?symbol=BTCUSDT
@@ -198,7 +208,7 @@ GET /v1/private/order/current?symbol=BTCUSDT
 | Tham số     | Loại   | Bắt buộc | Mô tả        |
 | ------------- | ------ | -------- | ------------------ |
 | `symbol`      | string | Không       | Biểu tượng             |
-| `limit`       | int32  | Không       | Giới hạn số lần trả về |
+| `limit`       | int32  | Không       | Giới hạn số bản ghi trả về |
 | `lastOrderId` | int64  | Không       | Trường con trỏ       |
 
 **Trường phản hồi:**
@@ -208,9 +218,11 @@ GET /v1/private/order/current?symbol=BTCUSDT
 | `list[]` | array | Danh sách đơn hàng bình thường hiện tại |
 | `total`  | int32 | Count                     |
 
+<span id="đơn-hàng-tình-trạng-hiện-tại" data-sixmm-anchor-target="current-condition-orders" aria-hidden="true"></span>
+
 <span id="current-condition-orders" data-sixmm-canonical-anchor="current-condition-orders" aria-hidden="true"></span>
 
-## Đơn hàng tình trạng hiện tại
+## Lệnh điều kiện hiện tại
 
 ```http
 GET /v1/private/order/current-condition?symbol=BTCUSDT
@@ -222,9 +234,11 @@ GET /v1/private/order/current-condition?symbol=BTCUSDT
 | --------- | ------ | -------- | ----------- |
 | `symbol`  | string | Không       | Biểu tượng      |
 
+<span id="lệnh-bình-thường-lịch-sử" data-sixmm-anchor-target="historical-normal-orders" aria-hidden="true"></span>
+
 <span id="historical-normal-orders" data-sixmm-canonical-anchor="historical-normal-orders" aria-hidden="true"></span>
 
-## Lệnh Bình thường Lịch sử
+## Lịch sử lệnh thông thường
 
 ```http
 GET /v1/private/order/history?symbol=BTCUSDT&page=1&pageSize=20
@@ -245,9 +259,11 @@ GET /v1/private/order/history?symbol=BTCUSDT&page=1&pageSize=20
 | `page`          | int64  | Không       | Số trang, `1` mặc định                 |
 | `pageSize`      | int64  | Không       | Số lượng mục trên mỗi trang, `20` mặc định             |
 
+<span id="đơn-hàng-tình-trạng-lịch-sử" data-sixmm-anchor-target="historical-condition-orders" aria-hidden="true"></span>
+
 <span id="historical-condition-orders" data-sixmm-canonical-anchor="historical-condition-orders" aria-hidden="true"></span>
 
-## Đơn hàng tình trạng lịch sử
+## Lịch sử lệnh điều kiện
 
 ```http
 GET /v1/private/order/history-condition?symbol=BTCUSDT&page=1&pageSize=20
@@ -265,9 +281,11 @@ GET /v1/private/order/history-condition?symbol=BTCUSDT&page=1&pageSize=20
 | `page`      | int64  | Không       | Số trang, `1` mặc định       |
 | `pageSize`  | int64  | Không       | Số lượng mục trên mỗi trang, `20` mặc định   |
 
+<span id="hồ-sơ-thương-mại" data-sixmm-anchor-target="trade-records" aria-hidden="true"></span>
+
 <span id="trade-records" data-sixmm-canonical-anchor="trade-records" aria-hidden="true"></span>
 
-## Hồ sơ Thương mại
+## Lịch sử khớp lệnh
 
 ```http
 GET /v1/private/order/trades?symbol=BTCUSDT&page=1&pageSize=20
@@ -303,9 +321,11 @@ GET /v1/private/order/trades?symbol=BTCUSDT&page=1&pageSize=20
 | `list[].createdAt`    | int64  | Thời gian giao dịch        |
 | `total`               | int64  | Tổng số lượng       |
 
+<span id="hủy-đơn-hàng" data-sixmm-anchor-target="cancel-order" aria-hidden="true"></span>
+
 <span id="cancel-order" data-sixmm-canonical-anchor="cancel-order" aria-hidden="true"></span>
 
-## Hủy đơn hàng
+## Hủy lệnh
 
 ```http
 POST /v1/private/order/cancel
@@ -323,9 +343,11 @@ Content-Type: application/json
 
 `clientOrderId` cũng có thể được sử dụng để hủy đơn hàng.
 
+<span id="sửa-đổi-lệnh" data-sixmm-anchor-target="amend-order" aria-hidden="true"></span>
+
 <span id="amend-order" data-sixmm-canonical-anchor="amend-order" aria-hidden="true"></span>
 
-## Sửa đổi Lệnh
+## Sửa lệnh
 
 ```http
 POST /v1/private/order/move
@@ -345,9 +367,11 @@ Content-Type: application/json
 
 `quantity` là tổng số lượng đặt hàng cuối cùng sau khi sửa đổi, không phải số lượng còn lại.
 
+<span id="đơn-hàng-sửa-đổi-theo-lô" data-sixmm-anchor-target="batch-amend-orders" aria-hidden="true"></span>
+
 <span id="batch-amend-orders" data-sixmm-canonical-anchor="batch-amend-orders" aria-hidden="true"></span>
 
-## Đơn hàng sửa đổi theo lô
+## Sửa lệnh hàng loạt
 
 ```http
 POST /v1/private/order/batch-move
@@ -369,9 +393,11 @@ Content-Type: application/json
 }
 ```
 
+<span id="hủy-đơn-hàng-theo-lô" data-sixmm-anchor-target="batch-cancel-orders" aria-hidden="true"></span>
+
 <span id="batch-cancel-orders" data-sixmm-canonical-anchor="batch-cancel-orders" aria-hidden="true"></span>
 
-## Hủy đơn hàng theo lô
+## Hủy lệnh hàng loạt
 
 ```http
 POST /v1/private/order/batch-cancel
@@ -405,13 +431,15 @@ Content-Type: application/json
 | Tham số    | Loại   | Bắt buộc | Mô tả                                                                         |
 | ------------ | ------ | -------- | ----------------------------------------------------------------------------------- |
 | `symbol`     | string | Không       | Biểu tượng                                                                              |
-| `cancelType` | int32  | Không       | `0` tất cả các lệnh thông thường, chỉ `1` lệnh giới hạn `2` tất cả các lệnh điều kiện. `0` mặc định |
+| `cancelType` | int32  | Không       | `0` tất cả lệnh thông thường, `1` chỉ các lệnh giới hạn, `2` tất cả lệnh điều kiện. Mặc định `0` |
 
 Cancel-all cho các đơn hàng bình thường được chấp nhận không đồng bộ. Trạng thái cuối cùng nên được xác định bởi các WebSocket `ORDER_TRADE_UPDATE` hoặc điểm cuối truy vấn.
 
+<span id="hủy-đơn-hàng-điều-kiện" data-sixmm-anchor-target="cancel-condition-order" aria-hidden="true"></span>
+
 <span id="cancel-condition-order" data-sixmm-canonical-anchor="cancel-condition-order" aria-hidden="true"></span>
 
-## Hủy Đơn Hàng Điều Kiện
+## Hủy lệnh điều kiện
 
 ```http
 POST /v1/private/order/cancel-condition
@@ -451,6 +479,6 @@ GET /v1/private/order/strategy?strategyId=2022543809547603968
 ## Tài liệu liên quan
 
 - [Loại Đơn hàng](/vi/trading/order-types)
-- [Enum thường](/vi/developer-api/common-enums)
+- [Các giá trị enum thường dùng](/vi/developer-api/common-enums)
 - [Kênh Người dùng Riêng tư](/vi/developer-api/websocket/private-user-channel)
 - [Khuyến nghị tích hợp](/vi/developer-api/integration-recommendations)

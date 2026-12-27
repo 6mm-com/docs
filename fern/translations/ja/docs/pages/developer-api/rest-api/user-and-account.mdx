@@ -1,6 +1,6 @@
 ---
 title: "ユーザーとアカウント"
-description: "ユーザーおよびアカウント 6MM エンドポイントを使って、プロフィール、残高、アカウント状態、権限、パートナー連携アカウント情報を取得します。"
+description: "6MM の REST API で、ユーザー情報、残高、資金の増減履歴、取引量、損益を照会し、listenKey とお気に入りの取引ペアを管理する方法を確認できます。"
 slug: developer-api/rest-api/user-and-account
 canonical-url: https://docs.6mm.com/ja/developer-api/rest-api/user-and-account
 ---
@@ -41,12 +41,14 @@ GET /v1/private/user/asset
 | `userAsset.userId`        | string | 外部ユーザーID                |
 | `userAsset.assetType`     | string | 資産の種類                      |
 | `userAsset.walletBalance` | string | ウォレット残高                  |
-| `userAsset.frozenMargin`  | string | 保留中の注文により利益が凍結されました |
-| `userAsset.usedMargin`    | string | ポジションごとに使われるマージン        |
+| `userAsset.frozenMargin`  | string | 未約定の注文により拘束されている証拠金 |
+| `userAsset.usedMargin`    | string | ポジションに使用中の証拠金        |
+
+<span id="創り出す-listenkey" data-sixmm-anchor-target="create-listenkey" aria-hidden="true"></span>
 
 <span id="create-listenkey" data-sixmm-canonical-anchor="create-listenkey" aria-hidden="true"></span>
 
-## 創り出す listenKey
+## listenKey の作成
 
 ```http
 POST /v1/private/user/listen-key
@@ -54,29 +56,45 @@ POST /v1/private/user/listen-key
 
 プライベート WebSocket ストリームの認証鍵を作成します。
 
+<span id="更新-listenkey" data-sixmm-anchor-target="renew-listenkey" aria-hidden="true"></span>
+
 <span id="renew-listenkey" data-sixmm-canonical-anchor="renew-listenkey" aria-hidden="true"></span>
 
-## 更新 listenKey
+## listenKey の有効期限の延長
 
 ```http
 PUT /v1/private/user/listen-key
+Content-Type: application/json
+```
+
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
 listenKey有効性を拡張します。
 
+<span id="接近-listenkey" data-sixmm-anchor-target="close-listenkey" aria-hidden="true"></span>
+
 <span id="close-listenkey" data-sixmm-canonical-anchor="close-listenkey" aria-hidden="true"></span>
 
-## 接近 listenKey
+## listenKey を閉じる
 
 ```http
 DELETE /v1/private/user/listen-key
+Content-Type: application/json
+```
+
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
 指定された listenKeyを閉じます。
 
+<span id="アカウント変更ログ" data-sixmm-anchor-target="account-change-logs" aria-hidden="true"></span>
+
 <span id="account-change-logs" data-sixmm-canonical-anchor="account-change-logs" aria-hidden="true"></span>
 
-## アカウント変更ログ
+## 資金変動履歴
 
 ```http
 GET /v1/private/user/account-change-log?assetType=USDT&page=1&pageSize=20
@@ -87,9 +105,9 @@ GET /v1/private/user/account-change-log?assetType=USDT&page=1&pageSize=20
 | パラメータ    | 種類   | 必須 | 概要                  |
 | ------------ | ------ | -------- | ---------------------------- |
 | `assetType`  | string | いいえ       | 資産の種類、例えば `USDT`   |
-| `changeType` | string | いいえ       | タイプ変更                  |
+| `changeType` | string | いいえ       | 変動種別                  |
 | `startTime`  | int64  | いいえ       | 開始時間                   |
-| `endTime`    | int64  | いいえ       | 終焉                     |
+| `endTime`    | int64  | いいえ       | 終了時間                     |
 | `page`       | int32  | いいえ       | ページ番号、デフォルトで `1`     |
 | `pageSize`   | int32  | いいえ       | ページごとの項目数、デフォルト `20` |
 
@@ -99,11 +117,11 @@ GET /v1/private/user/account-change-log?assetType=USDT&page=1&pageSize=20
 | ---------------------------- | ------ | ---------------------------- |
 | `list[].assetType`           | string | 資産の種類                   |
 | `list[].amount`              | string | 金額変更               |
-| `list[].walletBalanceBefore` | string | お釣り前のウォレット残高 |
-| `list[].walletBalanceAfter`  | string | 小銭変更後のウォレット残高  |
+| `list[].walletBalanceBefore` | string | 変動前のウォレット残高 |
+| `list[].walletBalanceAfter`  | string | 変動後のウォレット残高  |
 | `list[].frozenBalanceBefore` | string | 変化前の凍結残高 |
 | `list[].frozenBalanceAfter`  | string | 変化後の凍結残高  |
-| `list[].changeType`          | string | タイプ変更                  |
+| `list[].changeType`          | string | 変動種別                  |
 | `list[].referenceId`         | string | 関連事業ID          |
 | `list[].createdAt`           | int64  | 作成時間                |
 | `total`                      | int64  | 総数                  |
@@ -123,9 +141,11 @@ GET /v1/private/user/volume-stats
 | `volume30d`   | string | 過去30日間の累積取引量 |
 | `feeTotal30d` | string | 過去30日間の累積料金           |
 
+<span id="バランスの歴史" data-sixmm-anchor-target="balance-history" aria-hidden="true"></span>
+
 <span id="balance-history" data-sixmm-canonical-anchor="balance-history" aria-hidden="true"></span>
 
-## バランスの歴史
+## 残高履歴
 
 ```http
 GET /v1/private/user/balance-history?period=1D&limit=30
@@ -136,7 +156,7 @@ GET /v1/private/user/balance-history?period=1D&limit=30
 | パラメータ | 種類   | 必須 | 概要                            |
 | --------- | ------ | -------- | -------------------------------------- |
 | `period`  | string | はい      | `1D` / `1W` / `1M`                     |
-| `limit`   | 知力    | いいえ       | 返品されたアイテム数、デフォルトで返品 `30` |
+| `limit`   | int    | いいえ       | 返却件数。デフォルトは `30`。 |
 
 応答フィールド:
 
@@ -146,9 +166,11 @@ GET /v1/private/user/balance-history?period=1D&limit=30
 | `items[].balance` | string | ウォレット残高              |
 | `items[].pnl`     | string | 当時のPnLを実現 |
 
+<span id="貿易概要" data-sixmm-anchor-target="trade-overview" aria-hidden="true"></span>
+
 <span id="trade-overview" data-sixmm-canonical-anchor="trade-overview" aria-hidden="true"></span>
 
-## 貿易概要
+## 取引概要
 
 ```http
 GET /v1/private/user/trade-overview?type=1M
@@ -168,21 +190,23 @@ GET /v1/private/user/trade-overview?type=1M
 | `todayVolume`        | string | 本日の契約取引量                                      |
 | `totalVolume`        | string | 累積契約取引量                                   |
 | `totalPnl`           | string | 累積実現PnL                                              |
-| `maxDrawdown30d`     | string | 過去30日間の最大引き出し額                        |
-| `maxDrawdown30dRate` | string | 過去30日間の最大引き落とし率(小数点で`0`から`1`まで |
-| `transferIn`         | string | 累積移管資金                                      |
-| `transferOut`        | string | 累積引き出し資金                                     |
+| `maxDrawdown30d`     | string | 過去30日間の最大ドローダウン額                        |
+| `maxDrawdown30dRate` | string | 過去30日間の最大ドローダウン率（`0` から `1` までの小数） |
+| `transferIn`         | string | 振替で受け入れた資金の累計額                                      |
+| `transferOut`        | string | 振替で送り出した資金の累計額                                     |
 | `items[]`            | array  | 資産動向データ                                                     |
+
+<span id="資産概要概要" data-sixmm-anchor-target="asset-overview-summary" aria-hidden="true"></span>
 
 <span id="asset-overview-summary" data-sixmm-canonical-anchor="asset-overview-summary" aria-hidden="true"></span>
 
-## 資産概要概要
+## 資産の概要
 
 ```http
 GET /v1/private/user/asset/overview/summary
 ```
 
-レスポンスフィールドはトレード概要の要約欄と同じですが、 `items[]`を除きます。
+レスポンスフィールドは取引概要の要約欄と同じですが、 `items[]`を除きます。
 
 <span id="asset-overview-trend" data-sixmm-canonical-anchor="asset-overview-trend" aria-hidden="true"></span>
 
@@ -203,7 +227,7 @@ GET /v1/private/user/asset/overview/trend?type=1M
 | フィールド                  | 種類   | 概要                     |
 | ---------------------- | ------ | ------------------------------- |
 | `items[].snapshotTime` | int64  | スナップショット時間                   |
-| `items[].balance`      | string | 経常収支         |
+| `items[].balance`      | string | 現在の口座残高         |
 | `items[].pnl`          | string | 現在の期間のPnL      |
 | `items[].pnlRate`      | string | 現在期間のPnLレート |
 | `items[].totalPnl`     | string | 累積PnL                  |
@@ -241,7 +265,7 @@ GET /v1/private/user/favorite-symbols
 
 | フィールド     | 種類      | 概要          |
 | --------- | --------- | -------------------- |
-| `symbols` | ストリング\[] | お気に入りのシンボルリスト |
+| `symbols` | string\[] | お気に入りのシンボルリスト |
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 

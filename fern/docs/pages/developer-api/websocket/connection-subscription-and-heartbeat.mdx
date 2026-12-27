@@ -71,7 +71,7 @@ Public pushes use a consistent envelope:
 ## Operational recommendations
 
 - Generate a unique client-side `id` for every subscribe, unsubscribe, and ping request.
-- Treat reconnect as a new session and resubscribe to required topics.
+- Treat each reconnect as a new session. Resubscribe to the public market topics you need.
 - Validate that the returned `topic` matches the channel your service expects.
 - Keep message processing idempotent where private order or account events are involved.
 - Log connection state changes, subscription acknowledgements, and abnormal disconnects.
@@ -82,7 +82,7 @@ Public pushes use a consistent envelope:
 
 1. Close or discard the previous socket and create a new connection.
 2. Re-authenticate private streams with a valid listenKey or access token.
-3. Resubscribe to every required topic and wait for successful acknowledgements.
+3. Resubscribe to the required public market topics and wait for a successful acknowledgement for each one.
 4. Replace local order-book state with a new snapshot before applying incremental updates.
 5. Reconcile open orders, positions, and balances through REST if private events may have been missed.
 
@@ -95,7 +95,7 @@ Use bounded exponential backoff with jitter for reconnect attempts. A continuous
 - Track the most recent inbound message and successful ping acknowledgement.
 - Use the heartbeat interval and idle threshold approved for the production environment.
 - Treat a connection as stale when the configured threshold is exceeded, even if the TCP socket still appears open.
-- Do not reuse subscriptions from an old socket; resubscribe explicitly after every reconnect.
+- Do not reuse subscriptions from the old connection. After successful authentication, the server automatically subscribes the new connection to the current user's private channel. You do not need to subscribe to that channel manually.
 
 <span data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 

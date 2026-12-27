@@ -1,6 +1,6 @@
 ---
 title: "Request-Signierung"
-description: "Signieren Sie 6MM API Anfragen mit HMACSHA256 verwenden Sie die erforderliche Nutzlast, Zeitstempel, API Schlüssel, Signaturüberschriften und Verifikationsregeln."
+description: "Signieren Sie 6MM-API-Anfragen mit HMAC-SHA256. Senden Sie X-API-KEY im Header sowie timestamp und signature als URL-Abfrageparameter."
 slug: developer-api/request-signing
 canonical-url: https://docs.6mm.com/de/developer-api/request-signing
 ---
@@ -9,12 +9,12 @@ canonical-url: https://docs.6mm.com/de/developer-api/request-signing
 
 ## Anfrageformat
 
-| Lage | Spielfeld       | Erforderlich            | Beschreibung                                   |
+| Lage | Feld       | Erforderlich            | Beschreibung                                   |
 | -------- | ----------- | ------------------- | --------------------------------------------- |
 | Header   | `X-API-KEY` | Ja                 | `apiKey` zurückgekehrt, als die API Key erstellt wurde |
 | Abfrage    | `timestamp` | Ja                 | Unix-Millisekunden-Zeitstempel                    |
-| Abfrage    | `signature` | Ja                 | HMAC–SHA256 Signatur, kleines Hex-String   |
-| Karosserie     | JSON        | Hängt vom Endpunkt ab | POST / PUT / DELETE Anfrage              |
+| Abfrage    | `signature` | Ja                 | HMAC-SHA256-Signatur als hexadezimale Zeichenfolge mit Kleinbuchstaben   |
+| Request-Body     | JSON        | Hängt vom Endpunkt ab | Anfragekörper für POST / PUT / DELETE              |
 
 <span id="signature-payload" data-sixmm-canonical-anchor="signature-payload" aria-hidden="true"></span>
 
@@ -32,7 +32,7 @@ Wichtige Regeln:
 * Der Server überprüft die ursprüngliche Abfragezeichenkette nach Entfernen `signature`; er ordnet die Abfrageparameter nicht neu an.
 * Die zum Signieren verwendete Reihenfolge der Abfrageparameter muss mit der tatsächlichen Anfrage URL übereinstimmen.
 * Wenn ein Anforderungskörper existiert, muss der JSON für das Signieren verwendete String exakt mit dem tatsächlich übertragenen Körper übereinstimmen.
-* Ordnungsbezogene Pfade führen Signatur-Wiederholungsprüfungen durch. Die Wiederverwendung derselben Signatur innerhalb kurzer Zeit ergibt `Signature replay detected`.
+* Bei Pfaden für Orders wird die Wiederverwendung von Signaturen geprüft. Die Wiederverwendung derselben Signatur innerhalb kurzer Zeit ergibt `Signature replay detected`.
 
 <span id="server-time" data-sixmm-canonical-anchor="server-time" aria-hidden="true"></span>
 
@@ -60,9 +60,11 @@ Antwortbeispiel:
 
 Clients sollten `timeOffsetMs = serverTimestampMs - localTimestampMs`berechnen und dann `timestamp = nowMs + timeOffsetMs` für nachfolgende signierte Anfragen verwenden. Wenn der Server `Timestamp outside of tolerance window`zurückgibt, wird sofort die Zeit neu synchronisiert und die Signatur neu generiert.
 
+<span id="get-zeichenbeispiel" data-sixmm-anchor-target="get-signing-example" aria-hidden="true"></span>
+
 <span id="get-signing-example" data-sixmm-canonical-anchor="get-signing-example" aria-hidden="true"></span>
 
-## GET Zeichenbeispiel
+## Beispiel für die Signierung einer GET-Anfrage
 
 Tatsächliche Anfrage:
 
@@ -76,9 +78,11 @@ Signatur-Nutzlast:
 symbol=BTCUSDT&timestamp=1772710377808
 ```
 
+<span id="post-zeichenbeispiel" data-sixmm-anchor-target="post-signing-example" aria-hidden="true"></span>
+
 <span id="post-signing-example" data-sixmm-canonical-anchor="post-signing-example" aria-hidden="true"></span>
 
-## POST Zeichenbeispiel
+## Beispiel für die Signierung einer POST-Anfrage
 
 Tatsächliche Anfrage:
 
@@ -163,5 +167,5 @@ print(signed_request("GET", "/v1/private/order/current", {"symbol": "BTCUSDT"}))
 
 - [Authentifizierung](/de/developer-api/authentication)
 - [API Key Management](/de/developer-api/api-key-management)
-- [Geheimnisse & Unterschriften](/de/sdk/security/secrets-signing)
+- [Geheimnisse & Signieren](/de/sdk/security/secrets-signing)
 - [Fehlercodes & Fehlerbehebung](/de/developer-api/error-codes-and-troubleshooting)

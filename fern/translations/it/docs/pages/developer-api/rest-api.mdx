@@ -33,14 +33,14 @@ Salvo diversa specificazione, i seguenti endpoint possono utilizzare JWT o API K
 | Punto finale                 | Metodo | Percorso                                      | Permesso   | Descrizione                                 |
 | ------------------------ | ------ | ----------------------------------------- | ------------ | ------------------------------------------- |
 | Informazioni utente                | GET    | `/v1/private/user/info`                   | Leggi         | Consulta il profilo utente corrente                  |
-| Risorse utente              | GET    | `/v1/private/user/asset`                  | Leggi         | Consulta saldo del wallet e utilizzo dei margini       |
+| Asset dell’utente              | GET    | `/v1/private/user/asset`                  | Leggi         | Consulta saldo del wallet e utilizzo dei margini       |
 | Crea listenKey         | POST   | `/v1/private/user/listen-key`             | Leggi         | Crea una chiave di autenticazione WebSocket privata |
 | Rinnovare listenKey          | PUT    | `/v1/private/user/listen-key`             | Leggi         | Estendere listenKey validità                   |
-| Close listenKey          | DELETE | `/v1/private/user/listen-key`             | Leggi         | Close listenKey                             |
-| Registri delle modifiche agli account      | GET    | `/v1/private/user/account-change-log`     | Leggi         | Consulta i registri di movimento del fondo                 |
+| Chiudere listenKey          | DELETE | `/v1/private/user/listen-key`             | Leggi         | Chiudere listenKey                             |
+| Movimenti del conto      | GET    | `/v1/private/user/account-change-log`     | Leggi         | Consulta i registri di movimento del fondo                 |
 | Statistiche di volume a 30 giorni | GET    | `/v1/private/user/volume-stats`           | Leggi         | Consulta il volume di scambi e le commissioni recenti a 30 giorni |
-| Storia del bilancio          | GET    | `/v1/private/user/balance-history`        | Leggi         | Storia del bilancio per query                       |
-| Panoramica commerciale           | GET    | `/v1/private/user/trade-overview`         | Leggi         | Consulta PnL, volume e tendenza degli asset          |
+| Storico del saldo          | GET    | `/v1/private/user/balance-history`        | Leggi         | Consulta lo storico del saldo                       |
+| Panoramica delle operazioni           | GET    | `/v1/private/user/trade-overview`         | Leggi         | Consulta PnL, volume e tendenza degli asset          |
 | Riepilogo dell'asset   | GET    | `/v1/private/user/asset/overview/summary` | Leggi         | Consulta le metriche riassuntive degli asset                 |
 | Tendenza panoramica degli asset     | GET    | `/v1/private/user/asset/overview/trend`   | Leggi         | Consulta la tendenza degli asset                           |
 | Salva i simboli preferiti    | POST   | `/v1/private/user/favorite-symbols`       | Leggi         | Sovrascrive i simboli preferiti                  |
@@ -61,45 +61,49 @@ API Key endpoint di gestione accettano solo JWT.
 | Elimina API Key      | POST   | `/v1/private/user/api-key/delete`     | Elimina un API Key specificato                          |
 | Elimina tutte le API Chiavi | POST   | `/v1/private/user/api-key/delete-all` | Elimina tutte le API chiavi dell'utente corrente             |
 
+<span id="ordina-i-punti-finali" data-sixmm-anchor-target="order-endpoints" aria-hidden="true"></span>
+
 <span id="order-endpoints" data-sixmm-canonical-anchor="order-endpoints" aria-hidden="true"></span>
 
-## Ordina i punti finali
+## Endpoint degli ordini
 
-Gli endpoint degli ordini richiedono il permesso di commercio.
+Gli endpoint degli ordini richiedono il permesso di trading.
 
 | Punto finale                    | Metodo | Percorso                                  | Descrizione                                                       |
 | --------------------------- | ------ | ------------------------------------- | ----------------------------------------------------------------- |
-| Consulta ordine singolo          | GET    | `/v1/private/order`                   | Domanda esatta di `symbol + orderId/clientOrderId`                   |
-| Ordine di posta                 | POST   | `/v1/private/order/place`             | Ordine limite o di mercato                                             |
-| Ordine delle condizioni di posizione       | POST   | `/v1/private/order/place-condition`   | Stop loss, take profit, trailing stop e altri ordini di condizione |
-| Piazza l'ordine della strategia        | POST   | `/v1/private/order/place-strategy`    | OTO / OCO / OTOCO ordine delle strategie                                  |
-| Ordini a lotto          | POST   | `/v1/private/order/batch-place`       | Invia più ordini normali                                     |
+| Consulta un ordine singolo | GET    | `/v1/private/order`                   | Ricerca esatta per `symbol + orderId/clientOrderId` |
+| Inviare un ordine | POST   | `/v1/private/order/place`             | Ordine limite o di mercato                                             |
+| Inviare un ordine condizionato | POST   | `/v1/private/order/place-condition`   | Ordini stop loss, take profit, trailing stop e altri ordini condizionati |
+| Inviare un ordine di strategia | POST   | `/v1/private/order/place-strategy`    | Ordine di strategia OTO / OCO / OTOCO |
+| Inviare ordini in blocco | POST   | `/v1/private/order/batch-place`       | Inviare più ordini ordinari |
 | Annulla ordine                | POST   | `/v1/private/order/cancel`            | Annulla un ordine normale specificato                                   |
-| Ordine di modifica                 | POST   | `/v1/private/order/move`              | Modifica il prezzo e la quantità normali degli ordini in attesa                    |
-| Ordini di modifica a batchs          | POST   | `/v1/private/order/batch-move`        | Modifica a batch ordini normali in attesa per lo stesso simbolo            |
-| Ordini di annullazione a lotto         | POST   | `/v1/private/order/batch-cancel`      | Annulla ordini normali a lotto                                        |
-| Annulla tutto                  | POST   | `/v1/private/order/batch-cancel-all`  | Annullamento lotto degli ordini per tipo                                       |
-| Annulla ordine di condizione      | POST   | `/v1/private/order/cancel-condition`  | Annulla un ordine di condizione specificato                                |
+| Modificare un ordine | POST   | `/v1/private/order/move`              | Modificare il prezzo e la quantità di un ordine ordinario in attesa |
+| Modificare ordini in blocco | POST   | `/v1/private/order/batch-move`        | Modificare in blocco gli ordini ordinari in attesa per lo stesso simbolo |
+| Annullare ordini in blocco | POST   | `/v1/private/order/batch-cancel`      | Annullare in blocco gli ordini ordinari |
+| Annulla tutto                  | POST   | `/v1/private/order/batch-cancel-all`  | Annullare gli ordini in blocco per tipo |
+| Annullare un ordine condizionato | POST   | `/v1/private/order/cancel-condition`  | Annullare uno specifico ordine condizionato |
 | Ordini normali attuali       | GET    | `/v1/private/order/current`           | Consulta ordini normali in attesa attuali                               |
-| Ordini di condizioni attuali    | GET    | `/v1/private/order/current-condition` | Interroga gli ordini di condizione non attivati correnti                        |
-| Ordini normali storici    | GET    | `/v1/private/order/history`           | Paginare ordini normali storici                                 |
-| Ordini di condizioni storiche | GET    | `/v1/private/order/history-condition` | Paginare gli ordini di condizioni storiche                              |
-| Record di commercio               | GET    | `/v1/private/order/trades`            | Paginare i record commerciali                                            |
-| Dettaglio dell'ordine delle strategie       | GET    | `/v1/private/order/strategy`          | Ordine e sottoordini della strategia di query                               |
+| Ordini condizionati attuali | GET    | `/v1/private/order/current-condition` | Consultare gli ordini condizionati attuali non ancora attivati |
+| Storico degli ordini ordinari | GET    | `/v1/private/order/history`           | Paginare ordini normali storici                                 |
+| Storico degli ordini condizionati | GET    | `/v1/private/order/history-condition` | Consultare lo storico degli ordini condizionati con paginazione |
+| Storico degli eseguiti | GET    | `/v1/private/order/trades`            | Consultare lo storico degli eseguiti con paginazione |
+| Dettagli dell’ordine di strategia | GET    | `/v1/private/order/strategy`          | Consultare un ordine di strategia e i relativi sottoordini |
+
+<span id="punti-finali-della-posizione" data-sixmm-anchor-target="position-endpoints" aria-hidden="true"></span>
 
 <span id="position-endpoints" data-sixmm-canonical-anchor="position-endpoints" aria-hidden="true"></span>
 
-## Punti finali della posizione
+## Endpoint delle posizioni
 
-I punti finali di posizione richiedono permesso di scambio.
+Gli endpoint delle posizioni richiedono il permesso di trading.
 
 | Punto finale          | Metodo | Percorso                               | Descrizione                                  |
 | ----------------- | ------ | ---------------------------------- | -------------------------------------------- |
-| Imposta la modalità margine   | POST   | `/v1/private/position/margin-mode` | Switch isolato / margine incrociato               |
-| Leva di set      | POST   | `/v1/private/position/leverage`    | Leva del simbolo di impostazione                          |
-| Impostazioni delle posizioni | GET    | `/v1/private/position/settings`    | Leva di query e modalità margine per un simbolo  |
+| Impostare la modalità di margine | POST   | `/v1/private/position/margin-mode` | Passare dal margine isolato al margine incrociato e viceversa |
+| Impostare la leva | POST   | `/v1/private/position/leverage`    | Impostare la leva per un simbolo |
+| Impostazioni delle posizioni | GET    | `/v1/private/position/settings`    | Consultare la leva e la modalità di margine per un simbolo |
 | Posizioni attuali | GET    | `/v1/private/position/positions`   | Interroga le posizioni attuali                      |
-| Storia delle posizioni  | GET    | `/v1/private/position/history`     | Consulta le posizioni storiche e chiudi i registri |
+| Storia delle posizioni  | GET    | `/v1/private/position/history`     | Consulta lo storico delle posizioni e le registrazioni di chiusura |
 
 <span id="endpoint-groups" data-sixmm-canonical-anchor="endpoint-groups" aria-hidden="true"></span>
 

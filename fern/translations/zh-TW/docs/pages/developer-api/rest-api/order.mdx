@@ -7,7 +7,7 @@ canonical-url: https://docs.6mm.com/zh-TW/developer-api/rest-api/order
 
 > **註解**
 >
-> 訂單端點需要交易許可。
+> 訂單端點需要交易權限。
 
 <span id="place-order" data-sixmm-canonical-anchor="place-order" aria-hidden="true"></span>
 
@@ -20,21 +20,21 @@ Content-Type: application/json
 
 **請求參數：**
 
-| 參數       | 類型   | 必修               | 描述                                                                                                                   |
+| 參數 | 類型 | 必填 | 描述 |
 | --------------- | ------ | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `symbol`        | string | 是的                    | 象徵                                                                                                                        |
-| `type`          | string | 是的                    | `LIMIT` / `MARKET`                                                                                                            |
-| `side`          | string | 是的                    | `BUY` / `SELL`                                                                                                                |
-| `positionSide`  | string | 不                     | `BOTH` / `LONG` / `SHORT`，預設 `BOTH`                                                                                     |
+| `symbol` | string | 是 | 交易對 |
+| `type`          | string | 是                    | `LIMIT` / `MARKET`                                                                                                            |
+| `side`          | string | 是                    | `BUY` / `SELL`                                                                                                                |
+| `positionSide`  | string | 否                     | `BOTH` / `LONG` / `SHORT`，預設 `BOTH`                                                                                     |
 | `price`         | string | 有條件要求 | 限價單必須                                                                                                     |
 | `quantity`      | string | 有條件要求 | 數量。`closePosition=true`時可以省略                                                                            |
-| `timeInForce`   | string | 不                     | `GTC` / `IOC` / `FOK`，預設 `GTC`                                                                                          |
-| `reduceOnly`    | bool   | 不                     | 僅減少，預設 `false`                                                                                                  |
-| `makerOnly`     | bool   | 不                     | 僅限 Maker 支援，預設 `false`                                                                                                   |
-| `closePosition` | bool   | 不                     | 預設 `false`                                                                                    |
-| `clientOrderId` | string | 不                     | 客戶端定義訂單識別碼                                                                                                       |
-| `placeType`     | string | 不                     | 訂單放置類型標記                                                                                                   |
-| `priceType`     | int32  | 不                     | BBO 價格類型： `0` 指定價格， `1` 對手價格1， `2` 對手價格5， `3` 同方價格1， `4` 同方價格5 |
+| `timeInForce`   | string | 否                     | `GTC` / `IOC` / `FOK`，預設 `GTC`                                                                                          |
+| `reduceOnly` | bool | 否 | 是否只減倉，預設為 `false` |
+| `makerOnly` | bool | 否 | 是否僅作為 Maker，預設為 `false` |
+| `closePosition` | bool   | 否                     | 是否平掉整個倉位，預設為 `false` |
+| `clientOrderId` | string | 否                     | 客戶端定義訂單識別碼                                                                                                       |
+| `placeType`     | string | 否                     | 訂單放置類型標記                                                                                                   |
+| `priceType`     | int32  | 否                     | BBO 價格類型： `0` 指定價格， `1` 對手價格1， `2` 對手價格5， `3` 同方價格1， `4` 同方價格5 |
 
 **請求範例：**
 
@@ -53,11 +53,11 @@ Content-Type: application/json
 
 **回應欄位：**
 
-| 場地           | 類型   | 描述             |
+| 欄位 | 類型 | 描述 |
 | --------------- | ------ | ----------------------- |
 | `orderId`       | string | 伺服器訂單識別碼         |
 | `clientOrderId` | string | 客戶端定義訂單識別碼 |
-| `status`        | string | 修會狀態            |
+| `status` | string | 訂單狀態 |
 | `timestamp`     | int64  | 時間戳記               |
 
 <span id="batch-place-orders" data-sixmm-canonical-anchor="batch-place-orders" aria-hidden="true"></span>
@@ -88,15 +88,17 @@ Content-Type: application/json
 
 **回應欄位：**
 
-| 場地          | 類型  | 描述                 |
+| 欄位 | 類型 | 描述 |
 | -------------- | ----- | --------------------------- |
 | `successCount` | int32 | 成功訂單數量 |
 | `failedCount`  | int32 | 訂單失敗次數     |
 | `results[]`    | array | 各訂單的結果       |
 
+<span id="擺放條件順序" data-sixmm-anchor-target="place-condition-order" aria-hidden="true"></span>
+
 <span id="place-condition-order" data-sixmm-canonical-anchor="place-condition-order" aria-hidden="true"></span>
 
-## 擺放條件順序
+## 提交條件單
 
 ```http
 POST /v1/private/order/place-condition
@@ -105,35 +107,39 @@ Content-Type: application/json
 
 **請求參數：**
 
-| 參數       | 類型   | 必修               | 描述                                                                                 |
+| 參數 | 類型 | 必填 | 描述 |
 | --------------- | ------ | ---------------------- | ------------------------------------------------------------------------------------------- |
-| `symbol`        | string | 是的                    | 象徵                                                                                      |
-| `type`          | string | 是的                    | `STOP_MARKET` / `TAKE_PROFIT_MARKET` / `STOP_LIMIT` / `TAKE_PROFIT_LIMIT` / `TRAILING_STOP` |
-| `side`          | string | 是的                    | `BUY` / `SELL`                                                                              |
-| `positionSide`  | string | 不                     | `BOTH` / `LONG` / `SHORT`                                                                   |
-| `price`         | string | 有條件要求 | `STOP_LIMIT` / `TAKE_PROFIT_LIMIT` 必修                                             |
+| `symbol` | string | 是 | 交易對 |
+| `type`          | string | 是                    | `STOP_MARKET` / `TAKE_PROFIT_MARKET` / `STOP_LIMIT` / `TAKE_PROFIT_LIMIT` / `TRAILING_STOP` |
+| `side`          | string | 是                    | `BUY` / `SELL`                                                                              |
+| `positionSide`  | string | 否                     | `BOTH` / `LONG` / `SHORT`                                                                   |
+| `price` | string | 有條件要求 | `STOP_LIMIT` / `TAKE_PROFIT_LIMIT` 必填 |
 | `quantity`      | string | 有條件要求 | 數量。`closePosition=true`時可以省略                                          |
-| `timeInForce`   | string | 不                     | `GTC` / `IOC` / `FOK` / `GTE_GTC`                                                           |
-| `reduceOnly`    | bool   | 不                     | 僅剩還約                                                                                 |
-| `clientOrderId` | string | 不                     | 客戶端定義訂單識別碼                                                                     |
+| `timeInForce`   | string | 否                     | `GTC` / `IOC` / `FOK` / `GTE_GTC`                                                           |
+| `reduceOnly` | bool | 否 | 是否只減倉 |
+| `clientOrderId` | string | 否                     | 客戶端定義訂單識別碼                                                                     |
 | `stopPrice`     | string | 有條件要求 | 觸發價格                                                                               |
-| `workingType`   | string | 不                     | `MARK_PRICE` / `CONTRACT_PRICE`，預設 `CONTRACT_PRICE`                                   |
-| `priceProtect`  | bool   | 不                     | 是否啟用價格保護                                                         |
-| `activatePrice` | string | 有條件要求 | 尾盤啟動價格                                                             |
-| `callbackRate`  | string | 有條件要求 | 尾隨訂單回撥率                                                                |
-| `closePosition` | bool   | 不                     | 關閉整個陣地                                                                   |
+| `workingType`   | string | 否                     | `MARK_PRICE` / `CONTRACT_PRICE`，預設 `CONTRACT_PRICE`                                   |
+| `priceProtect`  | bool   | 否                     | 是否啟用價格保護                                                         |
+| `activatePrice` | string | 有條件要求 | 追蹤委託啟動價格 |
+| `callbackRate` | string | 有條件要求 | 追蹤委託回調比率 |
+| `closePosition` | bool | 否 | 是否平掉整個倉位 |
 
 **回應欄位：**
 
-| 場地             | 類型   | 描述            |
+| 欄位 | 類型 | 描述 |
 | ----------------- | ------ | ---------------------- |
-| `conditionId`     | string | 條件順序識別碼     |
-| `conditionStatus` | string | 狀態順序 |
+| `conditionId` | string | 條件單 ID |
+| `conditionStatus` | string | 條件單狀態 |
 | `timestamp`       | int64  | 時間戳記              |
+
+<span id="策略順序" data-sixmm-anchor-target="place-strategy-order" aria-hidden="true"></span>
+
+<span id="策略訂單" data-sixmm-anchor-target="place-strategy-order" aria-hidden="true"></span>
 
 <span id="place-strategy-order" data-sixmm-canonical-anchor="place-strategy-order" aria-hidden="true"></span>
 
-## 策略順序
+## 提交策略單
 
 ```http
 POST /v1/private/order/place-strategy
@@ -142,34 +148,36 @@ Content-Type: application/json
 
 **請求參數：**
 
-| 參數      | 類型   | 必修 | 描述             |
+| 參數 | 類型 | 必填 | 描述 |
 | -------------- | ------ | -------- | ----------------------- |
-| `strategyType` | string | 是的      | `OTOCO` / `OTO` / `OCO` |
-| `subOrderList` | array  | 是的      | 亞目列表          |
+| `strategyType` | string | 是      | `OTOCO` / `OTO` / `OCO` |
+| `subOrderList` | array | 是 | 子訂單清單 |
 
 `subOrderList[]` 中的欄位大多與一般順序和條件順序相同，並附加了依賴欄位：
 
 | 參數        | 類型   | 描述                                     |
 | ---------------- | ------ | ----------------------------------------------- |
-| `strategySubId`  | int64  | 亞目識別碼                                    |
-| `firstDrivenId`  | int64  | 第一次駕駛命令證件。 `0` 代表沒有依賴性 |
+| `strategySubId` | int64 | 子訂單 ID |
+| `firstDrivenId` | int64 | 第一筆驅動訂單 ID，`0` 表示無依賴關係 |
 | `firstDrivenOn`  | string | 第一個觸發條件                         |
 | `firstTrigger`   | string | 第一次觸發動作                            |
-| `secondDrivenId` | int64  | 第二張駕駛令證件                         |
+| `secondDrivenId` | int64 | 第二筆驅動訂單 ID |
 | `secondDrivenOn` | string | 第二個觸發條件                        |
 | `secondTrigger`  | string | 第二次觸發動作                           |
 
 **回應欄位：**
 
-| 場地            | 類型   | 描述     |
+| 欄位 | 類型 | 描述 |
 | ---------------- | ------ | --------------- |
 | `strategyId`     | string | 策略識別     |
 | `strategyStatus` | string | 策略狀態 |
 | `timestamp`      | int64  | 時間戳記       |
 
+<span id="查詢單序" data-sixmm-anchor-target="query-single-order" aria-hidden="true"></span>
+
 <span id="query-single-order" data-sixmm-canonical-anchor="query-single-order" aria-hidden="true"></span>
 
-## 查詢單序
+## 查詢單筆訂單
 
 ```http
 GET /v1/private/order?symbol=BTCUSDT&orderId=2022543809547603968
@@ -177,17 +185,19 @@ GET /v1/private/order?symbol=BTCUSDT&orderId=2022543809547603968
 
 **請求參數：**
 
-| 參數       | 類型   | 必修 | 描述             |
+| 參數 | 類型 | 必填 | 描述 |
 | --------------- | ------ | -------- | ----------------------- |
-| `symbol`        | string | 是的      | 象徵                  |
-| `orderId`       | string | 不       | 伺服器訂單識別碼         |
-| `clientOrderId` | string | 不       | 客戶端定義訂單識別碼 |
+| `symbol` | string | 是 | 交易對 |
+| `orderId`       | string | 否       | 伺服器訂單識別碼         |
+| `clientOrderId` | string | 否       | 客戶端定義訂單識別碼 |
 
 必須至少提供 `orderId` 和 `clientOrderId` 其中一項。若兩者皆提供，伺服器在兩者條件下都會進行精確匹配。
 
+<span id="現行正規順序" data-sixmm-anchor-target="current-normal-orders" aria-hidden="true"></span>
+
 <span id="current-normal-orders" data-sixmm-canonical-anchor="current-normal-orders" aria-hidden="true"></span>
 
-## 現行正規順序
+## 目前普通委託
 
 ```http
 GET /v1/private/order/current?symbol=BTCUSDT
@@ -195,22 +205,24 @@ GET /v1/private/order/current?symbol=BTCUSDT
 
 **請求參數：**
 
-| 參數     | 類型   | 必修 | 描述        |
+| 參數 | 類型 | 必填 | 描述 |
 | ------------- | ------ | -------- | ------------------ |
-| `symbol`      | string | 不       | 象徵             |
-| `limit`       | int32  | 不       | 退貨次數限制 |
-| `lastOrderId` | int64  | 不       | 游標場       |
+| `symbol` | string | 否 | 交易對 |
+| `limit` | int32 | 否 | 回傳筆數上限 |
+| `lastOrderId` | int64 | 否 | 游標欄位 |
 
 **回應欄位：**
 
-| 場地    | 類型  | 描述               |
+| 欄位 | 類型 | 描述 |
 | -------- | ----- | ------------------------- |
-| `list[]` | array | 目前正規順序列表 |
-| `total`  | int32 | 伯爵                     |
+| `list[]` | array | 目前的普通委託清單 |
+| `total` | int32 | 數量 |
+
+<span id="現行狀況命令" data-sixmm-anchor-target="current-condition-orders" aria-hidden="true"></span>
 
 <span id="current-condition-orders" data-sixmm-canonical-anchor="current-condition-orders" aria-hidden="true"></span>
 
-## 現行狀況命令
+## 目前條件單
 
 ```http
 GET /v1/private/order/current-condition?symbol=BTCUSDT
@@ -218,13 +230,15 @@ GET /v1/private/order/current-condition?symbol=BTCUSDT
 
 **請求參數：**
 
-| 參數 | 類型   | 必修 | 描述 |
+| 參數 | 類型 | 必填 | 描述 |
 | --------- | ------ | -------- | ----------- |
-| `symbol`  | string | 不       | 象徵      |
+| `symbol` | string | 否 | 交易對 |
+
+<span id="歷史常規訂單" data-sixmm-anchor-target="historical-normal-orders" aria-hidden="true"></span>
 
 <span id="historical-normal-orders" data-sixmm-canonical-anchor="historical-normal-orders" aria-hidden="true"></span>
 
-## 歷史常規訂單
+## 歷史普通訂單
 
 ```http
 GET /v1/private/order/history?symbol=BTCUSDT&page=1&pageSize=20
@@ -232,22 +246,24 @@ GET /v1/private/order/history?symbol=BTCUSDT&page=1&pageSize=20
 
 **請求參數：**
 
-| 參數       | 類型   | 必修 | 描述                              |
+| 參數 | 類型 | 必填 | 描述 |
 | --------------- | ------ | -------- | ---------------------------------------- |
-| `symbol`        | string | 不       | 象徵                                   |
-| `orderId`       | string | 不       | 精確順序 ID 濾鏡                    |
-| `clientOrderId` | string | 不       | 精確客戶訂單ID篩選器             |
-| `type`          | int32  | 不       | 訂單類型篩選： `1` 限額， `2` 市場 |
-| `side`          | int32  | 不       | 側邊過濾器： `1` 買入， `2` 賣出           |
-| `status`        | int32  | 不       | 狀態過濾器                            |
-| `startTime`     | int64  | 不       | 開賽時間                               |
-| `endTime`       | int64  | 不       | 終結時間                                 |
-| `page`          | int64  | 不       | 頁碼，預設 `1`                 |
-| `pageSize`      | int64  | 不       | 每頁項目數，預設 `20`             |
+| `symbol` | string | 否 | 交易對 |
+| `orderId` | string | 否 | 精確比對訂單 ID |
+| `clientOrderId` | string | 否       | 精確客戶訂單ID篩選器             |
+| `type` | int32 | 否 | 訂單類型篩選，`1` 限價單，`2` 市價單 |
+| `side`          | int32  | 否       | 側邊過濾器： `1` 買入， `2` 賣出           |
+| `status`        | int32  | 否       | 狀態過濾器                            |
+| `startTime` | int64 | 否 | 開始時間 |
+| `endTime` | int64 | 否 | 結束時間 |
+| `page`          | int64  | 否       | 頁碼，預設 `1`                 |
+| `pageSize`      | int64  | 否       | 每頁項目數，預設 `20`             |
+
+<span id="歷史狀況命令" data-sixmm-anchor-target="historical-condition-orders" aria-hidden="true"></span>
 
 <span id="historical-condition-orders" data-sixmm-canonical-anchor="historical-condition-orders" aria-hidden="true"></span>
 
-## 歷史狀況命令
+## 歷史條件單
 
 ```http
 GET /v1/private/order/history-condition?symbol=BTCUSDT&page=1&pageSize=20
@@ -255,19 +271,21 @@ GET /v1/private/order/history-condition?symbol=BTCUSDT&page=1&pageSize=20
 
 **請求參數：**
 
-| 參數   | 類型   | 必修 | 描述                    |
+| 參數 | 類型 | 必填 | 描述 |
 | ----------- | ------ | -------- | ------------------------------ |
-| `symbol`    | string | 不       | 象徵                         |
-| `side`      | int32  | 不       | 側邊過濾器： `1` 買入， `2` 賣出 |
-| `status`    | int32  | 不       | 狀態過濾器                  |
-| `startTime` | int64  | 不       | 開賽時間                     |
-| `endTime`   | int64  | 不       | 終結時間                       |
-| `page`      | int64  | 不       | 頁碼，預設 `1`       |
-| `pageSize`  | int64  | 不       | 每頁項目數，預設 `20`   |
+| `symbol` | string | 否 | 交易對 |
+| `side`      | int32  | 否       | 側邊過濾器： `1` 買入， `2` 賣出 |
+| `status`    | int32  | 否       | 狀態過濾器                  |
+| `startTime` | int64 | 否 | 開始時間 |
+| `endTime` | int64 | 否 | 結束時間 |
+| `page`      | int64  | 否       | 頁碼，預設 `1`       |
+| `pageSize`  | int64  | 否       | 每頁項目數，預設 `20`   |
+
+<span id="貿易紀錄" data-sixmm-anchor-target="trade-records" aria-hidden="true"></span>
 
 <span id="trade-records" data-sixmm-canonical-anchor="trade-records" aria-hidden="true"></span>
 
-## 貿易紀錄
+## 成交紀錄
 
 ```http
 GET /v1/private/order/trades?symbol=BTCUSDT&page=1&pageSize=20
@@ -275,31 +293,31 @@ GET /v1/private/order/trades?symbol=BTCUSDT&page=1&pageSize=20
 
 **請求參數：**
 
-| 參數   | 類型   | 必修 | 描述                  |
+| 參數 | 類型 | 必填 | 描述 |
 | ----------- | ------ | -------- | ---------------------------- |
-| `symbol`    | string | 不       | 象徵                       |
-| `orderId`   | string | 不       | 訂單識別碼過濾器              |
-| `startTime` | int64  | 不       | 開賽時間                   |
-| `endTime`   | int64  | 不       | 終結時間                     |
-| `page`      | int64  | 不       | 頁碼，預設 `1`     |
-| `pageSize`  | int64  | 不       | 每頁項目數，預設 `20` |
+| `symbol` | string | 否 | 交易對 |
+| `orderId`   | string | 否       | 訂單識別碼過濾器              |
+| `startTime` | int64 | 否 | 開始時間 |
+| `endTime` | int64 | 否 | 結束時間 |
+| `page`      | int64  | 否       | 頁碼，預設 `1`     |
+| `pageSize`  | int64  | 否       | 每頁項目數，預設 `20` |
 
 **回應欄位：**
 
-| 場地                 | 類型   | 描述       |
+| 欄位 | 類型 | 描述 |
 | --------------------- | ------ | ----------------- |
-| `list[].fillId`       | string | 填寫詳細識別碼    |
-| `list[].tradeId`      | string | 貿易紀錄識別碼   |
+| `list[].fillId` | string | 成交明細 ID |
+| `list[].tradeId` | string | 交易紀錄 ID |
 | `list[].orderId`      | string | 訂單識別碼          |
-| `list[].symbol`       | string | 象徵            |
-| `list[].side`         | string | 側邊              |
+| `list[].symbol` | string | 交易對 |
+| `list[].side` | string | 買賣方向 |
 | `list[].roleType`     | string | `maker` / `taker` |
 | `list[].price`        | string | 成交價      |
-| `list[].quantity`     | string | 填充量   |
-| `list[].tradeValue`   | string | 貿易價值       |
+| `list[].quantity` | string | 成交數量 |
+| `list[].tradeValue` | string | 成交金額 |
 | `list[].handlingFee`  | string | 手續費      |
-| `list[].realizedPnl`  | string | 實現的PnL      |
-| `list[].positionSide` | string | 倉位側     |
+| `list[].realizedPnl` | string | 已實現損益 |
+| `list[].positionSide` | string | 持倉方向 |
 | `list[].createdAt`    | int64  | 交易時間        |
 | `total`               | int64  | 總計數       |
 
@@ -323,9 +341,11 @@ Content-Type: application/json
 
 `clientOrderId` 也可以用來取消訂單。
 
+<span id="修訂命令" data-sixmm-anchor-target="amend-order" aria-hidden="true"></span>
+
 <span id="amend-order" data-sixmm-canonical-anchor="amend-order" aria-hidden="true"></span>
 
-## 修訂命令
+## 修改訂單
 
 ```http
 POST /v1/private/order/move
@@ -345,9 +365,11 @@ Content-Type: application/json
 
 `quantity` 是修訂後的最終總訂單數量，而非剩餘數量。
 
+<span id="批次修訂命令" data-sixmm-anchor-target="batch-amend-orders" aria-hidden="true"></span>
+
 <span id="batch-amend-orders" data-sixmm-canonical-anchor="batch-amend-orders" aria-hidden="true"></span>
 
-## 批次修訂命令
+## 批次修改訂單
 
 ```http
 POST /v1/private/order/batch-move
@@ -391,9 +413,11 @@ Content-Type: application/json
 }
 ```
 
+<span id="取消一切" data-sixmm-anchor-target="cancel-all" aria-hidden="true"></span>
+
 <span id="cancel-all" data-sixmm-canonical-anchor="cancel-all" aria-hidden="true"></span>
 
-## 取消一切
+## 全部撤單
 
 ```http
 POST /v1/private/order/batch-cancel-all
@@ -402,16 +426,18 @@ Content-Type: application/json
 
 **請求參數：**
 
-| 參數    | 類型   | 必修 | 描述                                                                         |
+| 參數 | 類型 | 必填 | 描述 |
 | ------------ | ------ | -------- | ----------------------------------------------------------------------------------- |
-| `symbol`     | string | 不       | 象徵                                                                              |
-| `cancelType` | int32  | 不       | `0` 所有普通訂單， `1` 僅限限價訂單， `2` 所有條件訂單。預設 `0` |
+| `symbol` | string | 否 | 交易對 |
+| `cancelType` | int32  | 否       | `0` 所有普通訂單， `1` 僅限限價訂單， `2` 所有條件訂單。預設 `0` |
 
 正常訂單的取消全數（cancel-all）可非同步接受。最終狀態應由 WebSocket `ORDER_TRADE_UPDATE` 或查詢端點決定。
 
+<span id="取消條件命令" data-sixmm-anchor-target="cancel-condition-order" aria-hidden="true"></span>
+
 <span id="cancel-condition-order" data-sixmm-canonical-anchor="cancel-condition-order" aria-hidden="true"></span>
 
-## 取消條件命令
+## 撤銷條件單
 
 ```http
 POST /v1/private/order/cancel-condition
@@ -427,9 +453,11 @@ Content-Type: application/json
 }
 ```
 
+<span id="策略順序細節" data-sixmm-anchor-target="strategy-order-detail" aria-hidden="true"></span>
+
 <span id="strategy-order-detail" data-sixmm-canonical-anchor="strategy-order-detail" aria-hidden="true"></span>
 
-## 策略順序細節
+## 策略訂單詳情
 
 ```http
 GET /v1/private/order/strategy?strategyId=2022543809547603968
@@ -437,30 +465,30 @@ GET /v1/private/order/strategy?strategyId=2022543809547603968
 
 **回應欄位：**
 
-| 場地            | 類型   | 描述                          |
+| 欄位 | 類型 | 描述 |
 | ---------------- | ------ | ------------------------------------ |
 | `strategyId`     | string | 策略識別                          |
 | `strategyType`   | string | `OTOCO` / `OTO` / `OCO`              |
 | `strategyStatus` | string | `WORKING` / `ALL_DONE` / `CANCELLED` |
-| `bookTime`       | int64  | 創作時間                        |
-| `subOrders[]`    | array  | 亞目詳情                    |
+| `bookTime` | int64 | 建立時間 |
+| `subOrders[]` | array | 子訂單詳情 |
 | `updateTime`     | int64  | 更新時間                          |
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 
 ## 相關文件
 
-- [訂單類型]（/trading/order-types）
-- [常見枚舉]（/developer-api/common-enums）
-- [私人用戶通道]（/developer-api/websocket/private-user-channel）
-- [整合建議]（/developer-api/integration-recommendations）
+- [訂單類型](/zh-TW/trading/order-types)
+- [常用列舉](/zh-TW/developer-api/common-enums)
+- [私人用戶通道](/zh-TW/developer-api/websocket/private-user-channel)
+- [整合建議](/zh-TW/developer-api/integration-recommendations)
 {/* sixmm-localized-link-repair:start */}
-<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" aria-hidden="true"></span>
+<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" data-sixmm-related-locales="zh-TW ar" data-sixmm-related-fallback="related-documentation" aria-hidden="true"></span>
 
 ## 相關頁面
 
 - [訂單類型](/zh-TW/trading/order-types)
-- [常見的列舉](/zh-TW/developer-api/common-enums)
+- [常用列舉](/zh-TW/developer-api/common-enums)
 - [私人用戶通道](/zh-TW/developer-api/websocket/private-user-channel)
 - [整合建議](/zh-TW/developer-api/integration-recommendations)
 {/* sixmm-localized-link-repair:end */}

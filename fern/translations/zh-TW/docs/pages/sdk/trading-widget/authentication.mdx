@@ -1,15 +1,17 @@
 ---
 title: "Trading Widget 身份驗證"
-subtitle: "使用合作伙伴令牌進行新的嵌入式交易 SSO 集成。"
+subtitle: "使用partner-token進行新的嵌入式交易 SSO 集成。"
 slug: sdk/trading-widget/authentication
 canonical-url: https://docs.6mm.com/zh-TW/sdk/trading-widget/authentication
 ---
 
+<span id="推薦模式合作伙伴代幣" data-sixmm-anchor-target="recommended-mode-partner-token" aria-hidden="true"></span>
+
 <span id="recommended-mode-partner-token" data-sixmm-canonical-anchor="recommended-mode-partner-token" aria-hidden="true"></span>
 
-## 推薦模式：合作伙伴代幣
+## 推薦模式：partner-token
 
-Partner-token 避免在 URL 中放置短令牌，並將 apiSecret 保留在合作伙伴後端。
+partner-token 避免在 URL 中放置短令牌，並將 apiSecret 保留在合作伙伴後端。
 
 ```js
 const widget = TradingWidget.create('#trading-widget', {
@@ -38,9 +40,9 @@ const widget = TradingWidget.create('#trading-widget', {
 
 ## 相關文檔
 
-- [創建嵌入令牌](/zh-TW/sdk/agent-sdk/java/embed-token)：後端代幣發行示例。
+- [創建嵌入令牌](/zh-TW/sdk/agent-sdk/java/embed-token)：後端簽發嵌入令牌的範例。
 - [Trading Widget 快速入門](/zh-TW/sdk/trading-widget/quick-start)：完成初始化流程。
-- [秘密與簽名](/zh-TW/sdk/security/secrets-signing)：在後端保留特權代理憑據。
+- [密鑰與簽章](/zh-TW/sdk/security/secrets-signing)：在後端保留特權代理憑據。
 - [故障排除](/zh-TW/sdk/security/troubleshooting)：診斷會話、令牌、來源和初始化失敗。
 
 <span id="backend-flow" data-sixmm-canonical-anchor="backend-flow" aria-hidden="true"></span>
@@ -48,25 +50,27 @@ const widget = TradingWidget.create('#trading-widget', {
 ## 後端流程
 
 ```text
-1. Partner frontend receives auth_request from the iframe.
-2. SDK calls tokenProvider.
-3. Partner frontend calls its own backend.
-4. Partner backend validates the partner session.
-5. Partner backend calls 6MM Agent API or Java SDK createEmbedToken.
+1. SDK calls tokenProvider. On initial load, this can precede auth_request.
+2. Partner frontend calls its own backend.
+3. Partner backend validates the partner session.
+4. Partner backend calls 6MM Agent API or Java SDK createEmbedToken.
+5. SDK waits for both auth_request from the iframe and the tokenProvider result.
 6. SDK sends embedToken to the iframe through postMessage.
 7. iframe exchanges embedToken for a 6MM access token.
 8. iframe continues initialization and emits ready.
 ```
 
+<span id="tokenprovider合同" data-sixmm-anchor-target="tokenprovider-contract" aria-hidden="true"></span>
+
 <span id="tokenprovider-contract" data-sixmm-canonical-anchor="tokenprovider-contract" aria-hidden="true"></span>
 
-## tokenProvider合同
+## tokenProvider 介面約定
 
-| 場地 | 方向 | 描述 |
+| 欄位 | 方向 | 說明 |
 | --- | --- | --- |
 | channelId | SDK -> 合作伙伴後端 | 唯一的小部件會話標識符。後端應將其傳遞給 createEmbedToken。 |
-| 象徵 | SDK -> 合作伙伴後端 | 作為集成上下文傳遞的當前或初始交易品種；這不是代幣交易對的權限限制。 |
-| 原因 | SDK -> 合作伙伴後端 | 為什麼 SDK 正在請求令牌，例如初始加載或刷新。 |
+| symbol | SDK -> 合作伙伴後端 | 目前或初始的交易對，作為整合時的上下文資訊傳遞，不會限制令牌可交易的交易對。 |
+| reason | SDK -> 合作伙伴後端 | 為什麼 SDK 正在請求令牌，例如初始加載或刷新。 |
 | embedToken | 合作伙伴後端 -> SDK | 由 Agent SDK 或代理 API 創建的短期令牌。 |
 | expireAt | 合作伙伴後端 -> SDK | 6MM 返回的令牌過期時間戳。 |
 
@@ -74,18 +78,20 @@ const widget = TradingWidget.create('#trading-widget', {
 
 ## 故障處理
 
-| 健康）狀況 | 推薦處理方式 |
+| 情況 | 建議處理方式 |
 | --- | --- |
 | 合作伙伴會話已過期 | 從合作伙伴端點返回 401 並要求用戶再次登錄。 |
 | 令牌創建暫時失敗 | 在 tokenProvider 中拋出錯誤並允許小部件顯示身份驗證錯誤。 |
 | channelId 不匹配 | 拒絕請求並重新創建小部件實例。 |
-| 用戶不允許交易 | 返回合作伙伴控制的錯誤，並且不創建嵌入令牌。 |
+| 使用者無交易權限 | 返回合作伙伴控制的錯誤，並且不創建嵌入令牌。 |
+
+<span id="兼容模式代理-sso" data-sixmm-anchor-target="compatibility-mode-agent-sso" aria-hidden="true"></span>
 
 <span id="compatibility-mode-agent-sso" data-sixmm-canonical-anchor="compatibility-mode-agent-sso" aria-hidden="true"></span>
 
-## 兼容模式：代理-sso
+## 兼容模式：agent-sso
 
-agent-sso 保留舊的 /agent-entry 票證流程。首選合作伙伴令牌進行新集成。
+agent-sso 保留原有的 /agent-entry 票證流程。新的整合建議優先使用 partner-token。
 
 ```js
 const widget = TradingWidget.create('#trading-widget', {
@@ -112,6 +118,6 @@ const widget = TradingWidget.create('#trading-widget', {
 
 對於秒頁面，請使用與小部件上配置的 `page` 和 `tradingMode` 相同的 `partner-token` 身份驗證。沒有單獨的預測令牌。每個 tokenProvider 調用都必須從後端獲取一個新的一次性令牌。
 
-以 Unix 秒為單位返回 `embedToken`、`expireAt`，並將原始 `channelId` 作為頂級對象。 Agent SDK令牌響應不包含`channelId`；您的後端會回顯當前的 Widget 頻道。如果您的端點將響應包裝在 `data` 中，請在從 tokenProvider 返回之前將其解開。
+回傳一個頂層物件，包含 `embedToken`、`expireAt`（以秒為單位的 Unix 時間戳記）和原始的 `channelId`。Agent SDK 傳回的令牌資料不包含 `channelId`，需由後端帶回目前的 Widget 通道識別碼。如果您的端點將響應包裝在 `data` 中，請在從 tokenProvider 返回之前將其解開。
 
 [全秒整合](/zh-TW/sdk/agent-sdk/java/seconds-trading) · [資金環境指南](/zh-TW/sdk/agent-sdk/java/environments)

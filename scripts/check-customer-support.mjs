@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { projectRoot, fernRoot, readDocsConfig } from './documentation-config.mjs';
+import { projectRoot, fernRoot, readDocsConfig, readPageText } from './documentation-config.mjs';
 import path from 'node:path';
 import { assertSourcePagesListed } from './documentation-pages.mjs';
 
@@ -9,7 +8,7 @@ const contents = new Map();
 const read = relative => {
  let pending = contents.get(relative);
  if (!pending) {
-  pending = readFile(path.join(projectRoot, relative), 'utf8');
+  pending = readPageText(path.join(projectRoot, relative));
   contents.set(relative, pending);
  }
  return pending;
@@ -59,9 +58,9 @@ const sourceHeadingCounts = new Map();
 const entryPages = ['docs/pages/home.mdx', 'docs/pages/solutions/overview.mdx'];
 const workflowGuides = ['workbench', 'tickets', 'history', 'team', 'settings', 'analytics', 'billing', 'logs'];
 const supportLinks = [
- 'https://admin.chatvow.com/admin/',
- 'https://admin.chatvow.com/downloads/ChatVow.dmg',
- 'https://admin.chatvow.com/downloads/ChatVow.exe',
+ ['https://admin.chatvow.com/admin/', 'fa-globe', /\S/],
+ ['https://admin.chatvow.com/downloads/ChatVow.dmg', 'fa-apple', /Mac/],
+ ['https://admin.chatvow.com/downloads/ChatVow.exe', 'fa-windows', /Windows/],
 ];
 const localeFiles = [...pages, ...entryPages];
 for(const locale of config.translations){
@@ -85,14 +84,34 @@ for(const locale of config.translations){
  for (const slug of workflowGuides) {
   const guide = await readGuide(slug);
   assert(guide.includes('className="sixmm-support-flow"'),`${locale.lang}/${slug}: missing workflow diagram`);
-  assert.equal(countMatches(guide, /<Accordion title="[^"]+">/g), 2, `${locale.lang}/${slug}: missing question or answer`);
+  // Translations preserve the two question slots in line order. Their
+  // native IDs are localized, so language navigation uses the shared group.
+  const questions = guide.match(/data-sixmm-canonical-anchor="common-questions"[^>]*><\/span>\s*## [^\n]+\s*<AccordionGroup>([\s\S]*?)<\/AccordionGroup>/);
+  assert(questions, `${locale.lang}/${slug}: missing shared question group`);
+  const items = [...questions[1].matchAll(/<Accordion title="([^"]+)"(?: id="([^"\s]+)")?>/g)];
+  const titles = items.map(match => match[1]);
+  if (locale.lang === 'zh-TW' && slug === 'tickets') {
+   // These two published bookmarks predate the corrected question titles.
+   assert.deepEqual(items.map(match => match[2]), ['解決票證是否會自動通知訪客', '為什麼我找不到票'],
+    'zh-TW/tickets: published question bookmarks must stay in order');
+  }
+  assert.equal(new Set(titles).size, 2, `${locale.lang}/${slug}: expected two distinct questions`);
+  assert.equal(countMatches(guide, /<Accordion\b/g), 2, `${locale.lang}/${slug}: unexpected question count`);
+  assert(!/<Card\b[^>]*>\s*<\/Card>/.test(guide), `${locale.lang}/${slug}: empty related guide card`);
   assert.equal(countMatches(guide, /<Card title="[^"]+" href="/g), 2, `${locale.lang}/${slug}: missing related guide card`);
  }
  const calls = await readGuide('mcp-calls');
  assert.deepEqual(examples(calls),expected,`${locale.lang}: protocol examples changed`);
  const overview = await readGuide('overview');
- for (const url of supportLinks) {
-  assert(overview.includes(`href="${url}"`), `${locale.lang}: missing support button for ${url}`);
+ // A list of URLs alone cannot detect swapped Mac and Windows downloads.
+ const buttons = [...overview.matchAll(/<Button\b([^>]*)>([^<]+)<\/Button>/g)];
+ for (const [url, icon, label] of supportLinks) {
+  const matches = buttons.filter(([, props]) => props.match(/\shref="([^"]+)"/)?.[1] === url);
+  const context = locale.lang + ': support button for ' + url;
+  assert.equal(matches.length, 1, context);
+  const [, props, text] = matches[0];
+  assert(props.match(/\sicon="([^"]+)"/)?.[1].split(/\s+/).includes(icon), context);
+  assert.match(text, label, context);
  }
  const integration = await readGuide('integration');
  const snippets = Array.from(integration.matchAll(/```html\n([\s\S]*?)```/g), match => match[1]);

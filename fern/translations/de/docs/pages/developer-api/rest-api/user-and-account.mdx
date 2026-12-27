@@ -1,6 +1,6 @@
 ---
 title: "Nutzer und Konto"
-description: "Nutzen Sie 6MM Benutzer- und Konto-Endpunkte, um Profile, Salden, Kontostatus, Berechtigungen und Partner-verknüpfte Kontoinformationen abzurufen."
+description: "REST-Endpunkte von 6MM für Benutzerprofile, Kontostände, Kontobewegungen, Handelsvolumen, PnL und die Verwaltung von listenKey und bevorzugten Handelspaaren."
 slug: developer-api/rest-api/user-and-account
 canonical-url: https://docs.6mm.com/de/developer-api/rest-api/user-and-account
 ---
@@ -26,9 +26,11 @@ Antwortfelder:
 | `userInfo.lastLoginAt` | int64  | Letzte Anmeldezeit  |
 | `userInfo.lastLoginIp` | string | Letzter Login IP    |
 
+<span id="benutzerressourcen" data-sixmm-anchor-target="user-assets" aria-hidden="true"></span>
+
 <span id="user-assets" data-sixmm-canonical-anchor="user-assets" aria-hidden="true"></span>
 
-## Benutzerressourcen
+## Nutzervermögen
 
 ```http
 GET /v1/private/user/asset
@@ -41,7 +43,7 @@ Antwortfelder:
 | `userAsset.userId`        | string | Externe Benutzer-ID                |
 | `userAsset.assetType`     | string | Vermögenstyp                      |
 | `userAsset.walletBalance` | string | Portemonnaie-Guthaben                  |
-| `userAsset.frozenMargin`  | string | Marge eingefroren durch ausstehende Befehle |
+| `userAsset.frozenMargin`  | string | Für offene Orders gesperrte Margin |
 | `userAsset.usedMargin`    | string | Nach Positionen verwendete Marge        |
 
 <span id="create-listenkey" data-sixmm-canonical-anchor="create-listenkey" aria-hidden="true"></span>
@@ -60,6 +62,11 @@ Erstellt einen Authentifizierungsschlüssel für private WebSocket Streams.
 
 ```http
 PUT /v1/private/user/listen-key
+Content-Type: application/json
+```
+
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
 Erweitert listenKey Gültigkeit.
@@ -70,13 +77,20 @@ Erweitert listenKey Gültigkeit.
 
 ```http
 DELETE /v1/private/user/listen-key
+Content-Type: application/json
+```
+
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
 Schließt das angegebene listenKey.
 
+<span id="kontoänderungsprotokolle" data-sixmm-anchor-target="account-change-logs" aria-hidden="true"></span>
+
 <span id="account-change-logs" data-sixmm-canonical-anchor="account-change-logs" aria-hidden="true"></span>
 
-## Kontoänderungsprotokolle
+## Kontobewegungen
 
 ```http
 GET /v1/private/user/account-change-log?assetType=USDT&page=1&pageSize=20
@@ -104,7 +118,7 @@ Antwortfelder:
 | `list[].frozenBalanceBefore` | string | Eingefrorenes Guthaben vor der Änderung |
 | `list[].frozenBalanceAfter`  | string | Eingefrorener Saldo nach der Änderung  |
 | `list[].changeType`          | string | Änderungsart                  |
-| `list[].referenceId`         | string | Verwandte Unternehmens-ID          |
+| `list[].referenceId`         | string | ID des zugehörigen Geschäftsvorgangs          |
 | `list[].createdAt`           | int64  | Entstehungszeit                |
 | `total`                      | int64  | Gesamtanzahl                  |
 
@@ -123,9 +137,11 @@ Antwortfelder:
 | `volume30d`   | string | Kumulatives Handelsvolumen der letzten 30 Tage |
 | `feeTotal30d` | string | Kumulierte Gebühren der letzten 30 Tage           |
 
+<span id="bilanzgeschichte" data-sixmm-anchor-target="balance-history" aria-hidden="true"></span>
+
 <span id="balance-history" data-sixmm-canonical-anchor="balance-history" aria-hidden="true"></span>
 
-## Bilanzgeschichte
+## Kontostandsverlauf
 
 ```http
 GET /v1/private/user/balance-history?period=1D&limit=30
@@ -136,7 +152,7 @@ Anfrageparameter:
 | Parameter | Typ   | Erforderlich | Beschreibung                            |
 | --------- | ------ | -------- | -------------------------------------- |
 | `period`  | string | Ja      | `1D` / `1W` / `1M`                     |
-| `limit`   | Int    | Nein       | Anzahl der zurückgegebenen Artikel, Standard `30` |
+| `limit`   | int    | Nein       | Anzahl der zurückgegebenen Artikel, Standard `30` |
 
 Antwortfelder:
 
@@ -168,10 +184,10 @@ Antwortfelder:
 | `todayVolume`        | string | Das heutige Kontrakthandelsvolumen                                      |
 | `totalVolume`        | string | Kumulatives Kontrakthandelsvolumen                                   |
 | `totalPnl`           | string | Kumulativ realisiertes PnL                                              |
-| `maxDrawdown30d`     | string | Maximaler Auszahlungsbetrag in den letzten 30 Tagen                        |
-| `maxDrawdown30dRate` | string | Maximale Rückzugsrate der letzten 30 Tage, dezimal von `0` bis `1` |
-| `transferIn`         | string | Kumulative überwiesene Mittel                                      |
-| `transferOut`        | string | Kumulative ausgezahlte Gelder                                     |
+| `maxDrawdown30d`     | string | Betrag des maximalen Drawdowns der letzten 30 Tage                        |
+| `maxDrawdown30dRate` | string | Relativer maximaler Drawdown der letzten 30 Tage als Dezimalzahl von `0` bis `1` |
+| `transferIn`         | string | Gesamtbetrag eingehender Transfers                                      |
+| `transferOut`        | string | Gesamtbetrag ausgehender Transfers                                     |
 | `items[]`            | array  | Vermögenstrenddaten                                                     |
 
 <span id="asset-overview-summary" data-sixmm-canonical-anchor="asset-overview-summary" aria-hidden="true"></span>
@@ -203,7 +219,7 @@ Antwortfelder:
 | Spielfeld                  | Typ   | Beschreibung                     |
 | ---------------------- | ------ | ------------------------------- |
 | `items[].snapshotTime` | int64  | Snapshot-Zeit                   |
-| `items[].balance`      | string | Leistungsbilanz         |
+| `items[].balance`      | string | Aktueller Kontostand         |
 | `items[].pnl`          | string | PnL für den aktuellen Zeitraum      |
 | `items[].pnlRate`      | string | PnL-Satz für den aktuellen Zeitraum |
 | `items[].totalPnl`     | string | Kumulative PnL                  |
@@ -241,7 +257,7 @@ Antwortfelder:
 
 | Spielfeld     | Typ      | Beschreibung          |
 | --------- | --------- | -------------------- |
-| `symbols` | String\[] | Lieblingssymbolliste |
+| `symbols` | string\[] | Lieblingssymbolliste |
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 

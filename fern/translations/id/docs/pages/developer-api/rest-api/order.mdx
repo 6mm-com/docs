@@ -1,17 +1,19 @@
 ---
-title: "Pesanan"
-description: "Gunakan endpoint pesanan 6MM untuk membuat, melakukan kueri, membatalkan, dan mengelola pesanan abadi sambil menangani izin, identifier, dan status siklus hidup."
+title: "Order"
+description: "Gunakan endpoint order 6MM untuk membuat, menanyakan, membatalkan, dan mengelola order kontrak perpetual. Pelajari izin, pengenal, dan status dalam siklus hidup order."
 slug: developer-api/rest-api/order
 canonical-url: https://docs.6mm.com/id/developer-api/rest-api/order
 ---
 
 > **Catatan**
 >
-> Endpoint Order memerlukan izin perdagangan.
+> Endpoint order memerlukan izin perdagangan.
+
+<span id="pesan-tempat" data-sixmm-anchor-target="place-order" aria-hidden="true"></span>
 
 <span id="place-order" data-sixmm-canonical-anchor="place-order" aria-hidden="true"></span>
 
-## Pesan Tempat
+## Mengirim order
 
 ```http
 POST /v1/private/order/place
@@ -30,11 +32,11 @@ Content-Type: application/json
 | `quantity`      | string | Persyaratan bersyarat | Kuantitas. Dapat dihilangkan saat `closePosition=true`                                                                            |
 | `timeInForce`   | string | Tidak                     | `GTC` / `IOC` / `FOK`, `GTC` default                                                                                          |
 | `reduceOnly`    | bool   | Tidak                     | Hanya pengurangan, `false` default                                                                                                  |
-| `makerOnly`     | bool   | Tidak                     | Hanya pembuat, `false` default                                                                                                   |
+| `makerOnly`     | bool   | Tidak                     | Eksekusi hanya sebagai Maker, nilai default `false` |
 | `closePosition` | bool   | Tidak                     | Tutup seluruh posisi, `false` default                                                                                    |
 | `clientOrderId` | string | Tidak                     | ID pesanan yang didefinisikan klien                                                                                                       |
 | `placeType`     | string | Tidak                     | Penanda tipe penempatan pesanan                                                                                                   |
-| `priceType`     | int32  | Tidak                     | BBO jenis harga: harga `0` yang ditentukan, harga lawan `1` 1, harga lawan `2` 5, harga sisi `3` 1, harga sisi sama `4` 5 |
+| `priceType`     | int32  | Tidak                     | Jenis harga BBO: `0` harga yang ditentukan, `1` harga sisi berlawanan level 1, `2` harga sisi berlawanan level 5, `3` harga sisi yang sama level 1, `4` harga sisi yang sama level 5 |
 
 **Contoh permintaan:**
 
@@ -60,9 +62,11 @@ Content-Type: application/json
 | `status`        | string | Status pesanan            |
 | `timestamp`     | int64  | Cap waktu               |
 
+<span id="melakukan-pemesanan-batch" data-sixmm-anchor-target="batch-place-orders" aria-hidden="true"></span>
+
 <span id="batch-place-orders" data-sixmm-canonical-anchor="batch-place-orders" aria-hidden="true"></span>
 
-## Melakukan Pemesanan Batch
+## Mengirim order secara massal
 
 ```http
 POST /v1/private/order/batch-place
@@ -94,9 +98,11 @@ Content-Type: application/json
 | `failedCount`  | int32 | Jumlah pesanan yang gagal     |
 | `results[]`    | array | Hasil untuk setiap pesanan       |
 
+<span id="pesan-kondisi" data-sixmm-anchor-target="place-condition-order" aria-hidden="true"></span>
+
 <span id="place-condition-order" data-sixmm-canonical-anchor="place-condition-order" aria-hidden="true"></span>
 
-## Pesan Kondisi
+## Mengirim order bersyarat
 
 ```http
 POST /v1/private/order/place-condition
@@ -116,24 +122,26 @@ Content-Type: application/json
 | `timeInForce`   | string | Tidak                     | `GTC` / `IOC` / `FOK` / `GTE_GTC`                                                           |
 | `reduceOnly`    | bool   | Tidak                     | Hanya reduksi                                                                                 |
 | `clientOrderId` | string | Tidak                     | ID pesanan yang didefinisikan klien                                                                     |
-| `stopPrice`     | string | Persyaratan bersyarat | Harga pelatuk                                                                               |
+| `stopPrice`     | string | Persyaratan bersyarat | Harga pemicu                                                                               |
 | `workingType`   | string | Tidak                     | `MARK_PRICE` / `CONTRACT_PRICE`, `CONTRACT_PRICE` default                                   |
 | `priceProtect`  | bool   | Tidak                     | Apakah perlindungan harga diaktifkan                                                         |
-| `activatePrice` | string | Persyaratan bersyarat | Harga aktivasi pesanan trailing                                                             |
-| `callbackRate`  | string | Persyaratan bersyarat | Tingkat panggilan balik pesanan terlambat                                                                |
+| `activatePrice` | string | Persyaratan bersyarat | Harga aktivasi order trailing stop |
+| `callbackRate`  | string | Persyaratan bersyarat | Rasio callback order trailing stop |
 | `closePosition` | bool   | Tidak                     | Tutup seluruh posisi                                                                   |
 
 **Kolom respons:**
 
 | Lapangan             | Tipe   | Deskripsi            |
 | ----------------- | ------ | ---------------------- |
-| `conditionId`     | string | ID pesanan kondisi     |
-| `conditionStatus` | string | Status urutan kondisi |
+| `conditionId`     | string | ID pesanan bersyarat     |
+| `conditionStatus` | string | Status pesanan bersyarat |
 | `timestamp`       | int64  | Cap waktu              |
+
+<span id="pesan-strategi" data-sixmm-anchor-target="place-strategy-order" aria-hidden="true"></span>
 
 <span id="place-strategy-order" data-sixmm-canonical-anchor="place-strategy-order" aria-hidden="true"></span>
 
-## Pesan Strategi
+## Mengirim order strategi
 
 ```http
 POST /v1/private/order/place-strategy
@@ -145,17 +153,17 @@ Content-Type: application/json
 | Parameter      | Tipe   | Wajib | Deskripsi             |
 | -------------- | ------ | -------- | ----------------------- |
 | `strategyType` | string | Ya      | `OTOCO` / `OTO` / `OCO` |
-| `subOrderList` | array  | Ya      | Daftar sub-urutan          |
+| `subOrderList` | array  | Ya      | Daftar sub-order          |
 
 Medan dalam `subOrderList[]` sebagian besar sama dengan orde normal dan perintah kondisi, dengan medan ketergantungan tambahan:
 
 | Parameter        | Tipe   | Deskripsi                                     |
 | ---------------- | ------ | ----------------------------------------------- |
 | `strategySubId`  | int64  | Sub-order ID                                    |
-| `firstDrivenId`  | int64  | Nomor Kartu Pesanan Mengemudi pertama. `0` berarti tidak ada ketergantungan |
+| `firstDrivenId`  | int64  | ID order pertama yang menjadi dependensi sub-order. `0` berarti tidak ada dependensi |
 | `firstDrivenOn`  | string | Kondisi pemicu pertama                         |
 | `firstTrigger`   | string | Aksi pemicu pertama                            |
-| `secondDrivenId` | int64  | ID pesanan mengemudi kedua                         |
+| `secondDrivenId` | int64  | ID order kedua yang menjadi dependensi sub-order                         |
 | `secondDrivenOn` | string | Kondisi pemicu kedua                        |
 | `secondTrigger`  | string | Aksi pemicu kedua                           |
 
@@ -167,9 +175,11 @@ Medan dalam `subOrderList[]` sebagian besar sama dengan orde normal dan perintah
 | `strategyStatus` | string | Status strategi |
 | `timestamp`      | int64  | Cap waktu       |
 
+<span id="query-pesanan-tunggal" data-sixmm-anchor-target="query-single-order" aria-hidden="true"></span>
+
 <span id="query-single-order" data-sixmm-canonical-anchor="query-single-order" aria-hidden="true"></span>
 
-## Query Pesanan Tunggal
+## Mencari satu order
 
 ```http
 GET /v1/private/order?symbol=BTCUSDT&orderId=2022543809547603968
@@ -185,9 +195,11 @@ GET /v1/private/order?symbol=BTCUSDT&orderId=2022543809547603968
 
 Setidaknya satu dari `orderId` dan `clientOrderId` harus disediakan. Jika keduanya disediakan, server melakukan kecocokan yang tepat pada kedua kondisi tersebut.
 
+<span id="perintah-normal-saat-ini" data-sixmm-anchor-target="current-normal-orders" aria-hidden="true"></span>
+
 <span id="current-normal-orders" data-sixmm-canonical-anchor="current-normal-orders" aria-hidden="true"></span>
 
-## Perintah Normal Saat Ini
+## Order biasa saat ini
 
 ```http
 GET /v1/private/order/current?symbol=BTCUSDT
@@ -208,9 +220,11 @@ GET /v1/private/order/current?symbol=BTCUSDT
 | `list[]` | array | Daftar urutan normal saat ini |
 | `total`  | int32 | Hitung                     |
 
+<span id="pesanan-kondisi-saat-ini" data-sixmm-anchor-target="current-condition-orders" aria-hidden="true"></span>
+
 <span id="current-condition-orders" data-sixmm-canonical-anchor="current-condition-orders" aria-hidden="true"></span>
 
-## Pesanan Kondisi Saat Ini
+## Order bersyarat saat ini
 
 ```http
 GET /v1/private/order/current-condition?symbol=BTCUSDT
@@ -222,9 +236,11 @@ GET /v1/private/order/current-condition?symbol=BTCUSDT
 | --------- | ------ | -------- | ----------- |
 | `symbol`  | string | Tidak       | Simbol      |
 
+<span id="ordo-normal-historis" data-sixmm-anchor-target="historical-normal-orders" aria-hidden="true"></span>
+
 <span id="historical-normal-orders" data-sixmm-canonical-anchor="historical-normal-orders" aria-hidden="true"></span>
 
-## Ordo Normal Historis
+## Riwayat order biasa
 
 ```http
 GET /v1/private/order/history?symbol=BTCUSDT&page=1&pageSize=20
@@ -245,9 +261,11 @@ GET /v1/private/order/history?symbol=BTCUSDT&page=1&pageSize=20
 | `page`          | int64  | Tidak       | Nomor halaman, `1` default                 |
 | `pageSize`      | int64  | Tidak       | Item per halaman, `20` default             |
 
+<span id="perintah-kondisi-historis" data-sixmm-anchor-target="historical-condition-orders" aria-hidden="true"></span>
+
 <span id="historical-condition-orders" data-sixmm-canonical-anchor="historical-condition-orders" aria-hidden="true"></span>
 
-## Perintah Kondisi Historis
+## Riwayat order bersyarat
 
 ```http
 GET /v1/private/order/history-condition?symbol=BTCUSDT&page=1&pageSize=20
@@ -265,9 +283,11 @@ GET /v1/private/order/history-condition?symbol=BTCUSDT&page=1&pageSize=20
 | `page`      | int64  | Tidak       | Nomor halaman, `1` default       |
 | `pageSize`  | int64  | Tidak       | Item per halaman, `20` default   |
 
+<span id="rekor-perdagangan" data-sixmm-anchor-target="trade-records" aria-hidden="true"></span>
+
 <span id="trade-records" data-sixmm-canonical-anchor="trade-records" aria-hidden="true"></span>
 
-## Rekor Perdagangan
+## Riwayat transaksi
 
 ```http
 GET /v1/private/order/trades?symbol=BTCUSDT&page=1&pageSize=20
@@ -303,9 +323,11 @@ GET /v1/private/order/trades?symbol=BTCUSDT&page=1&pageSize=20
 | `list[].createdAt`    | int64  | Waktu perdagangan        |
 | `total`               | int64  | Total jumlah       |
 
+<span id="batalkan-pesanan" data-sixmm-anchor-target="cancel-order" aria-hidden="true"></span>
+
 <span id="cancel-order" data-sixmm-canonical-anchor="cancel-order" aria-hidden="true"></span>
 
-## Batalkan Pesanan
+## Membatalkan order
 
 ```http
 POST /v1/private/order/cancel
@@ -323,9 +345,11 @@ Content-Type: application/json
 
 `clientOrderId` juga dapat digunakan untuk membatalkan pesanan.
 
+<span id="amandemen-perintah" data-sixmm-anchor-target="amend-order" aria-hidden="true"></span>
+
 <span id="amend-order" data-sixmm-canonical-anchor="amend-order" aria-hidden="true"></span>
 
-## Amandemen Perintah
+## Mengubah order
 
 ```http
 POST /v1/private/order/move
@@ -345,9 +369,11 @@ Content-Type: application/json
 
 `quantity` adalah jumlah total pesanan akhir setelah perubahan, bukan jumlah yang tersisa.
 
+<span id="pesanan-amandemen-batch" data-sixmm-anchor-target="batch-amend-orders" aria-hidden="true"></span>
+
 <span id="batch-amend-orders" data-sixmm-canonical-anchor="batch-amend-orders" aria-hidden="true"></span>
 
-## Pesanan Amandemen Batch
+## Mengubah order secara massal
 
 ```http
 POST /v1/private/order/batch-move
@@ -369,9 +395,11 @@ Content-Type: application/json
 }
 ```
 
+<span id="batalkan-pesanan-secara-batch" data-sixmm-anchor-target="batch-cancel-orders" aria-hidden="true"></span>
+
 <span id="batch-cancel-orders" data-sixmm-canonical-anchor="batch-cancel-orders" aria-hidden="true"></span>
 
-## Batalkan Pesanan secara Batch
+## Membatalkan order secara massal
 
 ```http
 POST /v1/private/order/batch-cancel
@@ -409,9 +437,11 @@ Content-Type: application/json
 
 Cancel-all untuk pesanan normal diterima secara asinkron. Status akhir harus ditentukan oleh endpoint WebSocket `ORDER_TRADE_UPDATE` atau query.
 
+<span id="membatalkan-pesanan-kondisi" data-sixmm-anchor-target="cancel-condition-order" aria-hidden="true"></span>
+
 <span id="cancel-condition-order" data-sixmm-canonical-anchor="cancel-condition-order" aria-hidden="true"></span>
 
-## Membatalkan Pesanan Kondisi
+## Membatalkan order bersyarat
 
 ```http
 POST /v1/private/order/cancel-condition
@@ -427,9 +457,11 @@ Content-Type: application/json
 }
 ```
 
+<span id="detail-perintah-strategi" data-sixmm-anchor-target="strategy-order-detail" aria-hidden="true"></span>
+
 <span id="strategy-order-detail" data-sixmm-canonical-anchor="strategy-order-detail" aria-hidden="true"></span>
 
-## Detail Perintah Strategi
+## Detail order strategi
 
 ```http
 GET /v1/private/order/strategy?strategyId=2022543809547603968

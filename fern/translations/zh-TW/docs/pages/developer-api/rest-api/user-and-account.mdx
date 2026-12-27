@@ -1,6 +1,6 @@
 ---
 title: "使用者與帳號"
-description: "使用 6MM 用戶與帳戶端點來取得個人資料、餘額、帳戶狀態、權限及合作夥伴連結帳戶資訊。"
+description: "查閱 6MM 使用者與帳戶 REST 端點，瞭解如何查詢使用者資料、餘額、資金異動紀錄、交易量與損益，以及如何管理 listenKey 與收藏的交易對。"
 slug: developer-api/rest-api/user-and-account
 canonical-url: https://docs.6mm.com/zh-TW/developer-api/rest-api/user-and-account
 ---
@@ -17,7 +17,7 @@ GET /v1/private/user/info
 
 回應欄位：
 
-| 場地                  | 類型   | 描述      |
+| 欄位 | 類型 | 描述 |
 | ---------------------- | ------ | ---------------- |
 | `userInfo.userId`      | string | 外部使用者識別碼 |
 | `userInfo.username`    | string | 用戶名         |
@@ -36,17 +36,19 @@ GET /v1/private/user/asset
 
 回應欄位：
 
-| 場地                     | 類型   | 描述                     |
+| 欄位 | 類型 | 描述 |
 | ------------------------- | ------ | ------------------------------- |
 | `userAsset.userId`        | string | 外部使用者識別碼                |
 | `userAsset.assetType`     | string | 資產類型                      |
 | `userAsset.walletBalance` | string | 錢包餘額                  |
-| `userAsset.frozenMargin`  | string | 因待處理訂單而凍結的邊界 |
-| `userAsset.usedMargin`    | string | 倉位所使用的邊距        |
+| `userAsset.frozenMargin` | string | 掛單凍結的保證金 |
+| `userAsset.usedMargin` | string | 持倉占用的保證金 |
+
+<span id="創造-listenkey" data-sixmm-anchor-target="create-listenkey" aria-hidden="true"></span>
 
 <span id="create-listenkey" data-sixmm-canonical-anchor="create-listenkey" aria-hidden="true"></span>
 
-## 創造 listenKey
+## 建立 listenKey
 
 ```http
 POST /v1/private/user/listen-key
@@ -54,29 +56,45 @@ POST /v1/private/user/listen-key
 
 為私有 WebSocket 串流建立認證金鑰。
 
+<span id="續約-listenkey" data-sixmm-anchor-target="renew-listenkey" aria-hidden="true"></span>
+
 <span id="renew-listenkey" data-sixmm-canonical-anchor="renew-listenkey" aria-hidden="true"></span>
 
-## 續約 listenKey
+## 延長 listenKey 有效期
 
 ```http
 PUT /v1/private/user/listen-key
+Content-Type: application/json
 ```
 
-這也 listenKey 有效性。
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
+```
+
+延長現有 listenKey 的有效期限。
+
+<span id="接近的-listenkey" data-sixmm-anchor-target="close-listenkey" aria-hidden="true"></span>
 
 <span id="close-listenkey" data-sixmm-canonical-anchor="close-listenkey" aria-hidden="true"></span>
 
-## 接近的 listenKey
+## 關閉 listenKey
 
 ```http
 DELETE /v1/private/user/listen-key
+Content-Type: application/json
 ```
 
-閉合指定的 listenKey。
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
+```
+
+關閉指定的 listenKey。
+
+<span id="帳號變更日誌" data-sixmm-anchor-target="account-change-logs" aria-hidden="true"></span>
 
 <span id="account-change-logs" data-sixmm-canonical-anchor="account-change-logs" aria-hidden="true"></span>
 
-## 帳號變更日誌
+## 資金異動紀錄
 
 ```http
 GET /v1/private/user/account-change-log?assetType=USDT&page=1&pageSize=20
@@ -84,28 +102,28 @@ GET /v1/private/user/account-change-log?assetType=USDT&page=1&pageSize=20
 
 請求參數：
 
-| 參數    | 類型   | 必修 | 描述                  |
+| 參數 | 類型 | 必填 | 描述 |
 | ------------ | ------ | -------- | ---------------------------- |
-| `assetType`  | string | 不       | 資產類型，例如 `USDT`   |
-| `changeType` | string | 不       | 變更類型                  |
-| `startTime`  | int64  | 不       | 開賽時間                   |
-| `endTime`    | int64  | 不       | 終結時間                     |
-| `page`       | int32  | 不       | 頁碼，預設 `1`     |
-| `pageSize`   | int32  | 不       | 每頁項目數，預設 `20` |
+| `assetType`  | string | 否       | 資產類型，例如 `USDT`   |
+| `changeType` | string | 否       | 變更類型                  |
+| `startTime` | int64 | 否 | 開始時間 |
+| `endTime` | int64 | 否 | 結束時間 |
+| `page`       | int32  | 否       | 頁碼，預設 `1`     |
+| `pageSize`   | int32  | 否       | 每頁項目數，預設 `20` |
 
 回應欄位：
 
-| 場地                        | 類型   | 描述                  |
+| 欄位 | 類型 | 描述 |
 | ---------------------------- | ------ | ---------------------------- |
 | `list[].assetType`           | string | 資產類型                   |
 | `list[].amount`              | string | 金額變更               |
-| `list[].walletBalanceBefore` | string | 找零前的錢包餘額 |
-| `list[].walletBalanceAfter`  | string | 找零後的錢包餘額  |
+| `list[].walletBalanceBefore` | string | 變動前的錢包餘額 |
+| `list[].walletBalanceAfter` | string | 變動後的錢包餘額 |
 | `list[].frozenBalanceBefore` | string | 變動前凍結餘額 |
 | `list[].frozenBalanceAfter`  | string | 變動後凍結餘額  |
 | `list[].changeType`          | string | 變更類型                  |
-| `list[].referenceId`         | string | 相關商業識別          |
-| `list[].createdAt`           | int64  | 創作時間                |
+| `list[].referenceId` | string | 關聯業務 ID |
+| `list[].createdAt` | int64 | 建立時間 |
 | `total`                      | int64  | 總計數                  |
 
 <span id="30-day-volume-statistics" data-sixmm-canonical-anchor="30-day-volume-statistics" aria-hidden="true"></span>
@@ -118,14 +136,16 @@ GET /v1/private/user/volume-stats
 
 回應欄位：
 
-| 場地         | 類型   | 描述                                     |
+| 欄位 | 類型 | 描述 |
 | ------------- | ------ | ----------------------------------------------- |
 | `volume30d`   | string | 過去30天累計交易量 |
-| `feeTotal30d` | string | 過去30天累積費用           |
+| `feeTotal30d` | string | 近 30 天累計手續費 |
+
+<span id="平衡歷史" data-sixmm-anchor-target="balance-history" aria-hidden="true"></span>
 
 <span id="balance-history" data-sixmm-canonical-anchor="balance-history" aria-hidden="true"></span>
 
-## 平衡歷史
+## 餘額歷史
 
 ```http
 GET /v1/private/user/balance-history?period=1D&limit=30
@@ -133,22 +153,24 @@ GET /v1/private/user/balance-history?period=1D&limit=30
 
 請求參數：
 
-| 參數 | 類型   | 必修 | 描述                            |
+| 參數 | 類型 | 必填 | 描述 |
 | --------- | ------ | -------- | -------------------------------------- |
-| `period`  | string | 是的      | `1D` / `1W` / `1M`                     |
-| `limit`   | 智力    | 不       | 退回物品數量，預設 `30` |
+| `period`  | string | 是      | `1D` / `1W` / `1M`                     |
+| `limit` | int | 否 | 回傳筆數，預設為 `30` |
 
 回應欄位：
 
-| 場地             | 類型   | 描述                 |
+| 欄位 | 類型 | 描述 |
 | ----------------- | ------ | --------------------------- |
-| `items[].date`    | string | 合併日期            |
+| `items[].date` | string | 彙總日期 |
 | `items[].balance` | string | 錢包餘額              |
-| `items[].pnl`     | string | 當時實現的PnL |
+| `items[].pnl` | string | 當期已實現損益 |
+
+<span id="貿易概覽" data-sixmm-anchor-target="trade-overview" aria-hidden="true"></span>
 
 <span id="trade-overview" data-sixmm-canonical-anchor="trade-overview" aria-hidden="true"></span>
 
-## 貿易概覽
+## 交易概覽
 
 ```http
 GET /v1/private/user/trade-overview?type=1M
@@ -156,20 +178,20 @@ GET /v1/private/user/trade-overview?type=1M
 
 請求參數：
 
-| 參數 | 類型   | 必修 | 描述                                     |
+| 參數 | 類型 | 必填 | 描述 |
 | --------- | ------ | -------- | ----------------------------------------------- |
-| `type`    | string | 是的      | 趨勢範圍： `1D`、 `1W`、 `1M`、 `3M`、 `6M`、 `1Y` |
+| `type`    | string | 是      | 趨勢範圍： `1D`、 `1W`、 `1M`、 `3M`、 `6M`、 `1Y` |
 
 回應欄位：
 
-| 場地                | 類型   | 描述                                                          |
+| 欄位 | 類型 | 描述 |
 | -------------------- | ------ | -------------------------------------------------------------------- |
-| `todayPnl`           | string | 今日實現的PnL                                                 |
+| `todayPnl` | string | 今日已實現損益 |
 | `todayVolume`        | string | 今日合約交易量                                      |
 | `totalVolume`        | string | 累積合約交易量                                   |
-| `totalPnl`           | string | 累積實現PnL                                              |
-| `maxDrawdown30d`     | string | 過去30天的最大提領金額                        |
-| `maxDrawdown30dRate` | string | 過去30天的最大回撤率，從`0`到`1`按小數排列 |
+| `totalPnl` | string | 累計已實現損益 |
+| `maxDrawdown30d` | string | 近 30 天的最大回撤金額 |
+| `maxDrawdown30dRate` | string | 近 30 天的最大回撤率，以 `0` 至 `1` 之間的小數表示 |
 | `transferIn`         | string | 累積轉入資金                                      |
 | `transferOut`        | string | 累積轉出資金                                     |
 | `items[]`            | array  | 資產趨勢資料                                                     |
@@ -194,23 +216,25 @@ GET /v1/private/user/asset/overview/trend?type=1M
 
 請求參數：
 
-| 參數 | 類型   | 必修 | 描述                                     |
+| 參數 | 類型 | 必填 | 描述 |
 | --------- | ------ | -------- | ----------------------------------------------- |
-| `type`    | string | 是的      | 趨勢範圍： `1D`、 `1W`、 `1M`、 `3M`、 `6M`、 `1Y` |
+| `type`    | string | 是      | 趨勢範圍： `1D`、 `1W`、 `1M`、 `3M`、 `6M`、 `1Y` |
 
 回應欄位：
 
-| 場地                  | 類型   | 描述                     |
+| 欄位 | 類型 | 描述 |
 | ---------------------- | ------ | ------------------------------- |
 | `items[].snapshotTime` | int64  | 快照時間                   |
-| `items[].balance`      | string | 經常帳餘額         |
-| `items[].pnl`          | string | PnL 現行時期      |
-| `items[].pnlRate`      | string | 本期PnL利率 |
+| `items[].balance` | string | 目前帳戶餘額 |
+| `items[].pnl` | string | 當期損益 |
+| `items[].pnlRate` | string | 當期損益率 |
 | `items[].totalPnl`     | string | 累積損益                  |
+
+<span id="最喜愛的象徵" data-sixmm-anchor-target="favorite-symbols" aria-hidden="true"></span>
 
 <span id="favorite-symbols" data-sixmm-canonical-anchor="favorite-symbols" aria-hidden="true"></span>
 
-## 最喜愛的象徵
+## 收藏的交易對
 
 <span id="save" data-sixmm-canonical-anchor="save" aria-hidden="true"></span>
 
@@ -239,20 +263,20 @@ GET /v1/private/user/favorite-symbols
 
 回應欄位：
 
-| 場地     | 類型      | 描述          |
+| 欄位 | 類型 | 描述 |
 | --------- | --------- | -------------------- |
-| `symbols` | 弦\[] | 最喜愛的符號列表 |
+| `symbols` | string\[] | 收藏的交易對清單 |
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 
 ## 相關文件
 
-- [私人用戶通道]（/developer-api/websocket/private-user-channel）
-- [認證]（/developer-api/authentication）
-- [資產轉移]（/trading/getting-started/asset-transfer）
-- [錯誤代碼與故障排除]（/developer-api/error-codes-and-troubleshooting）
+- [私人用戶通道](/zh-TW/developer-api/websocket/private-user-channel)
+- [認證](/zh-TW/developer-api/authentication)
+- [資產轉移](/zh-TW/trading/getting-started/asset-transfer)
+- [錯誤代碼與故障排除](/zh-TW/developer-api/error-codes-and-troubleshooting)
 {/* sixmm-localized-link-repair:start */}
-<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" aria-hidden="true"></span>
+<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" data-sixmm-related-locales="zh-TW ar" data-sixmm-related-fallback="related-documentation" aria-hidden="true"></span>
 
 ## 相關頁面
 

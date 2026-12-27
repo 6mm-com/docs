@@ -50,16 +50,16 @@ Zapytanie o zamówienie musi przejść `orderCategory=NORMAL` lub `CONDITIONAL`.
 
 | Zapytanie | Dostępne filtry biznesowe |
 | --- | --- |
-| Aktualne zamówienie | `orderCategory`, `symbol` |
-| porządek historyczny | `orderCategory`, `symbol`, `startTime`, `endTime`, `orderId`, `conditionId`, `clientOrderId`, `side`, `status` |
-| zawrzeć umowę | `symbol`, `startTime`, `endTime`, `orderId` |
+| Aktualne zlecenia | `orderCategory`, `symbol` |
+| Historia zleceń | `orderCategory`, `symbol`, `startTime`, `endTime`, `orderId`, `conditionId`, `clientOrderId`, `side`, `status` |
+| Realizacje zleceń | `symbol`, `startTime`, `endTime`, `orderId` |
 | Aktualna pozycja | `symbol` |
-| Stanowiska historyczne | `symbol`, `startTime`, `endTime`, `positionSide` |
-| Zmiany w umowie | `startTime`, `endTime`, `assetType`, `changeType` |
+| Historia pozycji | `symbol`, `startTime`, `endTime`, `positionSide` |
+| Zmiany salda na rachunku kontraktów | `startTime`, `endTime`, `assetType`, `changeType` |
 
 Czas zapytania historycznego to Unix **milisekundy**, a interwał to `[startTime, endTime)`; czas żądania podpisu to `timestamp` to Unix **sekund**. Zalecane jest naprawienie okna czasowego UTC i zapytanie w segmentach; używaj UTC do codziennego pojednania. Status i typ korzystają z wyliczenia umów platformy i nie są same w sobie tłumaczone na chińskie ciągi znaków.
 
-`limit` Wartość domyślna to 500, zakres to 1~1000; rozmiar strony nie gwarantuje, że za każdym razem zostanie zwrócona ta sama liczba. Sześć interfejsów ma obecnie wspólny limit zapytań wynoszący 2 razy na sekundę i 4 serie na sprzedawcę, a maksymalny limit współbieżności dla każdego sprzedawcy w instancji wynosi 2. Strona sprzedawcy korzysta z ujednoliconej kolejki i zaleca się rozpoczęcie od stronicowania sekwencyjnego i mniejszego okna historii.
+Domyślna wartość `limit` to 500, a dozwolony zakres to od 1 do 1000. Liczba zwróconych rekordów może być różna na poszczególnych stronach. Sześć punktów końcowych ma wspólny limit 2 zapytań na sekundę na sprzedawcę, z możliwością chwilowego zwiększenia do 4 zapytań. W każdej instancji sprzedawca może wykonywać równocześnie do 2 zapytań. Używaj jednej kolejki na sprzedawcę. Zacznij od pobierania kolejnych stron historii za krótki okres.
 
 <span id="java-query-examples" data-sixmm-canonical-anchor="java-query-examples" aria-hidden="true"></span>
 
@@ -76,7 +76,7 @@ current.limit = 100;
 PerpetualResponse currentPage = client.listCurrentPerpetualOrders(current);
 ```
 
-Zapytaj o zmiany w umowie w ciągu ostatniej godziny i przetwórz kursor. Poniższy przykład nie powoduje automatycznego ponawiania próby; gdy rzeczywista aplikacja napotka bieżące ograniczenie lub tymczasową awarię, postępuj zgodnie z powiązanym przewodnikiem, aby przywrócić tę samą stronę.
+Przykład używa kursora do pobierania stron z zapisami na rachunku kontraktów bezterminowych z ostatniej godziny. Nie ponawia zapytań automatycznie. Po osiągnięciu limitu zapytań lub chwilowym błędzie ponów zapytanie o tę samą stronę zgodnie z opisem poniżej. Metoda musi przechwycić wyjątek `InterruptedException` z `Thread.sleep` lub zadeklarować `throws InterruptedException`.
 
 ```java
 PerpetualLedgerRequest ledger = new PerpetualLedgerRequest();
@@ -107,7 +107,7 @@ while (true) {
 
 ### Struktura zwrotów i zasady zapisywania
 
-Widzieć [Wspólna odpowiedź i paginacja](#common-response-and-pagination) dla wspólnych pól. Pola zasobów są udokumentowane w [Święcenia](/pl/sdk/agent-sdk/java/perpetual-orders), [Handel wypełnia](/pl/sdk/agent-sdk/java/perpetual-trades), [Pozycje](/pl/sdk/agent-sdk/java/perpetual-positions) I [Księga kontraktowa](/pl/sdk/agent-sdk/java/perpetual-ledger).
+Widzieć [Wspólna odpowiedź i paginacja](#common-response-and-pagination) dla wspólnych pól. Pola zasobów są udokumentowane w [Zlecenia](/pl/sdk/agent-sdk/java/perpetual-orders), [Realizacje zleceń](/pl/sdk/agent-sdk/java/perpetual-trades), [Pozycje](/pl/sdk/agent-sdk/java/perpetual-positions) I [Księga kontraktowa](/pl/sdk/agent-sdk/java/perpetual-ledger).
 
 Sześć interfejsów równomiernie zwraca `PerpetualResponse`:
 
@@ -133,7 +133,7 @@ Kursor to pozycja stronicowania zapytania, a nie niezawodna subskrypcja przyrost
 
 ### Błędy i odzyskiwanie
 
-HTTP sukces nie oznacza sukcesu biznesowego, musisz sprawdzić `code`. Java SDK zgłosi błąd biznesowy jako `AgentApiException`.
+Sprawdź `code`, nawet jeśli żądanie HTTP się powiodło. Jeśli API zwróci kod operacji różny od zera, Java SDK zgłosi wyjątek `AgentApiException`. Jeśli lista `platformUserIds` jest pusta, SDK zgłasza `AgentSdkException` przed wysłaniem żądania, więc serwer nie zwraca kodu błędu.
 
 | Kod biznesowy | Typowe znaczenie | Obsługiwanie |
 | --- | --- | --- |
@@ -143,9 +143,9 @@ HTTP sukces nie oznacza sukcesu biznesowego, musisz sprawdzić `code`. Java SDK 
 | `6001` | Błąd podpisu | Sprawdź klucz, serializację tablicy i pola podpisu |
 | `6009` | Metoda dostępu sprzedawcy lub zakres dostępu są niedozwolone | Sprawdź uprawnienia sprzedawcy i własność gracza |
 | `6904` | Usługa jest chwilowo niedostępna, ochrona zasobów współbieżności lub zapytań | Zmniejsz współbieżność i zmniejsz okna; skontaktuj się z pomocą techniczną, jeśli błąd będzie się powtarzał |
-| `6905` | Udostępniony limit dla sześciu typów zapytań został wyczerpany | Wycofaj się, a następnie spróbuj ponownie uruchomić oryginalną stronę, która się nie powiodła |
+| `6905` | Udostępniony limit dla sześciu typów zapytań został wyczerpany | Odczekaj chwilę i ponów zapytanie o tę samą stronę |
 
-`cursor` i wszystkie warunki filtra oryginalnej strony, która uległa awarii, zostaną zachowane po ograniczeniu prądu, przekroczeniu limitu czasu lub tymczasowej awarii; za każdym razem, gdy zostanie ponownie wywołane SDK, zostaną wygenerowane nowe `timestamp`, `nonce`, `sign`. Nie możesz przejść bezpośrednio do następnej strony i nie możesz traktować niepowodzeń jako pustych rezultatów. SDK nie jest odpowiedzialny za automatyczne ponawianie transakcji funduszami.
+Po osiągnięciu limitu zapytań, przekroczeniu czasu oczekiwania lub wystąpieniu chwilowego błędu ponów zapytanie o tę samą stronę, zachowując `cursor` i wszystkie filtry. Każde wywołanie SDK generuje nowe wartości `timestamp`, `nonce` i `sign`. Nie przechodź od razu do następnej strony ani nie traktuj błędu jako pustego wyniku. SDK nie ponawia automatycznie operacji na środkach.
 
 
 <span id="common-response-and-pagination" data-sixmm-canonical-anchor="common-response-and-pagination" aria-hidden="true"></span>
@@ -172,11 +172,11 @@ Struktura każdego `data.items[]`:
 
 | Zapytanie o zasoby | `entityType` | `entityId` Korespondencja |
 | --- | --- | --- |
-| Zwykły porządek | `ORDER` | `data.orderId` |
-| zamówienia warunkowe | `CONDITION_ORDER` | `data.conditionId` |
-| Szczegóły wypełnienia transakcji | `TRADE_FILL` | `data.fillId`, a nie tradeId |
+| Zlecenia zwykłe | `ORDER` | `data.orderId` |
+| Zlecenia warunkowe | `CONDITION_ORDER` | `data.conditionId` |
+| Realizacje zleceń | `TRADE_FILL` | `data.fillId`, a nie tradeId |
 | Aktualne/historyczne pozycje | `POSITION` | `data.positionId` |
-| Zapisy w księdze kontraktów | `ACCOUNT_LEDGER` | Identyfikacja szczegółów zmiany pojedynczego konta, ** nie jest danymi.ledgerId** |
+| Zapisy w księdze kontraktów | `ACCOUNT_LEDGER` | Identyfikator pojedynczej pozycji zapisu w księdze. **Nie zastępuj tego identyfikatora wartością `data.ledgerId`.** |
 
 To samo `ledgerId` może oddzielić wiele szczegółów, takich jak opłaty manipulacyjne, zyski i straty itp.; naciśnięcie ledgerId w celu usunięcia duplikatów spowoduje utratę danych. Nie można mieszać identyfikatorów z różnych zasobów. Zobacz powiązany przewodnik w Przewodniku dostępu, aby zapoznać się z zasadami stronicowania i zapisywania pól.
 
@@ -208,14 +208,14 @@ To samo `ledgerId` może oddzielić wiele szczegółów, takich jak opłaty mani
 
 Pisownia CANCELED w przypadku zamówienia zwykłego różni się od pisowni CANCELLED w przypadku zamówienia warunkowego; uruchomienie zlecenia warunkowego nie oznacza, że ​​wygenerowane zlecenie zwykłe zostało zrealizowane. Nie używaj ponownie tego samego zestawu tabel translacji statusów dla wszystkich zasobów.
 
-Kolejność warunkowa marginMode zwraca CROSS / ISOLATED; historyczne zwykłe zlecenia i pozycje obecnie zwracają „1” / „2”, które stanowią odpowiednio depozyt krzyżowy/izolowany. marginMode nie jest obecnie dostępny dla zwykłych zamówień. Sprzedawcy mogą normalizować zasoby we własnej warstwie wyświetlania, a oryginalne wartości nadal muszą zostać zapisane.
+Dla zleceń warunkowych pole marginMode ma wartość CROSS lub ISOLATED. Zwykłe zlecenia w historii oraz bieżące i historyczne pozycje zwracają "1" (depozyt krzyżowy) lub "2" (depozyt izolowany). Bieżące zwykłe zlecenia nie zawierają pola marginMode. Partnerzy mogą ujednolicić sposób wyświetlania dla każdego zasobu i muszą zachować oryginalne wartości.
 
 
 <span id="fields-declared-in-the-model-but-not-provided-in-this-query" data-sixmm-canonical-anchor="fields-declared-in-the-model-but-not-provided-in-this-query" aria-hidden="true"></span>
 
 ## Pola zadeklarowane w modelu, ale nie podane w tym zapytaniu
 
-Generic RecordData / Java Model PerpetualData deklaruje również następujące pola, ale bieżąca logika odczytu produkcyjnego sześciu kategorii nie wypełnia ich. **Nie należy podawać jako dostępnych danych biznesowych ani nie należy zastępować rzeczywistych wyników wartościami domyślnymi pól. **
+Wspólny model RecordData i model PerpetualData w Javie deklarują również poniższe pola. Obecnie żadne z sześciu zapytań w środowisku produkcyjnym nie wypełnia tych pól. **Nie wymieniaj ich jako dostępnych danych biznesowych ani nie zastępuj rzeczywistych wyników wartościami domyślnymi pól.**
 
 | Pole | Typ modelu | obecną granicę |
 | --- | --- | --- |

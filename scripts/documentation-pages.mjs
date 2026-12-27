@@ -14,6 +14,32 @@ export function activeDocumentationPages(config) {
   return [...pages];
 }
 
+// Overlays inherit destinations by position. Review and release checks need
+// the same set of translated labels, including repeated sidebar entries.
+export function navigationOverlayError(config, overlay) {
+  const labeled = value => typeof value === "string" && value.trim() !== "";
+  const aligned = (base, translated) => Array.isArray(translated) && base.length === translated.length;
+  const tabs = Object.keys(config.tabs);
+  if (Object.keys(overlay?.tabs ?? {}).length !== tabs.length) return "navigation tab count does not match the English source";
+  for (const key of tabs) {
+    if (!labeled(overlay.tabs[key]?.["display-name"])) return `missing navigation tab label: ${key}`;
+  }
+  if (!aligned(config.navigation, overlay?.navigation)) return "navigation group count does not match the English source";
+  for (const [i, { tab, layout }] of config.navigation.entries()) {
+    const group = overlay.navigation[i];
+    if (group?.tab !== tab || !aligned(layout, group.layout)) return `misaligned navigation for tab: ${tab}`;
+    for (const [j, { section, contents }] of layout.entries()) {
+      const translated = group.layout[j];
+      if (!labeled(translated?.section) || !aligned(contents, translated.contents)) {
+        return `missing or misaligned navigation section: ${tab} / ${section}`;
+      }
+      for (const [k, item] of contents.entries()) {
+        if (!labeled(translated.contents[k]?.page)) return `missing navigation label for ${item.path}`;
+      }
+    }
+  }
+}
+
 // Keep paths in navigation format on every platform, in directory traversal order.
 export async function listDocumentationFiles(root, include, start = "") {
   const files = [];

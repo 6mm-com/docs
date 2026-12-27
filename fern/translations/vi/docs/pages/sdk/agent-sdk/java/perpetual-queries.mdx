@@ -50,16 +50,16 @@ Truy vấn thứ tự phải vượt qua `orderCategory=NORMAL` hoặc `CONDITIO
 
 | Truy vấn | Bộ lọc doanh nghiệp có sẵn |
 | --- | --- |
-| Thứ tự hiện tại | `orderCategory`, `symbol` |
-| trật tự lịch sử | `orderCategory`, `symbol`, `startTime`, `endTime`, `orderId`, `conditionId`, `clientOrderId`, `side`, `status` |
-| thực hiện một thỏa thuận | `symbol`, `startTime`, `endTime`, `orderId` |
-| Vị trí hiện tại | `symbol` |
-| Vị trí lịch sử | `symbol`, `startTime`, `endTime`, `positionSide` |
-| Thay đổi hợp đồng | `startTime`, `endTime`, `assetType`, `changeType` |
+| Lệnh hiện tại | `orderCategory`, `symbol` |
+| Lịch sử lệnh | `orderCategory`, `symbol`, `startTime`, `endTime`, `orderId`, `conditionId`, `clientOrderId`, `side`, `status` |
+| Chi tiết khớp lệnh | `symbol`, `startTime`, `endTime`, `orderId` |
+| Vị thế hiện tại | `symbol` |
+| Lịch sử vị thế | `symbol`, `startTime`, `endTime`, `positionSide` |
+| Biến động số dư tài khoản hợp đồng | `startTime`, `endTime`, `assetType`, `changeType` |
 
 Thời gian của truy vấn lịch sử là Unix **mili giây** và khoảng thời gian là `[startTime, endTime)`; thời điểm yêu cầu chữ ký là `timestamp` là Unix **giây**. Bạn nên sửa cửa sổ thời gian và truy vấn UTC theo từng phân đoạn; sử dụng UTC để đối chiếu hàng ngày. Trạng thái và loại liệt kê hợp đồng nền tảng sử dụng và bản thân chúng không được dịch sang chuỗi tiếng Trung.
 
-`limit` Mặc định là 500, phạm vi là 1~1000; kích thước trang không đảm bảo rằng cùng một số sẽ được trả về mỗi lần. Sáu giao diện hiện chia sẻ hạn mức truy vấn 2 lần mỗi giây và 4 cụm cho mỗi người bán, đồng thời giới hạn đồng thời tối đa cho mỗi người bán trong phiên bản là 2. Phía người bán sử dụng hàng đợi thống nhất và bạn nên bắt đầu với phân trang tuần tự và cửa sổ lịch sử nhỏ hơn.
+Giá trị mặc định của `limit` là 500, phạm vi cho phép từ 1 đến 1000. Số bản ghi trả về có thể khác nhau giữa các trang. Sáu điểm cuối dùng chung hạn mức 2 yêu cầu mỗi giây cho mỗi đối tác, cho phép tối đa 4 yêu cầu khi lưu lượng tăng đột biến. Trên mỗi phiên bản dịch vụ đang chạy, mỗi đối tác có thể thực hiện tối đa 2 truy vấn đồng thời. Dùng một hàng đợi chung cho mỗi đối tác. Nên bắt đầu bằng cách truy vấn lịch sử theo từng trang liên tiếp trong một khoảng thời gian ngắn.
 
 <span id="java-query-examples" data-sixmm-canonical-anchor="java-query-examples" aria-hidden="true"></span>
 
@@ -76,7 +76,7 @@ current.limit = 100;
 PerpetualResponse currentPage = client.listCurrentPerpetualOrders(current);
 ```
 
-Truy vấn các thay đổi hợp đồng trong giờ qua và xử lý con trỏ. Ví dụ sau không tự động thử lại; khi ứng dụng thực tế gặp phải giới hạn hiện tại hoặc lỗi tạm thời, hãy làm theo hướng dẫn liên quan được liên kết để khôi phục cùng một trang.
+Ví dụ này dùng con trỏ để phân trang các bút toán trên tài khoản hợp đồng vĩnh cửu trong giờ vừa qua và không tự động thử lại. Khi bị giới hạn tần suất yêu cầu hoặc gặp lỗi tạm thời, hãy yêu cầu lại cùng trang theo hướng dẫn bên dưới. Phương thức chứa mã này phải bắt `InterruptedException` do `Thread.sleep` ném ra hoặc khai báo `throws InterruptedException`.
 
 ```java
 PerpetualLedgerRequest ledger = new PerpetualLedgerRequest();
@@ -107,7 +107,7 @@ while (true) {
 
 ### Cấu trúc trả về và quy tắc lưu
 
-Nhìn thấy [Phản hồi và phân trang chung](#common-response-and-pagination) cho các trường được chia sẻ. Các trường tài nguyên được ghi lại trong [Đơn đặt hàng](/vi/sdk/agent-sdk/java/perpetual-orders), [Giao dịch lấp đầy](/vi/sdk/agent-sdk/java/perpetual-trades), [Vị trí](/vi/sdk/agent-sdk/java/perpetual-positions) Và [Sổ hợp đồng](/vi/sdk/agent-sdk/java/perpetual-ledger).
+Nhìn thấy [Phản hồi và phân trang chung](#common-response-and-pagination) cho các trường được chia sẻ. Các trường tài nguyên được ghi lại trong [Lệnh](/vi/sdk/agent-sdk/java/perpetual-orders), [Chi tiết khớp lệnh](/vi/sdk/agent-sdk/java/perpetual-trades), [Vị thế](/vi/sdk/agent-sdk/java/perpetual-positions) Và [Biến động số dư tài khoản hợp đồng](/vi/sdk/agent-sdk/java/perpetual-ledger).
 
 Sáu giao diện trả về thống nhất `PerpetualResponse`:
 
@@ -133,7 +133,7 @@ Con trỏ là vị trí phân trang của một truy vấn, không phải là đ
 
 ### Lỗi và phục hồi
 
-HTTP thành công không có nghĩa là thành công trong kinh doanh, bạn phải đánh dấu vào `code`. Java SDK sẽ đưa ra lỗi kinh doanh dưới dạng `AgentApiException`.
+Hãy kiểm tra `code` ngay cả khi yêu cầu HTTP thành công. Nếu API trả về mã nghiệp vụ khác 0, Java SDK sẽ ném `AgentApiException`. Nếu danh sách `platformUserIds` trống, SDK ném `AgentSdkException` trước khi gửi yêu cầu nên không có mã lỗi từ máy chủ.
 
 | Mã doanh nghiệp | Ý nghĩa điển hình | Xử lý |
 | --- | --- | --- |
@@ -143,9 +143,9 @@ HTTP thành công không có nghĩa là thành công trong kinh doanh, bạn ph�
 | `6001` | Lỗi chữ ký | Kiểm tra khóa, tuần tự hóa mảng và các trường chữ ký |
 | `6009` | Phương thức truy cập của người bán hoặc phạm vi truy cập không được phép | Kiểm tra quyền của người bán và quyền sở hữu người chơi |
 | `6904` | Dịch vụ tạm thời không khả dụng, đồng thời hoặc bảo vệ tài nguyên truy vấn | Giảm tính tương tranh và thu nhỏ cửa sổ; liên hệ với bộ phận hỗ trợ nếu lỗi vẫn còn |
-| `6905` | Hạn ngạch chia sẻ cho sáu loại truy vấn đã hết | Quay lại, sau đó thử lại trang bị lỗi ban đầu |
+| `6905` | Hạn ngạch chia sẻ cho sáu loại truy vấn đã hết | Chờ một lúc rồi yêu cầu lại đúng trang bị lỗi |
 
-`cursor` và tất cả các điều kiện lọc của trang ban đầu bị lỗi sẽ được giữ lại sau khi giới hạn hiện tại, hết thời gian chờ hoặc lỗi tạm thời; mỗi lần SDK được gọi lại, `timestamp`, `nonce`, `sign` mới sẽ được tạo. Bạn không thể chuyển thẳng sang trang tiếp theo và bạn không thể coi thất bại là kết quả trống rỗng. SDK không chịu trách nhiệm về việc tự động thử lại các giao dịch quỹ.
+Khi bị giới hạn tần suất yêu cầu, hết thời gian chờ hoặc gặp lỗi tạm thời, hãy yêu cầu lại trang bị lỗi với cùng `cursor` và toàn bộ bộ lọc ban đầu. Mỗi lần gọi SDK sẽ tạo giá trị mới cho `timestamp`, `nonce` và `sign`. Không chuyển thẳng sang trang tiếp theo hoặc coi lỗi là kết quả rỗng. SDK không tự động thử lại các giao dịch tiền.
 
 
 <span id="common-response-and-pagination" data-sixmm-canonical-anchor="common-response-and-pagination" aria-hidden="true"></span>
@@ -172,11 +172,11 @@ Cấu trúc của mỗi `data.items[]`:
 
 | Tài nguyên truy vấn | `entityType` | `entityId` Thư từ |
 | --- | --- | --- |
-| Thứ tự thông thường | `ORDER` | `data.orderId` |
-| lệnh có điều kiện | `CONDITION_ORDER` | `data.conditionId` |
-| Chi tiết điền giao dịch | `TRADE_FILL` | `data.fillId`, không phải tradeId |
-| Vị trí hiện tại/lịch sử | `POSITION` | `data.positionId` |
-| Sổ nhật ký hợp đồng | `ACCOUNT_LEDGER` | Nhận dạng chi tiết thay đổi tài khoản duy nhất, ** không phải là dữ liệu.ledgerId** |
+| Lệnh thường | `ORDER` | `data.orderId` |
+| Lệnh điều kiện | `CONDITION_ORDER` | `data.conditionId` |
+| Chi tiết khớp lệnh | `TRADE_FILL` | `data.fillId`, không phải tradeId |
+| Vị thế hiện tại và lịch sử vị thế | `POSITION` | `data.positionId` |
+| Biến động số dư tài khoản hợp đồng | `ACCOUNT_LEDGER` | Mã định danh của từng dòng chi tiết trong sổ cái. **Không dùng `data.ledgerId` thay cho mã này.** |
 
 Cùng một `ledgerId` có thể phân tách nhiều chi tiết như phí xử lý, lãi lỗ, v.v.; nhấn ledgerId để xóa trùng lặp sẽ gây mất dữ liệu. Không thể trộn lẫn ID từ các nguồn khác nhau. Xem hướng dẫn liên quan được liên kết của Hướng dẫn truy cập để biết các quy tắc phân trang và lưu trường.
 
@@ -208,14 +208,14 @@ Cùng một `ledgerId` có thể phân tách nhiều chi tiết như phí xử l
 
 Cách viết của CANCELED đối với lệnh thông thường khác với CANCELLED đối với lệnh có điều kiện; việc kích hoạt lệnh có điều kiện không có nghĩa là lệnh thông thường được tạo đã được khớp. Không sử dụng lại cùng một bộ bảng dịch trạng thái cho tất cả các tài nguyên.
 
-Lệnh có điều kiện marginMode trả về CROSS / ISOLATED; các lệnh và vị thế thông thường trong lịch sử hiện trả về "1" / "2", tương ứng là ký quỹ chéo/cô lập. marginMode hiện không áp dụng cho các đơn hàng thông thường. Người bán có thể chuẩn hóa theo tài nguyên trong lớp hiển thị của riêng họ và vẫn cần lưu các giá trị ban đầu.
+Với lệnh có điều kiện, marginMode có giá trị CROSS hoặc ISOLATED. Lệnh thông thường trong lịch sử, vị thế hiện tại và vị thế trong lịch sử trả về "1" (ký quỹ chéo) hoặc "2" (ký quỹ cô lập). Lệnh thông thường hiện tại không có trường marginMode. Đối tác có thể chuẩn hóa cách hiển thị theo từng loại tài nguyên và phải lưu giữ giá trị gốc.
 
 
 <span id="fields-declared-in-the-model-but-not-provided-in-this-query" data-sixmm-canonical-anchor="fields-declared-in-the-model-but-not-provided-in-this-query" aria-hidden="true"></span>
 
 ## Các trường được khai báo trong mô hình nhưng không được cung cấp trong truy vấn này
 
-Generic RecordData / Java Mô hình PerpetualData cũng khai báo các trường sau, nhưng logic đọc sản xuất sáu danh mục hiện tại không điền chúng. **Không được liệt kê dưới dạng dữ liệu kinh doanh có sẵn và các giá trị mặc định của trường cũng không được thay thế cho kết quả thực. **
+Mô hình chung RecordData và mô hình PerpetualData trong Java cũng khai báo các trường sau. Hiện cả sáu truy vấn trong môi trường vận hành đều không điền dữ liệu vào các trường này. **Không liệt kê các trường này là dữ liệu nghiệp vụ có sẵn và không dùng giá trị mặc định của trường thay cho kết quả thực tế.**
 
 | Cánh đồng | Loại mô hình | ranh giới hiện tại |
 | --- | --- | --- |

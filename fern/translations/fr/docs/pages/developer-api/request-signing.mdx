@@ -1,6 +1,6 @@
 ---
 title: "Signature de la demande"
-description: "Signez 6MM API requêtes avec HMACSHA256 en utilisant la charge utile requise, l’horodatage, la clé de API , les en-têtes de signature et les règles de vérification."
+description: "Signez les requêtes API 6MM avec HMAC-SHA256. Envoyez X-API-KEY dans l’en-tête et timestamp et signature dans les paramètres de requête de l’URL."
 slug: developer-api/request-signing
 canonical-url: https://docs.6mm.com/fr/developer-api/request-signing
 ---
@@ -9,16 +9,18 @@ canonical-url: https://docs.6mm.com/fr/developer-api/request-signing
 
 ## Format de la demande
 
-| Emplacement | Terrain       | Obligatoire            | Description                                   |
+| Emplacement | Champ       | Obligatoire            | Description                                   |
 | -------- | ----------- | ------------------- | --------------------------------------------- |
 | En-tête   | `X-API-KEY` | Oui                 | `apiKey` retourné lors de la création de la API Key |
 | Requête    | `timestamp` | Oui                 | Horodatage milliseconde Unix                    |
-| Requête    | `signature` | Oui                 | HMAC-SHA256 signature de la corde hexagonale minuscule   |
-| Carrosserie     | JSON        | Cela dépend du point de terminaison | POST / PUT / DELETE corps de la demande              |
+| Requête    | `signature` | Oui                 | Signature HMAC-SHA256 sous forme de chaîne hexadécimale en minuscules   |
+| Corps     | JSON        | Cela dépend du point de terminaison | Corps de la requête POST / PUT / DELETE              |
+
+<span id="charge-utile-signature" data-sixmm-anchor-target="signature-payload" aria-hidden="true"></span>
 
 <span id="signature-payload" data-sixmm-canonical-anchor="signature-payload" aria-hidden="true"></span>
 
-## Charge utile signature
+## Données à signer
 
 ```
 payload = queryStringWithoutSignature + requestBody
@@ -60,9 +62,11 @@ Exemple de réponse :
 
 Les clients doivent calculer `timeOffsetMs = serverTimestampMs - localTimestampMs`, puis utiliser `timestamp = nowMs + timeOffsetMs` pour les demandes signées ultérieures. Si le serveur renvoie `Timestamp outside of tolerance window`, resynchronisez immédiatement le temps et régénérez la signature.
 
+<span id="get-exemple-de-dédicacation" data-sixmm-anchor-target="get-signing-example" aria-hidden="true"></span>
+
 <span id="get-signing-example" data-sixmm-canonical-anchor="get-signing-example" aria-hidden="true"></span>
 
-## GET Exemple de dédicacation
+## Exemple de signature d’une requête GET
 
 Demande réelle :
 
@@ -76,9 +80,11 @@ Charge utile signature :
 symbol=BTCUSDT&timestamp=1772710377808
 ```
 
+<span id="post-exemple-de-dédicacation" data-sixmm-anchor-target="post-signing-example" aria-hidden="true"></span>
+
 <span id="post-signing-example" data-sixmm-canonical-anchor="post-signing-example" aria-hidden="true"></span>
 
-## POST Exemple de dédicacation
+## Exemple de signature d’une requête POST
 
 Demande réelle :
 
@@ -162,11 +168,11 @@ print(signed_request("GET", "/v1/private/order/current", {"symbol": "BTCUSDT"}))
 ## Guides de sécurité associés
 
 - [Authentification](/fr/developer-api/authentication)
-- [API Key Management] (/developer-api/api-key-management)
+- [API Key Management](/fr/developer-api/api-key-management)
 - [Secrets et Signatures](/fr/sdk/security/secrets-signing)
 - [Codes d’erreur et dépannage](/fr/developer-api/error-codes-and-troubleshooting)
 {/* sixmm-localized-link-repair:start */}
-<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" aria-hidden="true"></span>
+<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" data-sixmm-related-locales="es-419 it fr zh-TW pt-BR pl pt-PT es-ES ar" data-sixmm-related-fallback="related-security-guides" aria-hidden="true"></span>
 
 ## Pages associées
 

@@ -25,7 +25,7 @@ Aliran privat memerlukan konteks autentikasi seperti listenKey atau token akses 
 { "id": "1772007814666", "op": "subscribe", "args": ["market.depth.BTCUSDT"] }
 ```
 
-Pengakuan langganan yang berhasil:
+Konfirmasi keberhasilan langganan:
 
 ```json
 {
@@ -56,7 +56,7 @@ Pengakuan langganan yang berhasil:
 
 ## Amplop pesan
 
-Dorongan publik menggunakan batas yang konsisten:
+Pesan yang dikirim melalui saluran publik menggunakan struktur luar yang seragam:
 
 ```json
 {
@@ -72,10 +72,10 @@ Dorongan publik menggunakan batas yang konsisten:
 ## Rekomendasi operasional
 
 - Menghasilkan `id` sisi klien yang unik untuk setiap permintaan langganan, berhenti berlangganan, dan ping.
-- Anggap reconnect sebagai sesi baru dan langganan kembali topik yang diperlukan.
+- Perlakukan setiap koneksi ulang sebagai sesi baru dan lakukan langganan ulang secara manual untuk topik data pasar publik yang diperlukan.
 - Validasi bahwa `topic` yang dikembalikan sesuai dengan saluran yang diharapkan layanan Anda.
-- Jaga agar pemrosesan pesan tetap sama di mana pesanan pribadi atau acara akun terlibat.
-- Catat perubahan status koneksi, pengakuan langganan, dan pemutusan koneksi yang tidak normal.
+- Pastikan pemrosesan pesan bersifat idempoten untuk peristiwa privat terkait order atau akun.
+- Catat perubahan status koneksi, konfirmasi langganan, dan pemutusan koneksi yang tidak normal.
 
 <span id="reconnect-workflow" data-sixmm-canonical-anchor="reconnect-workflow" aria-hidden="true"></span>
 
@@ -83,20 +83,22 @@ Dorongan publik menggunakan batas yang konsisten:
 
 1. Tutup atau buang soket sebelumnya dan buat koneksi baru.
 2. Autentikasi ulang aliran pribadi dengan listenKey atau token akses yang valid.
-3. Berlangganan ulang setiap topik yang diperlukan dan tunggu ucapan terima kasih yang berhasil.
-4. Ganti status orderbook-lokal dengan snapshot baru sebelum menerapkan pembaruan bertahap.
-5. Rekonsiliasi pesanan terbuka, posisi, dan saldo melalui REST jika acara pribadi mungkin terlewat.
+3. Berlangganan kembali secara manual ke semua topik data pasar publik yang diperlukan dan tunggu konfirmasi keberhasilan setiap langganan.
+4. Ganti status buku order lokal dengan snapshot baru sebelum menerapkan pembaruan inkremental.
+5. Jika ada kemungkinan peristiwa privat terlewat, cocokkan order terbuka, posisi, dan saldo melalui REST.
 
 Gunakan bounded exponential backoff dengan jitter untuk percobaan reconnect. Klien yang terus terhubung kembali seharusnya memberi tahu operator, bukan mencoba ulang tanpa batas waktu tanpa visibilitas.
 
+<span id="detak-jantung-dan-koneksi-yang-basi" data-sixmm-anchor-target="heartbeat-and-stale-connections" aria-hidden="true"></span>
+
 <span id="heartbeat-and-stale-connections" data-sixmm-canonical-anchor="heartbeat-and-stale-connections" aria-hidden="true"></span>
 
-## Detak jantung dan koneksi yang basi
+## Heartbeat dan koneksi tidak aktif
 
-- Lacak pesan masuk terbaru dan pengakuan ping yang berhasil.
+- Catat waktu penerimaan pesan masuk terakhir dan konfirmasi ping terakhir yang berhasil.
 - Gunakan interval detak jantung dan ambang idle yang disetujui untuk lingkungan produksi.
-- Perlakukan koneksi sebagai basi ketika ambang batas yang dikonfigurasi terlampaui, meskipun soket TCP masih tampak terbuka.
-- Jangan menggunakan ulang langganan dari soket lama; Berlangganan ulang secara eksplisit setelah setiap koneksi ulang.
+- Anggap koneksi sudah tidak aktif ketika ambang batas yang dikonfigurasi terlampaui, meskipun soket TCP masih tampak terbuka.
+- Jangan gunakan kembali langganan dari koneksi lama. Setelah autentikasi berhasil, server secara otomatis mendaftarkan koneksi sebagai pelanggan saluran privat pengguna saat ini. Tidak perlu berlangganan saluran tersebut secara manual.
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 

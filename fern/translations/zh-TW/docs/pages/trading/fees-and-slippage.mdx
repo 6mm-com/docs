@@ -1,17 +1,17 @@
 ---
 title: "交易成本：費用與滑點"
-description: "透過了解執行費、訂單簿滑點、流動性、訂單大小及訂單類型，估算永續交易成本。"
+description: "了解交易手續費、訂單簿深度、流動性、訂單規模及類型對滑點與永續合約交易成本的影響。"
 slug: trading/fees-and-slippage
 canonical-url: https://docs.6mm.com/zh-TW/trading/fees-and-slippage
 ---
 
 本頁所述交易手續費，是用戶所屬合作方或白標平臺規則下的用戶費用，並非 6MM 直接向用戶收取的費用。
 
-永續交易的最終成本取決於明確費用以及預期成交價與實際成交價之間的差額。
+永續合約的最終交易成本取決於明確收取的費用，以及預期成交價與實際成交價之間的差額。
 
 了解這些成本有助於使用者更好地估算交易結果並管理風險。
 
-本頁重點介紹執行品質與總交易成本。關於做盤、吃單、資金、清算及結算規則，請參見[永續交易費用結構]（/trading/fee-structure）。
+本頁說明成交品質與總交易成本。關於 Maker、Taker、資金費用、清算及結算規則，請參閱[永續交易費用結構](/zh-TW/trading/fee-structure)。
 
 ***
 
@@ -19,24 +19,26 @@ canonical-url: https://docs.6mm.com/zh-TW/trading/fees-and-slippage
 
 ## 交易費用
 
-交易手續費僅在訂單執行時收取。
+交易手續費僅在訂單成交時收取。
+
+<span id="製作者與出戶手續費" data-sixmm-anchor-target="maker-and-taker-fees" aria-hidden="true"></span>
 
 <span id="maker-and-taker-fees" data-sixmm-canonical-anchor="maker-and-taker-fees" aria-hidden="true"></span>
 
-## 製作者與出戶手續費
+## Maker 與 Taker 手續費
 
 Maker 和 Taker 表示每筆成交的角色，不是訂單類型。限價單立即成交時，可能按 Taker 計費；掛入訂單簿後被動成交的部分，按適用的 Maker 規則計費。同一訂單的不同成交部分可能對應不同角色。
 
 適用的 Maker / Taker 費率按所屬合作方或白標平臺的規則執行，可能因交易對及配置不同而有所差異。
 
-* 創客費
-  * 當您的訂單為訂單簿增加流動性時，該套用
+* Maker（掛單方）手續費
+  * 訂單為訂單簿增加流動性時適用
   * 通常來自未立即成交的限價單
-* 出賽者費用
-  * 當您的訂單從訂單簿中移除流動性時，該服務被套用
-  * 通常來自市價單或立即填滿的限價單
+* Taker（吃單方）手續費
+  * 訂單消耗訂單簿中的流動性時適用
+  * 通常來自市價單或立即成交的限價單
 
-費用率會因交易對和合作夥伴配置而有所不同。
+手續費率可能因交易對和合作夥伴的設定而有所不同。
 
 ***
 
@@ -44,9 +46,9 @@ Maker 和 Taker 表示每筆成交的角色，不是訂單類型。限價單立�
 
 ## 費用何時收取？
 
-* 訂單執行時會收取費用
-* 費用依據已執行的交易價值計算
-* 費用將從永續帳戶扣除
+* 訂單成交時收取交易手續費
+* 手續費依實際成交金額計算
+* 手續費從永續帳戶扣除
 
 訂單未成交部分不產生成交手續費。若訂單部分成交後撤單，已成交部分仍按適用規則計費，撤單不會撤銷這部分手續費。
 
@@ -56,61 +58,69 @@ Maker 和 Taker 表示每筆成交的角色，不是訂單類型。限價單立�
 
 ## 估算總執行成本
 
-在下大訂單前，請考慮：
+下大額訂單前，可用下列公式估算成本。
 
 ```text
 estimated trading cost = trading fee + estimated slippage cost
 slippage cost = |average execution price - expected price| × executed quantity
 ```
 
-資金支付也可能影響持有永續持倉於資金事件期間的成本。清算相關費用僅在清算規則啟動時適用。
+若持有倉位跨越資金費用結算時間，資金費用也可能影響持倉成本。只有觸發清算規則時，才適用清算相關費用。
 
-估算值並非保證執行結果。可用訂單簿深度與市場波動率會在估計與執行間變動。
+估算結果不保證與實際成交結果相同。從估算到成交期間，可用的訂單簿深度與市場波動程度都可能改變。
 
 ***
 
+<span id="滑移" data-sixmm-anchor-target="slippage" aria-hidden="true"></span>
+
 <span id="slippage" data-sixmm-canonical-anchor="slippage" aria-hidden="true"></span>
 
-## 滑移
+## 滑點
 
-滑點是指預期價格與實際執行價格之間的差額。
+滑點（也稱為滑價）是預期成交價與實際成交價之間的差額。
+
+<span id="為什麼會滑落" data-sixmm-anchor-target="why-slippage-happens" aria-hidden="true"></span>
 
 <span id="why-slippage-happens" data-sixmm-canonical-anchor="why-slippage-happens" aria-hidden="true"></span>
 
-## 為什麼會滑落
+## 為什麼會產生滑點
 
-滑動可能因以下原因發生：
+下列情況可能造成滑點。
 
 * 市場流動性低
-* 訂單量大
-* 高市場波動性
-* 市價單的使用
+* 單筆訂單規模大
+* 市場波動劇烈
+* 使用市價單
 
 在快速變動的市場中，滑點更為明顯。
 
 ***
 
+<span id="如何減少滑動" data-sixmm-anchor-target="how-to-reduce-slippage" aria-hidden="true"></span>
+
 <span id="how-to-reduce-slippage" data-sixmm-canonical-anchor="how-to-reduce-slippage" aria-hidden="true"></span>
 
-## 如何減少滑動
+## 如何減少滑點
 
 * 使用限價單代替市價單
-* 流動性較高期間的交易
+* 在流動性較高的時段交易
 * 避免一次下大訂單
 * 交易前監控訂單簿深度
 
 ***
 
+<span id="費用與滑行費" data-sixmm-anchor-target="fees-vs-slippage" aria-hidden="true"></span>
+
 <span id="fees-vs-slippage" data-sixmm-canonical-anchor="fees-vs-slippage" aria-hidden="true"></span>
 
-## 費用與滑行費
+## 手續費與滑點的差異
 
-| 成本類型    | 當它發生時   | 可以控制 |
+| 成本類型 | 產生時機 | 是否可控 |
 | ------------ | ---------------- | ----------------- |
-| 交易費用 | 執行死刑後   | 部分         |
-| 滑移     | 執行過程中 | 是的               |
+| 交易手續費 | 訂單成交時 | 部分可控 |
+| 滑點 | 訂單執行過程中 | 可控 |
 
-雖然費用可預測，滑點則取決於市場狀況與訂單行為。
+手續費相對容易預估，滑點則取決於市場狀況與下單方式。
 
 ***
 
@@ -118,13 +128,13 @@ slippage cost = |average execution price - expected price| × executed quantity
 
 ## 常見成本情境
 
-| 劇本 | 主要成本考量 |
+| 情境 | 主要成本考量 |
 | --- | --- |
-| 靜止限價順序 | 製作費以及訂單是否完成。 |
-| 市價單 | 承包費與可用訂單簿深度。 |
-| 大訂單 | 跨多個價格層級的滑動。 |
-| 快速變化的市場 | 執行價格不確定性與更廣泛的有效利差。 |
-| 跨經費倉位 | 交易成本加上適用的資金支付。 |
+| 在訂單簿中等待成交的限價單 | Maker 手續費及訂單能否成交。 |
+| 市價單 | Taker 手續費及可用的訂單簿深度。 |
+| 大額訂單 | 跨多個價位成交時產生的滑點。 |
+| 快速變動的市場 | 成交價的不確定性，以及擴大的有效價差。 |
+| 持倉跨越資金費用結算時間 | 交易成本加上適用的資金費用。 |
 
 ***
 
@@ -134,8 +144,8 @@ slippage cost = |average execution price - expected price| × executed quantity
 
 * 交易前檢查手續費率
 * 避免頻繁的小額交易以降低累積費用
-* 使用限價單管理執行價格
-* 設定TP/SL等級時，請考慮費用與滑點
+* 使用限價單控制成交價格
+* 設定止盈／止損（TP/SL）價位時，請同時考慮手續費與滑點
 
 ***
 
@@ -145,7 +155,7 @@ slippage cost = |average execution price - expected price| × executed quantity
 
 關於 6MM：
 
-* 費用透明且依執行方式計算
+* 交易手續費依實際成交情況計算，收費方式透明
 * 滑點取決於流動性及訂單類型
 * 成本意識對於穩定的交易表現至關重要
 
@@ -155,15 +165,15 @@ slippage cost = |average execution price - expected price| × executed quantity
 
 ## 相關成本指南
 
-- [費用結構]（/trading/fee-structure）：製作費、索取費、資金、清算費及結算費。
-- [市場深度與利差]（/solutions/market-depth-spread）：流動性如何影響價格影響。
-- [訂單類型]（/trading/order-types）：改變滑點的執行行為。
+- [費用結構](/zh-TW/trading/fee-structure)：Maker 與 Taker 手續費、資金費用、清算費用及結算規則。
+- [市場深度與價差](/zh-TW/solutions/market-depth-spread)：流動性如何影響訂單對價格的衝擊。
+- [訂單類型](/zh-TW/trading/order-types)：不同訂單類型的成交方式如何影響滑點。
 {/* sixmm-localized-link-repair:start */}
-<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" aria-hidden="true"></span>
+<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" data-sixmm-related-locales="zh-TW ar" data-sixmm-related-fallback="related-cost-guides" aria-hidden="true"></span>
 
 ## 相關頁面
 
 - [永續交易費用結構](/zh-TW/trading/fee-structure)
-- [市場深度與利差](/zh-TW/solutions/market-depth-spread)
+- [市場深度與價差](/zh-TW/solutions/market-depth-spread)
 - [訂單類型](/zh-TW/trading/order-types)
 {/* sixmm-localized-link-repair:end */}

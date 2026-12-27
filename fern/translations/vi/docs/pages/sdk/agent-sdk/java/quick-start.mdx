@@ -206,7 +206,7 @@ SDK ngoại lệ được chia thành hai loại:
 | Ngoại lệ | Kịch bản | Đề xuất xử lý |
 | --- | --- | --- |
 | `AgentApiException` | Trạng thái HTTP không phải là 2xx hoặc phản hồi của Đại lý `code != 0` | Đọc `getHttpStatus()`, `getCode()` và `getResponseBody()` và coi đó là lỗi kinh doanh/API |
-| `AgentSdkException` | Lỗi mạng, tuần tự hóa, cấu hình hoặc ký kết | Ghi nhật ký và coi nó như một ngoại lệ của hệ thống |
+| `AgentSdkException` | Lỗi mạng, tuần tự hóa, cấu hình hoặc ký kết | Ghi thông báo lỗi cố định vào nhật ký, không kèm chi tiết về ngoại lệ. Xử lý lỗi này như một ngoại lệ hệ thống |
 
 Ví dụ:
 
@@ -220,11 +220,11 @@ try {
     // Update the local order according to resp.orderStatus.
 } catch (AgentApiException e) {
     // Business rejection or HTTP error.
-    log.warn("6mm agent api rejected request, httpStatus={}, code={}, body={}",
-            e.getHttpStatus(), e.getCode(), e.getResponseBody());
+    log.warn("6mm agent api rejected request, httpStatus={}, code={}",
+            e.getHttpStatus(), e.getCode());
 } catch (AgentSdkException e) {
     // Local SDK error or network error.
-    log.error("6mm agent sdk request failed", e);
+    log.error("6mm agent sdk request failed");
 }
 ```
 

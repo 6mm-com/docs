@@ -53,9 +53,11 @@ Content-Type: application/json
 { "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
+<span id="özel-websocket" data-sixmm-anchor-target="connect-to-private-websocket" aria-hidden="true"></span>
+
 <span id="connect-to-private-websocket" data-sixmm-canonical-anchor="connect-to-private-websocket" aria-hidden="true"></span>
 
-## Özel WebSocket
+## Özel WebSocket’e bağlanma
 
 ```
 wss://ws.6mm.com/ws?listenKey=YOUR_LISTEN_KEY
@@ -75,13 +77,15 @@ Başarılı kimlik doğrulama onayı:
 { "event": "auth", "success": true, "data": "1188041528" }
 ```
 
+<span id="yaygın-özel-etkinlikler" data-sixmm-anchor-target="common-private-events" aria-hidden="true"></span>
+
 <span id="common-private-events" data-sixmm-canonical-anchor="common-private-events" aria-hidden="true"></span>
 
-## Yaygın özel etkinlikler
+## Yaygın özel kanal olayları
 
-| Etkinlik                | Tanım                                                                   |
+| Olay                | Tanım                                                                   |
 | -------------------- | ----------------------------------------------------------------------------- |
-| `ORDER_TRADE_UPDATE` | Sipariş durumu değişiklikleri, yeni emir, düzeltme, ticaret ve iptal dahil |
+| `ORDER_TRADE_UPDATE` | Yeni emir, emir değişikliği, gerçekleşme ve iptal dahil olmak üzere emir durumu değişiklikleri |
 | `ACCOUNT_UPDATE`     | Hesap bakiyesi ve pozisyon değişiklikleri                                          |
 
 Özel push mesaj wrapper:
@@ -96,7 +100,7 @@ Başarılı kimlik doğrulama onayı:
 }
 ```
 
-REST sorgu uç noktaları ve WebSocket özel akışlar ayrı şemalar kullanır. Müşteriler her şemayı bağımsız olarak ayrıştırmalı ve alan adlarının aynı olduğunu varsaymamalıdır.
+REST sorgu uç noktaları ve WebSocket özel akışlar ayrı şemalar kullanır. İstemciler her şemayı bağımsız olarak ayrıştırmalı ve alan adlarının aynı olduğunu varsaymamalıdır.
 
 <span id="common-differences" data-sixmm-canonical-anchor="common-differences" aria-hidden="true"></span>
 
@@ -104,16 +108,18 @@ REST sorgu uç noktaları ve WebSocket özel akışlar ayrı şemalar kullanır.
 
 | Alan         | REST alanı     | WebSocket alanı                                             |
 | -------------- | -------------- | ----------------------------------------------------------- |
-| Sipariş durumu   | `status`       | `orderStatus`                                               |
-| Donmuş denge | `frozenMargin` | `frozenBalance`                                             |
-| Marj modu    | `marginMode`   | `marginMode`, pozisyonlarda ve akışlarda bir ip olarak geri döndü |
+| Emir durumu   | `status`       | `orderStatus`                                               |
+| Dondurulmuş bakiye | `frozenMargin` | `frozenBalance`                                             |
+| Marj modu    | `marginMode`   | `marginMode`, pozisyonlarda ve veri akışlarında karakter dizisi olarak döndürülür |
+
+<span id="i̇yileşme-ve-uzlaşma" data-sixmm-anchor-target="recovery-and-reconciliation" aria-hidden="true"></span>
 
 <span id="recovery-and-reconciliation" data-sixmm-canonical-anchor="recovery-and-reconciliation" aria-hidden="true"></span>
 
-## İyileşme ve uzlaşma
+## Kurtarma ve veri mutabakatı
 
 - Süresi dolmadan önce listenKey yenilemek ve yenileme başarısız olursa yeni bir tane oluşturmak gerekir.
 - Yeniden bağlanın, yeniden kimlik doğrulama yapın ve yeni soketi yeni bir etkinlik oturumu olarak ele alın.
-- Ortak bakiyelerini veya sipariş kayıtlarını değiştirmeden önce olayları deduplicate edin.
-- Eğer etkinlikler kaçırılmış olabilirse, sorgulama [Emirler](/tr/developer-api/rest-api/order), [Pozisyonlar](/tr/developer-api/rest-api/position), ve [hesap durumu](/tr/developer-api/rest-api/user-and-account) RESTiçin.
+- İş ortaklarının bakiyelerini veya emir kayıtlarını değiştirmeden önce yinelenen olayları kaldırın.
+- Olayların gözden kaçmış olma ihtimali varsa REST üzerinden [emirleri](/tr/developer-api/rest-api/order), [pozisyonları](/tr/developer-api/rest-api/position) ve [hesap durumunu](/tr/developer-api/rest-api/user-and-account) sorgulayın.
 - Takip edin [Bağlantı ve Kalp Atışı Rehberi](/tr/developer-api/websocket/connection-subscription-and-heartbeat) Yeniden deneme ve eski bağlantı yönetimi için.

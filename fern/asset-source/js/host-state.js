@@ -1,8 +1,16 @@
-function firstPathSegment(pathname) {
+var matchLocale = createLocaleMatcher(locales);
+
+function rawPathSegment(pathname) {
   var start = 0;
   while (pathname[start] === "/") start++;
   var end = pathname.indexOf("/", start);
   return end < 0 ? pathname.slice(start) : pathname.slice(start, end);
+}
+
+function firstPathSegment(pathname) {
+  var segment = rawPathSegment(pathname);
+  var locale = matchLocale(segment);
+  return locale === undefined ? segment : locale;
 }
 
 function readTheme(root) {
@@ -29,4 +37,4 @@ function containsMatchingElement(nodes, selector) {
 }
 
 // Other assets keep their own locale policy (for example, widget aliases).
-window.__sixmmDocsHost = { firstPathSegment, readTheme, setAttributeIfChanged, setTextIfChanged, containsMatchingElement };
+window.__sixmmDocsHost = window.__sixmmDocsHost || { firstPathSegment, readTheme, setAttributeIfChanged, setTextIfChanged, containsMatchingElement };

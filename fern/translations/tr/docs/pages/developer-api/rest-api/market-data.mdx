@@ -1,6 +1,6 @@
 ---
 title: "Piyasa Verileri"
-description: "Sembolleri, ticker'ları, emir defterlerini, işlemleri ve diğer halka açık işlem bilgilerini almak için doğrulanmamış 6MM piyasa verilerini REST uç noktalarını kullanın."
+description: "6MM herkese açık REST API ile işlem çifti ve fonlama oranı ayarlarını, güncel ve geçmiş fonlama oranlarını ve mum verilerini (Klines) sorgulayın."
 slug: developer-api/rest-api/market-data
 canonical-url: https://docs.6mm.com/tr/developer-api/rest-api/market-data
 ---
@@ -21,9 +21,9 @@ Yaygın yanıt alanları:
 | -------------------------- | ------ | ----------------------------- |
 | `list[].symbol`            | string | Sembol                        |
 | `list[].baseAsset`         | string | Temel varlık                    |
-| `list[].quoteAsset`        | string | Kota varlığı                   |
+| `list[].quoteAsset`        | string | Kotasyon para birimi                   |
 | `list[].minQuantity`       | string | Minimum sipariş miktarı        |
-| `list[].minNotional`       | string | Minimum niteli değer        |
+| `list[].minNotional`       | string | Minimum nominal değer        |
 | `list[].tickSize`          | string | Fiyat tick boyutu               |
 | `list[].stepSize`          | string | Miktar adım boyutu            |
 | `list[].pricePrecision`    | int64  | Fiyat hassasiyeti               |
@@ -31,7 +31,7 @@ Yaygın yanıt alanları:
 | `list[].maxMarketOrderQty` | string | Maksimum piyasa sipariş miktarı |
 | `list[].maxOpenOrders`     | int64  | Kullanıcı başına maksimum açık emirler  |
 | `list[].defaultLeverage`   | int64  | Varsayılan kaldıraç              |
-| `list[].defaultMarginMode` | int64  | Varsayılan marjır modu           |
+| `list[].defaultMarginMode` | int64  | Varsayılan marjin modu           |
 | `list[].leverageTiers[]`   | array  | Kaldıraç marja katmanları         |
 | `handlingFeeLevelConfig[]` | array  | Fee tier configuration        |
 
@@ -65,9 +65,11 @@ GET /v1/public/market/funding-rate/current?symbol=BTCUSDT&page=1&pageSize=20
 | `page`     | int32  | Hayır       | Sayfa numarası, varsayılan `1`     |
 | `pageSize` | int32  | Hayır       | Sayfa başına öğeler, varsayılan `20` |
 
+<span id="yatırım-oranı-geçmişi" data-sixmm-anchor-target="funding-rate-history" aria-hidden="true"></span>
+
 <span id="funding-rate-history" data-sixmm-canonical-anchor="funding-rate-history" aria-hidden="true"></span>
 
-## Yatırım Oranı Geçmişi
+## Fonlama Oranı Geçmişi
 
 ```http
 GET /v1/public/market/funding-rate/history?symbol=BTCUSDT&page=1&pageSize=20
@@ -83,9 +85,11 @@ GET /v1/public/market/funding-rate/history?symbol=BTCUSDT&page=1&pageSize=20
 | `page`      | int32  | Hayır       | Sayfa numarası, varsayılan `1`     |
 | `pageSize`  | int32  | Hayır       | Sayfa başına öğeler, varsayılan `20` |
 
+<span id="klineslar" data-sixmm-anchor-target="klines" aria-hidden="true"></span>
+
 <span id="klines" data-sixmm-canonical-anchor="klines" aria-hidden="true"></span>
 
-## Klines'lar
+## Mum verileri (Klines)
 
 ```http
 GET /v1/public/market/klines?symbol=BTCUSDT&interval=1m&limit=500
@@ -100,7 +104,7 @@ GET /v1/public/market/klines?symbol=BTCUSDT&interval=1m&limit=500
 | `priceType` | string | Hayır       | `indexPrice` / `markPrice`. Eğer hariç tutulursa, Klines ticaret fiyatını geri getirir       |
 | `startTime` | int64  | Hayır       | Başlama zamanı                                                               |
 | `endTime`   | int64  | Hayır       | Son zaman                                                                 |
-| `limit`     | int32  | Hayır       | Iade edilen eşya sayısı, varsayılan `500`, maksimum `1000`                  |
+| `limit`     | int32  | Hayır       | Döndürülen kayıt sayısı, varsayılan `500`, en fazla `1000`                  |
 
 Yanıt alanları:
 
@@ -108,11 +112,11 @@ Yanıt alanları:
 | ------------------ | ------ | ----------- |
 | `list[].openTime`  | int64  | Açık zaman   |
 | `list[].open`      | string | Açık fiyat  |
-| `list[].high`      | string | Yüksek fiyat  |
-| `list[].low`       | string | Düşük fiyat   |
+| `list[].high`      | string | En yüksek fiyat  |
+| `list[].low`       | string | En düşük fiyat   |
 | `list[].close`     | string | Kapanış fiyatı |
 | `list[].volume`    | string | Hacim      |
-| `list[].closeTime` | int64  | Yakın zaman  |
+| `list[].closeTime` | int64  | Kapanış zamanı  |
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 
@@ -120,4 +124,4 @@ Yanıt alanları:
 
 - [Açık Uç Noktaları](/tr/developer-api/rest-api/public-endpoints)
 - [Kamu WebSocket Kanalları](/tr/developer-api/websocket/public-market-channels)
-- [Pazar Derinliği ve Yayılımı](/tr/solutions/market-depth-spread)
+- [Piyasa Derinliği ve Spread](/tr/solutions/market-depth-spread)

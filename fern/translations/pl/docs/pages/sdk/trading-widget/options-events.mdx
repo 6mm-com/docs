@@ -1,5 +1,5 @@
 ---
-title: "Opcje i wydarzenia"
+title: "Opcje i zdarzenia"
 subtitle: "Opcje inicjalizacji, zdarzenia w czasie wykonywania i typowe kody błędów."
 slug: sdk/trading-widget/options-events
 canonical-url: https://docs.6mm.com/pl/sdk/trading-widget/options-events
@@ -12,12 +12,12 @@ canonical-url: https://docs.6mm.com/pl/sdk/trading-widget/options-events
 | Pole | Typ | Domyślny | Notatki |
 | --- | --- | --- | --- |
 | baseUrl | string | SDK pochodzenie skryptu | domena iframe. Przekaż jawnie na stronach partnerów. |
-| symbol | string | BTCUSDT | Znormalizowany do wielkich liter i pasków - / _. |
-| temat | ciemny \| światło | ciemny | Początkowy parametr motywu. |
-| widownia | pl \| en-US \| zh-CN | Przeglądarka/domyślna | Obsługiwany jest język angielski i chiński uproszczony. |
-| układ | domyślny \| kompaktowy | domyślny | Zarezerwowana opcja układu. |
-| wyświetlacz | object | `showHeader: false`, `showTicker: false`, `hidden: []` | Kontrole obejmują obszary powłoki i kontenery handlowe wysokiego poziomu. |
-| autoryzacja | object | nic | Użyj tokena partnera dla nowych integracji SSO. |
+| symbol | string | BTCUSDT | Zamienia litery symbolu na wielkie i usuwa łączniki (`-`) oraz znaki podkreślenia (`_`). |
+| theme | dark \| light | dark | Początkowy parametr motywu. |
+| locale | en \| en-US \| zh-CN | Przeglądarka/domyślna | Obsługiwany jest język angielski i chiński uproszczony. |
+| layout | default \| compact | default | Zarezerwowana opcja układu. |
+| display | object | `showHeader: false`, `showTicker: false`, `hidden: []` | Kontrole obejmują obszary powłoki i kontenery handlowe wysokiego poziomu. |
+| auth | object | nic | Użyj tokena partnera dla nowych integracji SSO. |
 
 <span id="display-controls" data-sixmm-canonical-anchor="display-controls" aria-hidden="true"></span>
 
@@ -35,37 +35,39 @@ display: {
 
 | Pole | Typ | Domyślny | Notatki |
 | --- | --- | --- | --- |
-| showHeader | boolean | FAŁSZ | Określa, czy wyświetlać nagłówek osadzania komputera PC wewnątrz ramki iframe. |
-| showTicker | boolean | FAŁSZ | Określa, czy wyświetlać dolny pasek rynku w powłoce osadzania. |
-| ukryty | smyczkowy[] | [] | Ukrywa kontenery wysokiego poziomu na stronie handlu. |
+| showHeader | boolean | false | Określa, czy wyświetlać nagłówek osadzania komputera PC wewnątrz ramki iframe. |
+| showTicker | boolean | false | Określa, czy wyświetlać dolny pasek rynku w powłoce osadzania. |
+| hidden | string[] | [] | Ukrywa kontenery wysokiego poziomu na stronie handlu. |
 
 Obsługiwane wartości `display.hidden`:
 
-| Wartość | Pojemnik |
+| Wartość | Kontener |
 | --- | --- |
-| wykres | Kontener wykresów |
-| orderBook | Zamów pojemnik na książki |
-| orderForm | Panel formularza zamówienia |
-| pozycje | Dolne pozycje i otwarty panel zamówień |
-| konto | Kontener zasobów konta |
+| chart | Kontener wykresów |
+| orderBook | Kontener arkusza zleceń |
+| orderForm | Panel formularza zlecenia |
+| positions | Dolny panel pozycji i otwartych zleceń |
+| account | Kontener zasobów konta |
 
 `display.hidden` ukrywa tylko całe kontenery. Nie ukrywa poszczególnych przycisków, pól ani narzędzi w kontenerze. Wartości, które nie są odwzorowane na bieżącą rzutnię, są ignorowane.
 
+<span id="wydarzenia" data-sixmm-anchor-target="events" aria-hidden="true"></span>
+
 <span id="events" data-sixmm-canonical-anchor="events" aria-hidden="true"></span>
 
-## Wydarzenia
+## Zdarzenia
 
-| Wydarzenie | Spust |
+| Zdarzenie | Kiedy jest wywoływane |
 | --- | --- |
-| gotowy | Zakończono inicjalizację elementu iframe. |
-| błąd | SDK, element iframe lub błąd uwierzytelnienia. |
-| stan_zmieniony | SDK stan cyklu życia uległ zmianie. |
-| stan_auta_zmieniony | Stan uwierzytelnienia tokena partnera został zmieniony. |
-| symbol_zmieniony | Rzeczywisty symbol iframe został zmieniony. |
-| ustawienia_lokalne_zmienione | Rzeczywiste ustawienia regionalne elementu iframe zostały zmienione. |
-| zamówienie_utworzone | Użytkownik utworzył zamówienie wewnątrz elementu iframe. |
-| zamówienie_nie powiodło się | Złożenie zamówienia nie powiodło się. |
-| zniszczony | SDK instancja zniszczona. |
+| ready | Zakończono inicjalizację elementu iframe. |
+| error | SDK, element iframe lub błąd uwierzytelnienia. |
+| state_changed | SDK stan cyklu życia uległ zmianie. |
+| auth_state_changed | Stan uwierzytelnienia tokena partnera został zmieniony. |
+| symbol_changed | Rzeczywisty symbol iframe został zmieniony. |
+| locale_changed | Rzeczywiste ustawienia regionalne elementu iframe zostały zmienione. |
+| order_created | Użytkownik utworzył zlecenie w ramce iframe. |
+| order_failed | Nie udało się wysłać zlecenia. |
+| destroyed | SDK instancja zniszczona. |
 
 <span id="related-widget-guides" data-sixmm-canonical-anchor="related-widget-guides" aria-hidden="true"></span>
 
@@ -82,7 +84,7 @@ Obsługiwane wartości `display.hidden`:
 
 Java Agent SDK i przeglądarka Trading Widget SDK są wersjonowane niezależnie. Aby handlować sekundami, skorzystaj z bieżących możliwości widgetu i wyraźnie wybierz zarówno stronę, jak i tryb handlu.
 
-| Opcja | Wartości | Oznaczający |
+| Opcja | Wartości | Znaczenie |
 | --- | --- | --- |
 | `page` | `up-down`, `high-low`, `grid-prediction` | Strona produktu do handlu sekundami. |
 | `tradingMode` | `real`, `demo` | Domyślnie `real`; wyraźnie pasują do środowiska finansowania zaplecza. |
@@ -97,7 +99,7 @@ Widzieć [kompletny przykład handlu sekundami](/pl/sdk/agent-sdk/java/seconds-t
 
 Bieżące środowisko wykonawcze akceptuje również `symbolFavorites` i `symbolTicker` w `display.hidden`. Zawsze sprawdzaj `TradingWidget.capabilities.displayTargets`; cel kontroluje kontener wysokiego poziomu i nie jest ustawieniem uprawnień na poziomie pola.
 
-| Wydarzenie | Oznaczający |
+| Zdarzenie | Znaczenie |
 | --- | --- |
 | `rendered` | Element iframe wysyła wyrenderowane powiadomienie. |
 | `theme_changed` | Element iframe zgłasza swój rzeczywisty motyw. |

@@ -1,6 +1,6 @@
 ---
 title: "Користувач і обліковий запис"
-description: "Використовуйте 6MM кінцеві точки користувача та акаунта для отримання профілів, балансів, стану рахунку, дозволів і інформації про партнерські акаунти."
+description: "Методи REST API 6MM для перегляду профілю, балансу, історії змін рахунку, обсягу торгів і PnL та керування listenKey й обраними торговими парами."
 slug: developer-api/rest-api/user-and-account
 canonical-url: https://docs.6mm.com/uk/developer-api/rest-api/user-and-account
 ---
@@ -26,9 +26,11 @@ GET /v1/private/user/info
 | `userInfo.lastLoginAt` | int64  | Останній час входу  |
 | `userInfo.lastLoginIp` | string | Останній IP входу    |
 
+<span id="користувацькі-ресурси" data-sixmm-anchor-target="user-assets" aria-hidden="true"></span>
+
 <span id="user-assets" data-sixmm-canonical-anchor="user-assets" aria-hidden="true"></span>
 
-## Користувацькі ресурси
+## Активи користувача
 
 ```http
 GET /v1/private/user/asset
@@ -54,29 +56,43 @@ POST /v1/private/user/listen-key
 
 Створює ключ автентифікації для приватних WebSocket потоків.
 
+<span id="оновити-listenkey" data-sixmm-anchor-target="renew-listenkey" aria-hidden="true"></span>
+
 <span id="renew-listenkey" data-sixmm-canonical-anchor="renew-listenkey" aria-hidden="true"></span>
 
-## Оновити listenKey
+## Продовжити строк дії listenKey
 
 ```http
 PUT /v1/private/user/listen-key
+Content-Type: application/json
+```
+
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
 Розширює listenKey валідність.
 
-<span data-sixmm-canonical-anchor="close-listenkey" aria-hidden="true"></span>
+<span id="close-listenkey" data-sixmm-canonical-anchor="close-listenkey" aria-hidden="true"></span>
 
-## Close listenKey
+## Закрити listenKey
 
 ```http
 DELETE /v1/private/user/listen-key
+Content-Type: application/json
+```
+
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
 Закриває заданий listenKey.
 
+<span id="журнали-змін-облікового-запису" data-sixmm-anchor-target="account-change-logs" aria-hidden="true"></span>
+
 <span id="account-change-logs" data-sixmm-canonical-anchor="account-change-logs" aria-hidden="true"></span>
 
-## Журнали змін облікового запису
+## Історія руху коштів
 
 ```http
 GET /v1/private/user/account-change-log?assetType=USDT&page=1&pageSize=20
@@ -136,7 +152,7 @@ GET /v1/private/user/balance-history?period=1D&limit=30
 | Параметр | Тип   | Обов'язкове | Опис                            |
 | --------- | ------ | -------- | -------------------------------------- |
 | `period`  | string | Так      | `1D` / `1W` / `1M`                     |
-| `limit`   | int    | Ні       | Кількість повернених товарів, за замовчуванням `30` |
+| `limit`   | int    | Ні       | Кількість записів у відповіді, за замовчуванням `30` |
 
 Поля відповіді:
 
@@ -168,15 +184,17 @@ GET /v1/private/user/trade-overview?type=1M
 | `todayVolume`        | string | Сьогоднішній обсяг торгів за контрактами                                      |
 | `totalVolume`        | string | Кумулятивний обсяг торгів за контрактами                                   |
 | `totalPnl`           | string | Кумулятивний реалізований PnL                                              |
-| `maxDrawdown30d`     | string | Максимальна сума погашення за останні 30 днів                        |
-| `maxDrawdown30dRate` | string | Максимальний темп пониження за останні 30 днів, десятковий від `0` до `1` |
-| `transferIn`         | string | Кумулятивні переведені кошти                                      |
-| `transferOut`        | string | Кумулятивні переведені кошти                                     |
+| `maxDrawdown30d`     | string | Сума максимальної просадки за останні 30 днів                        |
+| `maxDrawdown30dRate` | string | Відносна максимальна просадка за останні 30 днів, десяткове число від `0` до `1` |
+| `transferIn`         | string | Загальна сума вхідних переказів                                      |
+| `transferOut`        | string | Загальна сума вихідних переказів                                     |
 | `items[]`            | array  | Дані про тенденції активів                                                     |
+
+<span id="огляд-активів-огляд" data-sixmm-anchor-target="asset-overview-summary" aria-hidden="true"></span>
 
 <span id="asset-overview-summary" data-sixmm-canonical-anchor="asset-overview-summary" aria-hidden="true"></span>
 
-## Огляд активів Огляд
+## Підсумкові показники активів
 
 ```http
 GET /v1/private/user/asset/overview/summary
@@ -203,7 +221,7 @@ GET /v1/private/user/asset/overview/trend?type=1M
 | Поле                  | Тип   | Опис                     |
 | ---------------------- | ------ | ------------------------------- |
 | `items[].snapshotTime` | int64  | Час знімка                   |
-| `items[].balance`      | string | Баланс поточного рахунку         |
+| `items[].balance`      | string | Поточний баланс рахунку         |
 | `items[].pnl`          | string | PnL за поточний період      |
 | `items[].pnlRate`      | string | Ставка PnL за поточний період |
 | `items[].totalPnl`     | string | Кумулятивний PnL                  |
@@ -241,7 +259,7 @@ GET /v1/private/user/favorite-symbols
 
 | Поле     | Тип      | Опис          |
 | --------- | --------- | -------------------- |
-| `symbols` | String\[] | Список улюблених символів |
+| `symbols` | string\[] | Список улюблених символів |
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 

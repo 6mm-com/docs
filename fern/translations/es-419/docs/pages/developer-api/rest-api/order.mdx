@@ -7,11 +7,13 @@ canonical-url: https://docs.6mm.com/es-419/developer-api/rest-api/order
 
 > **Nota**
 >
-> los endpoints de órdenes requieren permiso comercial.
+> Los endpoints de órdenes requieren permiso para operar.
+
+<span id="orden-de-lugares" data-sixmm-anchor-target="place-order" aria-hidden="true"></span>
 
 <span id="place-order" data-sixmm-canonical-anchor="place-order" aria-hidden="true"></span>
 
-## Orden de lugares
+## Enviar una orden
 
 ```http
 POST /v1/private/order/place
@@ -30,7 +32,7 @@ Content-Type: application/json
 | `quantity`      | string | Requerido condicionalmente | Cantidad. Se puede omitir cuando `closePosition=true`                                                                            |
 | `timeInForce`   | string | No                     | `GTC` / `IOC` / `FOK`, por defecto `GTC`                                                                                          |
 | `reduceOnly`    | bool   | No                     | Solo reducir, por defecto `false`                                                                                                  |
-| `makerOnly`     | bool   | No                     | Solo para creadores, `false` predeterminada                                                                                                   |
+| `makerOnly`     | bool   | No                     | Ejecutar solo como Maker, por defecto `false` |
 | `closePosition` | bool   | No                     | Cierra toda la posición, por defecto `false`                                                                                    |
 | `clientOrderId` | string | No                     | ID de orden definido por el cliente                                                                                                       |
 | `placeType`     | string | No                     | Marcador de tipo de colocación de orden                                                                                                   |
@@ -60,9 +62,11 @@ Content-Type: application/json
 | `status`        | string | Estado de la orden            |
 | `timestamp`     | int64  | Marca de tiempo               |
 
+<span id="pedidos-por-lotes" data-sixmm-anchor-target="batch-place-orders" aria-hidden="true"></span>
+
 <span id="batch-place-orders" data-sixmm-canonical-anchor="batch-place-orders" aria-hidden="true"></span>
 
-## Pedidos por lotes
+## Enviar órdenes en lote
 
 ```http
 POST /v1/private/order/batch-place
@@ -94,9 +98,11 @@ Content-Type: application/json
 | `failedCount`  | int32 | Número de órdenes fallidas     |
 | `results[]`    | array | Resultado para cada orden       |
 
+<span id="orden-de-condición-de-lugar" data-sixmm-anchor-target="place-condition-order" aria-hidden="true"></span>
+
 <span id="place-condition-order" data-sixmm-canonical-anchor="place-condition-order" aria-hidden="true"></span>
 
-## Orden de Condición de Lugar
+## Enviar una orden condicional
 
 ```http
 POST /v1/private/order/place-condition
@@ -119,21 +125,23 @@ Content-Type: application/json
 | `stopPrice`     | string | Requerido condicionalmente | Precio de disparo                                                                               |
 | `workingType`   | string | No                     | `MARK_PRICE` / `CONTRACT_PRICE`, por defecto `CONTRACT_PRICE`                                   |
 | `priceProtect`  | bool   | No                     | Si la protección de precios está habilitada                                                         |
-| `activatePrice` | string | Requerido condicionalmente | Precio de activación de órdenes posteriores                                                             |
-| `callbackRate`  | string | Requerido condicionalmente | Tasa de callback en el orden final                                                                |
+| `activatePrice` | string | Requerido condicionalmente | Precio de activación de la orden trailing stop |
+| `callbackRate`  | string | Requerido condicionalmente | Tasa de retroceso de la orden trailing stop |
 | `closePosition` | bool   | No                     | Cierra toda la posición                                                                   |
 
 **Campos de respuesta:**
 
 | Campo             | Tipo   | Descripción            |
 | ----------------- | ------ | ---------------------- |
-| `conditionId`     | string | ID de orden de condición     |
-| `conditionStatus` | string | Estado del orden de condición |
+| `conditionId`     | string | ID de la orden condicional     |
+| `conditionStatus` | string | Estado de la orden condicional |
 | `timestamp`       | int64  | Marca de tiempo              |
+
+<span id="lugar-orden-de-estrategia" data-sixmm-anchor-target="place-strategy-order" aria-hidden="true"></span>
 
 <span id="place-strategy-order" data-sixmm-canonical-anchor="place-strategy-order" aria-hidden="true"></span>
 
-## Lugar Orden de Estrategia
+## Enviar una orden de estrategia
 
 ```http
 POST /v1/private/order/place-strategy
@@ -152,12 +160,12 @@ Los campos en `subOrderList[]` son en su mayoría iguales a los órdenes normale
 | Parámetro        | Tipo   | Descripción                                     |
 | ---------------- | ------ | ----------------------------------------------- |
 | `strategySubId`  | int64  | ID de suborden                                    |
-| `firstDrivenId`  | int64  | Primer ID de orden de manejo. `0` significa sin dependencia |
-| `firstDrivenOn`  | string | Primera condición detonante                         |
-| `firstTrigger`   | string | Primera acción de disparo                            |
-| `secondDrivenId` | int64  | Segunda identificación de orden de conducción                         |
+| `firstDrivenId`  | int64  | ID de la primera orden de la que depende la suborden. `0` indica que no hay dependencia |
+| `firstDrivenOn`  | string | Primera condición de activación                         |
+| `firstTrigger`   | string | Primera acción de activación                            |
+| `secondDrivenId` | int64  | ID de la segunda orden de la que depende la suborden                         |
 | `secondDrivenOn` | string | Segunda condición desencadenante                        |
-| `secondTrigger`  | string | Segunda acción de gatillo                           |
+| `secondTrigger`  | string | Segunda acción de activación                           |
 
 **Campos de respuesta:**
 
@@ -167,9 +175,11 @@ Los campos en `subOrderList[]` son en su mayoría iguales a los órdenes normale
 | `strategyStatus` | string | Estado de la estrategia |
 | `timestamp`      | int64  | Marca de tiempo       |
 
+<span id="consulta-en-un-solo-orden" data-sixmm-anchor-target="query-single-order" aria-hidden="true"></span>
+
 <span id="query-single-order" data-sixmm-canonical-anchor="query-single-order" aria-hidden="true"></span>
 
-## Consulta en un solo orden
+## Consultar una orden
 
 ```http
 GET /v1/private/order?symbol=BTCUSDT&orderId=2022543809547603968
@@ -198,7 +208,7 @@ GET /v1/private/order/current?symbol=BTCUSDT
 | Parámetro     | Tipo   | Obligatorio | Descripción        |
 | ------------- | ------ | -------- | ------------------ |
 | `symbol`      | string | No       | Símbolo             |
-| `limit`       | int32  | No       | Límite de conteo de retorno |
+| `limit`       | int32  | No       | Límite de registros devueltos |
 | `lastOrderId` | int64  | No       | Campo de cursor       |
 
 **Campos de respuesta:**
@@ -206,11 +216,13 @@ GET /v1/private/order/current?symbol=BTCUSDT
 | Campo    | Tipo  | Descripción               |
 | -------- | ----- | ------------------------- |
 | `list[]` | array | Lista actual de orden normal |
-| `total`  | int32 | Conde                     |
+| `total`  | int32 | Cantidad                     |
+
+<span id="órdenes-de-condición-actual" data-sixmm-anchor-target="current-condition-orders" aria-hidden="true"></span>
 
 <span id="current-condition-orders" data-sixmm-canonical-anchor="current-condition-orders" aria-hidden="true"></span>
 
-## Órdenes de Condición Actual
+## Órdenes condicionales actuales
 
 ```http
 GET /v1/private/order/current-condition?symbol=BTCUSDT
@@ -245,9 +257,11 @@ GET /v1/private/order/history?symbol=BTCUSDT&page=1&pageSize=20
 | `page`          | int64  | No       | Número de página, `1` predeterminado                 |
 | `pageSize`      | int64  | No       | Elementos por página, `20` predeterminado             |
 
+<span id="órdenes-de-condición-histórica" data-sixmm-anchor-target="historical-condition-orders" aria-hidden="true"></span>
+
 <span id="historical-condition-orders" data-sixmm-canonical-anchor="historical-condition-orders" aria-hidden="true"></span>
 
-## Órdenes de Condición Histórica
+## Órdenes condicionales históricas
 
 ```http
 GET /v1/private/order/history-condition?symbol=BTCUSDT&page=1&pageSize=20
@@ -265,9 +279,11 @@ GET /v1/private/order/history-condition?symbol=BTCUSDT&page=1&pageSize=20
 | `page`      | int64  | No       | Número de página, `1` predeterminado       |
 | `pageSize`  | int64  | No       | Elementos por página, `20` predeterminado   |
 
+<span id="récords-de-intercambio" data-sixmm-anchor-target="trade-records" aria-hidden="true"></span>
+
 <span id="trade-records" data-sixmm-canonical-anchor="trade-records" aria-hidden="true"></span>
 
-## Récords de intercambio
+## Historial de ejecuciones
 
 ```http
 GET /v1/private/order/trades?symbol=BTCUSDT&page=1&pageSize=20
@@ -323,9 +339,11 @@ Content-Type: application/json
 
 `clientOrderId` también puede usarse para cancelar un pedido.
 
+<span id="orden-de-enmienda" data-sixmm-anchor-target="amend-order" aria-hidden="true"></span>
+
 <span id="amend-order" data-sixmm-canonical-anchor="amend-order" aria-hidden="true"></span>
 
-## Orden de enmienda
+## Modificar una orden
 
 ```http
 POST /v1/private/order/move
@@ -345,9 +363,11 @@ Content-Type: application/json
 
 `quantity` es la cantidad total final del pedido después de la enmienda, no la cantidad restante.
 
+<span id="órdenes-de-enmienda-por-lotes" data-sixmm-anchor-target="batch-amend-orders" aria-hidden="true"></span>
+
 <span id="batch-amend-orders" data-sixmm-canonical-anchor="batch-amend-orders" aria-hidden="true"></span>
 
-## Órdenes de Enmienda por Lotes
+## Modificar órdenes en lote
 
 ```http
 POST /v1/private/order/batch-move
@@ -369,9 +389,11 @@ Content-Type: application/json
 }
 ```
 
+<span id="cancelar-pedidos-por-lotes" data-sixmm-anchor-target="batch-cancel-orders" aria-hidden="true"></span>
+
 <span id="batch-cancel-orders" data-sixmm-canonical-anchor="batch-cancel-orders" aria-hidden="true"></span>
 
-## Cancelar pedidos por lotes
+## Cancelar órdenes en lote
 
 ```http
 POST /v1/private/order/batch-cancel
@@ -409,9 +431,11 @@ Content-Type: application/json
 
 La cancelación total para órdenes normales se acepta de manera asíncrona. El estado final debe ser determinado por WebSocket `ORDER_TRADE_UPDATE` o por los endpoints de consulta.
 
+<span id="cancelar-orden-de-condición" data-sixmm-anchor-target="cancel-condition-order" aria-hidden="true"></span>
+
 <span id="cancel-condition-order" data-sixmm-canonical-anchor="cancel-condition-order" aria-hidden="true"></span>
 
-## Cancelar Orden de Condición
+## Cancelar una orden condicional
 
 ```http
 POST /v1/private/order/cancel-condition
@@ -427,9 +451,11 @@ Content-Type: application/json
 }
 ```
 
+<span id="detalle-del-orden-de-estrategias" data-sixmm-anchor-target="strategy-order-detail" aria-hidden="true"></span>
+
 <span id="strategy-order-detail" data-sixmm-canonical-anchor="strategy-order-detail" aria-hidden="true"></span>
 
-## Detalle del orden de estrategias
+## Detalle de la orden de estrategia
 
 ```http
 GET /v1/private/order/strategy?strategyId=2022543809547603968

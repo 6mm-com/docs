@@ -9,9 +9,11 @@ canonical-url: https://docs.6mm.com/ar/developer-api/rest-api/order
 >
 > نقاط نهاية الأوامر تتطلب إذن تداول.
 
+<span id="ترتيب-الأماكن" data-sixmm-anchor-target="place-order" aria-hidden="true"></span>
+
 <span id="place-order" data-sixmm-canonical-anchor="place-order" aria-hidden="true"></span>
 
-## ترتيب الأماكن
+## إرسال أمر
 
 ```http
 POST /v1/private/order/place
@@ -30,11 +32,11 @@ Content-Type: application/json
 | `quantity`      | string | مطلوب مشروطا | الكمية. يمكن حذفها عندما `closePosition=true`                                                                            |
 | `timeInForce`   | string | لا                     | `GTC` / `IOC` / `FOK`، `GTC` الافتراضي                                                                                          |
 | `reduceOnly`    | bool   | لا                     | التقليل فقط، `false` الافتراضي                                                                                                  |
-| `makerOnly`     | bool   | لا                     | المصمم فقط، `false` الافتراضي                                                                                                   |
-| `closePosition` | bool   | لا                     | أغلق المركز بالكامل، `false`                                                                                    |
+| `makerOnly`     | bool   | لا                     | تنفيذ الأمر بصفة Maker فقط، والقيمة الافتراضية `false` |
+| `closePosition` | bool   | لا                     | إغلاق المركز بالكامل، والقيمة الافتراضية `false` |
 | `clientOrderId` | string | لا                     | معرف الطلب المعرف من العميل                                                                                                       |
 | `placeType`     | string | لا                     | علامة نوع ترتيب الطلب                                                                                                   |
-| `priceType`     | int32  | لا                     | نوع السعر BBO: `0` السعر المحدد، `1` الخصم 1، `2` الخصم 5، `3` سعر الجانب نفسه 1، `4` سعر الجانب نفسه 5 |
+| `priceType`     | int32  | لا                     | نوع سعر BBO: `0` السعر المحدد، `1` سعر الجانب المقابل عند المستوى 1، `2` سعر الجانب المقابل عند المستوى 5، `3` سعر الجانب نفسه عند المستوى 1، `4` سعر الجانب نفسه عند المستوى 5 |
 
 **مثال طلب:**
 
@@ -55,14 +57,16 @@ Content-Type: application/json
 
 | الميدان           | النوع   | الوصف             |
 | --------------- | ------ | ----------------------- |
-| `orderId`       | string | معرف ترتيب الخادم         |
+| `orderId`       | string | معرّف أمر التداول على الخادم         |
 | `clientOrderId` | string | معرف الطلب المعرف من العميل |
 | `status`        | string | حالة الأمر            |
 | `timestamp`     | int64  | الطابع الزمني               |
 
+<span id="أوامر-التوزيع-الدفعي" data-sixmm-anchor-target="batch-place-orders" aria-hidden="true"></span>
+
 <span id="batch-place-orders" data-sixmm-canonical-anchor="batch-place-orders" aria-hidden="true"></span>
 
-## أوامر التوزيع الدفعي
+## إرسال أوامر دفعة واحدة
 
 ```http
 POST /v1/private/order/batch-place
@@ -90,13 +94,15 @@ Content-Type: application/json
 
 | الميدان          | النوع  | الوصف                 |
 | -------------- | ----- | --------------------------- |
-| `successCount` | int32 | عدد الطلبات الناجحة |
-| `failedCount`  | int32 | عدد الطلبات الفاشلة     |
-| `results[]`    | array | النتيجة لكل ترتيب       |
+| `successCount` | int32 | عدد أوامر التداول الناجحة |
+| `failedCount`  | int32 | عدد أوامر التداول الفاشلة     |
+| `results[]`    | array | نتيجة كل أمر تداول       |
+
+<span id="ترتيب-حالة-الأماكن" data-sixmm-anchor-target="place-condition-order" aria-hidden="true"></span>
 
 <span id="place-condition-order" data-sixmm-canonical-anchor="place-condition-order" aria-hidden="true"></span>
 
-## ترتيب حالة الأماكن
+## إرسال أمر مشروط
 
 ```http
 POST /v1/private/order/place-condition
@@ -116,24 +122,26 @@ Content-Type: application/json
 | `timeInForce`   | string | لا                     | `GTC` / `IOC` / `FOK` / `GTE_GTC`                                                           |
 | `reduceOnly`    | bool   | لا                     | التقليل فقط                                                                                 |
 | `clientOrderId` | string | لا                     | معرف الطلب المعرف من العميل                                                                     |
-| `stopPrice`     | string | مطلوب مشروطا | سعر الزناد                                                                               |
+| `stopPrice`     | string | مطلوب مشروطا | سعر التفعيل                                                                               |
 | `workingType`   | string | لا                     | `MARK_PRICE` / `CONTRACT_PRICE`، `CONTRACT_PRICE` الافتراضي                                   |
 | `priceProtect`  | bool   | لا                     | هل يتم تمكين حماية الأسعار                                                         |
-| `activatePrice` | string | مطلوب مشروطا | سعر تفعيل الأوامر المتأخرة                                                             |
-| `callbackRate`  | string | مطلوب مشروطا | معدل استدعاء الأوامر اللاحقة                                                                |
+| `activatePrice` | string | مطلوب مشروطا | سعر تفعيل أمر الوقف المتتبع |
+| `callbackRate`  | string | مطلوب مشروطا | نسبة التراجع لأمر الوقف المتتبع |
 | `closePosition` | bool   | لا                     | أغلق المركز بالكامل                                                                   |
 
 **حقول الاستجابة:**
 
 | الميدان             | النوع   | الوصف            |
 | ----------------- | ------ | ---------------------- |
-| `conditionId`     | string | معرف ترتيب الحالة     |
-| `conditionStatus` | string | حالة ترتيب الحالة |
+| `conditionId`     | string | معرّف الأمر المشروط     |
+| `conditionStatus` | string | حالة الأمر المشروط |
 | `timestamp`       | int64  | الطابع الزمني              |
+
+<span id="ترتيب-استراتيجية-الأماكن" data-sixmm-anchor-target="place-strategy-order" aria-hidden="true"></span>
 
 <span id="place-strategy-order" data-sixmm-canonical-anchor="place-strategy-order" aria-hidden="true"></span>
 
-## ترتيب استراتيجية الأماكن
+## إرسال أمر استراتيجية
 
 ```http
 POST /v1/private/order/place-strategy
@@ -152,12 +160,12 @@ Content-Type: application/json
 | المعلمة        | النوع   | الوصف                                     |
 | ---------------- | ------ | ----------------------------------------------- |
 | `strategySubId`  | int64  | معرف الأمر الفرعي                                    |
-| `firstDrivenId`  | int64  | أول معرف أمر قيادة. `0` يعني عدم وجود تبعية |
-| `firstDrivenOn`  | string | الحالة الأولى للمحفز                         |
-| `firstTrigger`   | string | أول حركة زناد                            |
-| `secondDrivenId` | int64  | رقم التعريف الثاني لأمر القيادة                         |
-| `secondDrivenOn` | string | الحالة الثانية للزناد                        |
-| `secondTrigger`  | string | الفعل الثاني للزناد                           |
+| `firstDrivenId`  | int64  | معرّف أمر التداول الأول الذي يعتمد عليه الأمر الفرعي. `0` يعني عدم وجود تبعية |
+| `firstDrivenOn`  | string | شرط التفعيل الأول                         |
+| `firstTrigger`   | string | إجراء التفعيل الأول                            |
+| `secondDrivenId` | int64  | معرّف أمر التداول الثاني الذي يعتمد عليه الأمر الفرعي                         |
+| `secondDrivenOn` | string | شرط التفعيل الثاني                        |
+| `secondTrigger`  | string | إجراء التفعيل الثاني                           |
 
 **حقول الاستجابة:**
 
@@ -167,9 +175,11 @@ Content-Type: application/json
 | `strategyStatus` | string | حالة الاستراتيجية |
 | `timestamp`      | int64  | الطابع الزمني       |
 
+<span id="الاستعلام-بترتيب-واحد" data-sixmm-anchor-target="query-single-order" aria-hidden="true"></span>
+
 <span id="query-single-order" data-sixmm-canonical-anchor="query-single-order" aria-hidden="true"></span>
 
-## الاستعلام بترتيب واحد
+## الاستعلام عن أمر واحد
 
 ```http
 GET /v1/private/order?symbol=BTCUSDT&orderId=2022543809547603968
@@ -206,11 +216,13 @@ GET /v1/private/order/current?symbol=BTCUSDT
 | الميدان    | النوع  | الوصف               |
 | -------- | ----- | ------------------------- |
 | `list[]` | array | قائمة الأمر العادية الحالية |
-| `total`  | int32 | الكونت                     |
+| `total`  | int32 | العدد                     |
+
+<span id="أوامر-الحالة-الحالية" data-sixmm-anchor-target="current-condition-orders" aria-hidden="true"></span>
 
 <span id="current-condition-orders" data-sixmm-canonical-anchor="current-condition-orders" aria-hidden="true"></span>
 
-## أوامر الحالة الحالية
+## الأوامر المشروطة الحالية
 
 ```http
 GET /v1/private/order/current-condition?symbol=BTCUSDT
@@ -222,9 +234,11 @@ GET /v1/private/order/current-condition?symbol=BTCUSDT
 | --------- | ------ | -------- | ----------- |
 | `symbol`  | string | لا       | الرمز      |
 
+<span id="الأوامر-الطبيعية-التاريخية" data-sixmm-anchor-target="historical-normal-orders" aria-hidden="true"></span>
+
 <span id="historical-normal-orders" data-sixmm-canonical-anchor="historical-normal-orders" aria-hidden="true"></span>
 
-## الأوامر الطبيعية التاريخية
+## سجل الأوامر العادية
 
 ```http
 GET /v1/private/order/history?symbol=BTCUSDT&page=1&pageSize=20
@@ -241,13 +255,15 @@ GET /v1/private/order/history?symbol=BTCUSDT&page=1&pageSize=20
 | `side`          | int32  | لا       | المرشح الجانبي: `1` الشراء، `2` البيع           |
 | `status`        | int32  | لا       | مرشح الحالة                            |
 | `startTime`     | int64  | لا       | وقت البدء                               |
-| `endTime`       | int64  | لا       | نهاية الزمن                                 |
+| `endTime`       | int64  | لا       | وقت الانتهاء                                 |
 | `page`          | int64  | لا       | رقم الصفحة، `1` الافتراضي                 |
 | `pageSize`      | int64  | لا       | العناصر في كل صفحة، `20` الافتراضي             |
 
+<span id="أوامر-الحالة-التاريخية" data-sixmm-anchor-target="historical-condition-orders" aria-hidden="true"></span>
+
 <span id="historical-condition-orders" data-sixmm-canonical-anchor="historical-condition-orders" aria-hidden="true"></span>
 
-## أوامر الحالة التاريخية
+## سجل الأوامر المشروطة
 
 ```http
 GET /v1/private/order/history-condition?symbol=BTCUSDT&page=1&pageSize=20
@@ -261,13 +277,15 @@ GET /v1/private/order/history-condition?symbol=BTCUSDT&page=1&pageSize=20
 | `side`      | int32  | لا       | المرشح الجانبي: `1` الشراء، `2` البيع |
 | `status`    | int32  | لا       | مرشح الحالة                  |
 | `startTime` | int64  | لا       | وقت البدء                     |
-| `endTime`   | int64  | لا       | نهاية الزمن                       |
+| `endTime`   | int64  | لا       | وقت الانتهاء                       |
 | `page`      | int64  | لا       | رقم الصفحة، `1` الافتراضي       |
 | `pageSize`  | int64  | لا       | العناصر في كل صفحة، `20` الافتراضي   |
 
+<span id="سجلات-التجارة" data-sixmm-anchor-target="trade-records" aria-hidden="true"></span>
+
 <span id="trade-records" data-sixmm-canonical-anchor="trade-records" aria-hidden="true"></span>
 
-## سجلات التجارة
+## سجل الصفقات
 
 ```http
 GET /v1/private/order/trades?symbol=BTCUSDT&page=1&pageSize=20
@@ -280,7 +298,7 @@ GET /v1/private/order/trades?symbol=BTCUSDT&page=1&pageSize=20
 | `symbol`    | string | لا       | الرمز                       |
 | `orderId`   | string | لا       | مرشح معرف الطلب              |
 | `startTime` | int64  | لا       | وقت البدء                   |
-| `endTime`   | int64  | لا       | نهاية الزمن                     |
+| `endTime`   | int64  | لا       | وقت الانتهاء                     |
 | `page`      | int64  | لا       | رقم الصفحة، `1` الافتراضي     |
 | `pageSize`  | int64  | لا       | العناصر في كل صفحة، `20` الافتراضي |
 
@@ -303,9 +321,11 @@ GET /v1/private/order/trades?symbol=BTCUSDT&page=1&pageSize=20
 | `list[].createdAt`    | int64  | وقت التبادل        |
 | `total`               | int64  | إجمالي العدد       |
 
+<span id="إلغاء-الطلب" data-sixmm-anchor-target="cancel-order" aria-hidden="true"></span>
+
 <span id="cancel-order" data-sixmm-canonical-anchor="cancel-order" aria-hidden="true"></span>
 
-## إلغاء الطلب
+## إلغاء أمر
 
 ```http
 POST /v1/private/order/cancel
@@ -323,9 +343,11 @@ Content-Type: application/json
 
 يمكن أيضا استخدام `clientOrderId` لإلغاء الطلب.
 
+<span id="أمر-التعديل" data-sixmm-anchor-target="amend-order" aria-hidden="true"></span>
+
 <span id="amend-order" data-sixmm-canonical-anchor="amend-order" aria-hidden="true"></span>
 
-## أمر التعديل
+## تعديل أمر
 
 ```http
 POST /v1/private/order/move
@@ -345,9 +367,11 @@ Content-Type: application/json
 
 `quantity` هو الكمية النهائية الكلية للأمر بعد التعديل، وليس الكمية المتبقية.
 
+<span id="أوامر-التعديل-الدفعي" data-sixmm-anchor-target="batch-amend-orders" aria-hidden="true"></span>
+
 <span id="batch-amend-orders" data-sixmm-canonical-anchor="batch-amend-orders" aria-hidden="true"></span>
 
-## أوامر التعديل الدفعي
+## تعديل أوامر دفعة واحدة
 
 ```http
 POST /v1/private/order/batch-move
@@ -369,9 +393,11 @@ Content-Type: application/json
 }
 ```
 
+<span id="إلغاء-الطلبات-دفعة-واحدة" data-sixmm-anchor-target="batch-cancel-orders" aria-hidden="true"></span>
+
 <span id="batch-cancel-orders" data-sixmm-canonical-anchor="batch-cancel-orders" aria-hidden="true"></span>
 
-## إلغاء الطلبات دفعة واحدة
+## إلغاء أوامر دفعة واحدة
 
 ```http
 POST /v1/private/order/batch-cancel
@@ -391,9 +417,11 @@ Content-Type: application/json
 }
 ```
 
+<span id="إلغاء-الجميع" data-sixmm-anchor-target="cancel-all" aria-hidden="true"></span>
+
 <span id="cancel-all" data-sixmm-canonical-anchor="cancel-all" aria-hidden="true"></span>
 
-## إلغاء الجميع
+## إلغاء الكل
 
 ```http
 POST /v1/private/order/batch-cancel-all
@@ -409,9 +437,11 @@ Content-Type: application/json
 
 يتم قبول إلغاء كل شيء للأوامر العادية بشكل غير متزامن. يجب تحديد الحالة النهائية بواسطة نقاط نهاية WebSocket `ORDER_TRADE_UPDATE` أو الاستعلام.
 
+<span id="إلغاء-طلب-الشرط" data-sixmm-anchor-target="cancel-condition-order" aria-hidden="true"></span>
+
 <span id="cancel-condition-order" data-sixmm-canonical-anchor="cancel-condition-order" aria-hidden="true"></span>
 
-## إلغاء طلب الشرط
+## إلغاء أمر مشروط
 
 ```http
 POST /v1/private/order/cancel-condition
@@ -427,9 +457,11 @@ Content-Type: application/json
 }
 ```
 
+<span id="تفاصيل-ترتيب-الاستراتيجية" data-sixmm-anchor-target="strategy-order-detail" aria-hidden="true"></span>
+
 <span id="strategy-order-detail" data-sixmm-canonical-anchor="strategy-order-detail" aria-hidden="true"></span>
 
-## تفاصيل ترتيب الاستراتيجية
+## تفاصيل أمر الاستراتيجية
 
 ```http
 GET /v1/private/order/strategy?strategyId=2022543809547603968
@@ -451,11 +483,11 @@ GET /v1/private/order/strategy?strategyId=2022543809547603968
 ## وثائق ذات صلة
 
 - [أنواع الطلبات](/ar/trading/order-types)
-- [الإينومات الشائعة](/ar/developer-api/common-enums)
-- [قناة المستخدمين الخاصة] (/developer-api/websocket/private-user-channel)
-- [توصيات التكامل] (/developer-api/integration-recommendations)
+- [قيم التعداد الشائعة](/ar/developer-api/common-enums)
+- [قناة المستخدمين الخاصة](/ar/developer-api/websocket/private-user-channel)
+- [توصيات التكامل](/ar/developer-api/integration-recommendations)
 {/* sixmm-localized-link-repair:start */}
-<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" aria-hidden="true"></span>
+<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" data-sixmm-related-locales="zh-TW ar" data-sixmm-related-fallback="related-documentation" aria-hidden="true"></span>
 
 ## صفحات ذات صلة
 

@@ -9,13 +9,15 @@ Trang này theo dõi [Agent Java SDK `WEBHOOKS.md`](https://github.com/6mm-com/a
 
 Tất cả bốn loại sự kiện đều sử dụng lệnh gọi lại được định cấu hình duy nhất của người bán URL (`agents.webhook_url`). Công văn trên cơ thể `event`; không cần có cảnh báo riêng URL. Các ví dụ hiển thị cấu trúc tải trọng và không được sử dụng để đưa dữ liệu vào môi trường thử nghiệm.
 
+<span id="sự-kiện-và-sự-bình-thường" data-sixmm-anchor-target="events-and-idempotency" aria-hidden="true"></span>
+
 <span id="events-and-idempotency" data-sixmm-canonical-anchor="events-and-idempotency" aria-hidden="true"></span>
 
-## Sự kiện và sự bình thường
+## Sự kiện và tính lũy đẳng
 
 | `event` | Nghĩa | `targetStatus` / khóa chống trùng lặp |
 | --- | --- | --- |
-| `transfer.completed` | Chuyển trạng thái thiết bị đầu cuối, bao gồm cập nhật đơn hàng ban đầu sau khi đảo ngược; không nhất thiết phải thành công | `SUCCESS` / `FAILED` / `REVERSED`; `orderType:orderId:targetStatus` |
+| `transfer.completed` | Trạng thái cuối cùng của lệnh chuyển tiền, bao gồm cập nhật lệnh gốc sau khi đảo ngược giao dịch. Không nhất thiết có nghĩa là giao dịch thành công | `SUCCESS` / `FAILED` / `REVERSED`; `orderType:orderId:targetStatus` |
 | `reverse.completed` | Trạng thái kết thúc lệnh đảo ngược | `SUCCESS` / `FAILED`; `orderType:orderId:targetStatus` |
 | `transfer.dead` | Trạng thái lệnh chuyển tiền cuối cùng vẫn chưa được xác nhận sau khi thử lại và cần đối chiếu thủ công; không phải là một thất bại được xác nhận | `DEAD`; `orderType:orderId:targetStatus` |
 | `liquidation.warning` | Cảnh báo rủi ro thanh lý, không có trường trạng thái đầu cuối lệnh | `liquidation.warning:notificationId` |
@@ -26,7 +28,7 @@ Thông báo trước đây của người bán đã được sử dụng `LIQUID
 
 **`WebhookVerifier.idempotencyKey` hiện tại chỉ trích xuất `orderType:orderId:targetStatus` cho các sự kiện cấp vốn và trả về một chuỗi trống cho tải trọng cảnh báo.** Không có tạo phẩm SDK mới nào chứa các phương thức trợ giúp cảnh báo được phát hành cùng với bản cập nhật tài liệu này. Tiếp tục sử dụng phương pháp `verify` hiện có để xác minh nội dung cảnh báo thô. Sau khi kiểm tra chữ ký và quyền sở hữu, mã doanh nghiệp của người bán phải nhận dạng cả hai tên sự kiện, xác thực rằng `notificationId` là chuỗi số nguyên thập phân dương và tạo dựng `liquidation.warning:<notificationId>`. Không bao giờ sử dụng khóa chống trùng lặp trống hoặc yêu cầu cảnh báo chứa các trường lệnh chuyển tiền.
 
-Duy trì việc loại bỏ trùng lặp trong phạm vi người bán và phạm vi `environment` và thực hiện nó một cách nguyên tử trong quá trình xử lý kinh doanh. Thông báo `FIRST` / `UPGRADE` / `REMINDER` với các giá trị `notificationId` khác nhau là độc lập; không loại bỏ chúng bằng cách nhóm theo người dùng, tập hoặc `eventType`. Khóa trống có nghĩa là không thể trích xuất danh tính hợp lệ. SDK chỉ trả về khóa trợ giúp; nó không lưu giữ hồ sơ hoặc thực hiện xử lý kinh doanh. Ghi nhận cùng một danh tính với một cơ thể khác là xung đột; không ghi đè lên phần thân đã được xử lý.
+Lưu bền vững bản ghi chống trùng lặp theo từng cặp bên bán và `environment`, đồng thời ghi nhận kết quả xử lý nghiệp vụ trong cùng một giao dịch nguyên tử. Các thông báo `FIRST` / `UPGRADE` / `REMINDER` có giá trị `notificationId` khác nhau là các thông báo độc lập. Không bỏ thông báo bằng cách nhóm theo người dùng, đợt cảnh báo hoặc `eventType`. Khóa trống có nghĩa là không thể trích xuất mã định danh hợp lệ. SDK chỉ trả về khóa hỗ trợ, không lưu bản ghi hay thực hiện xử lý nghiệp vụ. Nếu cùng khóa nhưng khác nội dung, hãy ghi nhận xung đột và không ghi đè nội dung đã xử lý.
 
 <span id="liquidation-warning-fields-and-example" data-sixmm-canonical-anchor="liquidation-warning-fields-and-example" aria-hidden="true"></span>
 
@@ -38,13 +40,13 @@ Duy trì việc loại bỏ trùng lặp trong phạm vi người bán và phạ
 | `eventType` | `FIRST`: cảnh báo đầu tiên trong tập hiện tại; `UPGRADE`: rủi ro bình thường được nâng cấp lên rủi ro cao trong đợt này; `REMINDER`: một lời nhắc nhở khác về rủi ro đang diễn ra. |
 | `severity` | `NORMAL` / `HIGH`. `FIRST` có thể đã là `HIGH`; `UPGRADE` là `HIGH`; `REMINDER` có thể là `NORMAL` hoặc `HIGH`. |
 | `occurredAt` | JSON số; Unix mili giây khi cảnh báo được kích hoạt, không phải khi phân phối HTTP đến. |
-| `object` | `type=CROSS`: tài khoản ký quỹ chéo, với các chuỗi trống cho `symbol`, `side` và `positionId`. `ISOLATED`: vị thế ký quỹ riêng biệt, mang ID hợp đồng, bên và vị thế tương ứng. |
-| `episode` | Sợi dây; giai đoạn cảnh báo hiện tại. `FIRST` không có nghĩa là cảnh báo đầu tiên của người dùng. |
-| `stateVersion` / `configVersion` | Dây; trạng thái ngược dòng/phiên bản cấu hình. Không loại bỏ thông báo một cách độc lập dựa trên các trường này. |
+| `object` | `type=CROSS`: tài khoản ký quỹ chéo, với các chuỗi trống cho `symbol`, `side` và `positionId`. `ISOLATED`: vị thế ký quỹ cô lập, chứa hợp đồng, hướng vị thế và ID vị thế tương ứng. |
+| `episode` | Chuỗi ký tự; giai đoạn cảnh báo hiện tại. `FIRST` không có nghĩa là cảnh báo đầu tiên của người dùng. |
+| `stateVersion` / `configVersion` | Chuỗi ký tự; trạng thái ngược dòng/phiên bản cấu hình. Không loại bỏ thông báo một cách độc lập dựa trên các trường này. |
 | `riskRatio` / `minLargePositionValue` / `liquidationHighRiskThreshold` | Chuỗi thập phân cho tỷ lệ rủi ro, ngưỡng cảnh báo bình thường và ngưỡng rủi ro cao. Bảo toàn độ chính xác; ngược dòng tính toán các quy tắc ngưỡng. |
 | `environment` | `PRODUCTION` / `SIMULATED`; cách ly bởi môi trường quỹ được định cấu hình, không phải tên máy chủ. |
-| `agentId` / `agentCode` / `agentUserId` | Dây; ID đại lý, mã đại lý và ID người dùng phía người bán. |
-| `platformUserId` | Sợi dây; ID người dùng nền tảng công khai khớp với kết quả liên kết, không phải `user_id` nội bộ của dịch vụ. |
+| `agentId` / `agentCode` / `agentUserId` | Chuỗi ký tự; ID đại lý, mã đại lý và ID người dùng phía người bán. |
+| `platformUserId` | Chuỗi ký tự; ID người dùng nền tảng công khai khớp với kết quả liên kết, không phải `user_id` nội bộ của dịch vụ. |
 
 ```json
 {

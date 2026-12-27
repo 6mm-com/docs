@@ -67,7 +67,7 @@ Metode koneksi JWT yang kompatibel:
 wss://ws.6mm.com/ws?token=YOUR_ACCESS_TOKEN
 ```
 
-Setelah autentikasi berhasil, server secara otomatis berlangganan koneksi ke saluran privat pengguna saat ini. Tidak diperlukan langganan manual.
+Setelah autentikasi berhasil, server secara otomatis mendaftarkan koneksi sebagai pelanggan saluran privat pengguna saat ini. Tidak perlu berlangganan secara manual.
 
 Pengakuan autentikasi yang berhasil:
 
@@ -75,13 +75,15 @@ Pengakuan autentikasi yang berhasil:
 { "event": "auth", "success": true, "data": "1188041528" }
 ```
 
+<span id="acara-pribadi-umum" data-sixmm-anchor-target="common-private-events" aria-hidden="true"></span>
+
 <span id="common-private-events" data-sixmm-canonical-anchor="common-private-events" aria-hidden="true"></span>
 
-## Acara pribadi umum
+## Peristiwa umum di saluran privat
 
-| Acara                | Deskripsi                                                                   |
+| Peristiwa                | Deskripsi                                                                   |
 | -------------------- | ----------------------------------------------------------------------------- |
-| `ORDER_TRADE_UPDATE` | Perubahan status pesanan, termasuk pesanan baru, perubahan, perdagangan, dan pembatalan |
+| `ORDER_TRADE_UPDATE` | Perubahan status order, termasuk order baru, perubahan, eksekusi, dan pembatalan |
 | `ACCOUNT_UPDATE`     | Perubahan saldo akun dan posisi                                          |
 
 Pembungkus pesan push privat:
@@ -104,8 +106,8 @@ REST endpoint query dan WebSocket private stream menggunakan skema terpisah. Kli
 
 | Domain         | bidang REST     | bidang WebSocket                                             |
 | -------------- | -------------- | ----------------------------------------------------------- |
-| Status pesanan   | `status`       | `orderStatus`                                               |
-| Keseimbangan beku | `frozenMargin` | `frozenBalance`                                             |
+| Status order   | `status`       | `orderStatus`                                               |
+| Saldo yang dibekukan | `frozenMargin` | `frozenBalance`                                             |
 | Mode margin    | `marginMode`   | `marginMode`, dikembalikan sebagai string dalam posisi dan aliran |
 
 <span id="recovery-and-reconciliation" data-sixmm-canonical-anchor="recovery-and-reconciliation" aria-hidden="true"></span>
@@ -113,7 +115,7 @@ REST endpoint query dan WebSocket private stream menggunakan skema terpisah. Kli
 ## Pemulihan dan rekonsiliasi
 
 - Perbarui listenKey sebelum kedaluwarsa dan buat yang baru jika perpanjangan gagal.
-- Hubungkan kembali, autentikasi ulang, dan perlakukan soket baru sebagai sesi acara baru.
-- Deduplikasi peristiwa sebelum mengubah saldo mitra atau catatan pesanan.
-- Jika event mungkin terlewat, tanyakan [orders](/id/developer-api/rest-api/order), [positions](/id/developer-api/rest-api/position), dan [account state](/id/developer-api/rest-api/user-and-account) melalui REST.
+- Hubungkan kembali, autentikasi ulang, dan perlakukan soket baru sebagai sesi peristiwa baru.
+- Deduplikasi peristiwa sebelum mengubah saldo mitra atau catatan order.
+- Jika ada event yang mungkin terlewat, periksa [order](/id/developer-api/rest-api/order), [posisi](/id/developer-api/rest-api/position), dan [status akun](/id/developer-api/rest-api/user-and-account) melalui REST.
 - Ikuti [panduan koneksi dan detak jantung](/id/developer-api/websocket/connection-subscription-and-heartbeat) untuk penanganan ulang dan koneksi yang tidak aktif.

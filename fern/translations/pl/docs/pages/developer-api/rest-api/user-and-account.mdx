@@ -1,6 +1,6 @@
 ---
 title: "Użytkownik i konto"
-description: "Korzystaj 6MM endpointów użytkownika i konta, aby pobierać profile, salda, stan konta, uprawnienia oraz informacje o kontach powiązanych z partnerem."
+description: "Endpointy REST 6MM do sprawdzania profilu, salda, historii zmian na koncie, wolumenu i PnL oraz zarządzania kluczem listenKey i ulubionymi parami."
 slug: developer-api/rest-api/user-and-account
 canonical-url: https://docs.6mm.com/pl/developer-api/rest-api/user-and-account
 ---
@@ -26,9 +26,11 @@ Pola odpowiedzi:
 | `userInfo.lastLoginAt` | int64  | Ostatni czas logowania  |
 | `userInfo.lastLoginIp` | string | Ostatnie IP logowania    |
 
+<span id="zasoby-użytkownika" data-sixmm-anchor-target="user-assets" aria-hidden="true"></span>
+
 <span id="user-assets" data-sixmm-canonical-anchor="user-assets" aria-hidden="true"></span>
 
-## Zasoby użytkownika
+## Aktywa użytkownika
 
 ```http
 GET /v1/private/user/asset
@@ -41,8 +43,8 @@ Pola odpowiedzi:
 | `userAsset.userId`        | string | Zewnętrzny identyfikator użytkownika                |
 | `userAsset.assetType`     | string | Typ aktywów                      |
 | `userAsset.walletBalance` | string | Saldo portfela                  |
-| `userAsset.frozenMargin`  | string | Margines zamrożony przez oczekujące zamówienia |
-| `userAsset.usedMargin`    | string | Margines używany według pozycji        |
+| `userAsset.frozenMargin`  | string | Depozyt zabezpieczający zablokowany na poczet oczekujących zleceń |
+| `userAsset.usedMargin`    | string | Depozyt zabezpieczający wykorzystany przez pozycje        |
 
 <span id="create-listenkey" data-sixmm-canonical-anchor="create-listenkey" aria-hidden="true"></span>
 
@@ -60,23 +62,35 @@ Tworzy klucz uwierzytelniający dla prywatnych strumieni WebSocket .
 
 ```http
 PUT /v1/private/user/listen-key
+Content-Type: application/json
+```
+
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
 Rozszerza listenKey ważność.
 
-<span data-sixmm-canonical-anchor="close-listenkey" aria-hidden="true"></span>
+<span id="close-listenkey" data-sixmm-canonical-anchor="close-listenkey" aria-hidden="true"></span>
 
-## Close listenKey
+## Zamknij listenKey
 
 ```http
 DELETE /v1/private/user/listen-key
+Content-Type: application/json
+```
+
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
 Zamyka określony listenKey.
 
+<span id="logi-zmian-konta" data-sixmm-anchor-target="account-change-logs" aria-hidden="true"></span>
+
 <span id="account-change-logs" data-sixmm-canonical-anchor="account-change-logs" aria-hidden="true"></span>
 
-## Logi zmian konta
+## Historia operacji na koncie
 
 ```http
 GET /v1/private/user/account-change-log?assetType=USDT&page=1&pageSize=20
@@ -101,16 +115,18 @@ Pola odpowiedzi:
 | `list[].amount`              | string | Zmieniona kwota               |
 | `list[].walletBalanceBefore` | string | Saldo portfela przed zmianą |
 | `list[].walletBalanceAfter`  | string | Saldo portfela po zmianie  |
-| `list[].frozenBalanceBefore` | string | Zamrożona równowaga przed zmianą |
+| `list[].frozenBalanceBefore` | string | Zamrożone saldo przed zmianą |
 | `list[].frozenBalanceAfter`  | string | Zamrożone saldo po zmianie  |
 | `list[].changeType`          | string | Typ zmiany                  |
-| `list[].referenceId`         | string | Powiązany identyfikator firmy          |
+| `list[].referenceId`         | string | Identyfikator powiązanej operacji biznesowej          |
 | `list[].createdAt`           | int64  | Czas tworzenia                |
 | `total`                      | int64  | Łączna liczba                  |
 
+<span id="statystyki-objętości-za-30-dni" data-sixmm-anchor-target="30-day-volume-statistics" aria-hidden="true"></span>
+
 <span id="30-day-volume-statistics" data-sixmm-canonical-anchor="30-day-volume-statistics" aria-hidden="true"></span>
 
-## Statystyki objętości za 30 dni
+## Statystyki wolumenu obrotu za 30 dni
 
 ```http
 GET /v1/private/user/volume-stats
@@ -123,9 +139,11 @@ Pola odpowiedzi:
 | `volume30d`   | string | Skumulowany wolumen handlu w ciągu ostatnich 30 dni |
 | `feeTotal30d` | string | Skumulowane opłaty z ostatnich 30 dni           |
 
+<span id="historia-balansu" data-sixmm-anchor-target="balance-history" aria-hidden="true"></span>
+
 <span id="balance-history" data-sixmm-canonical-anchor="balance-history" aria-hidden="true"></span>
 
-## Historia balansu
+## Historia salda
 
 ```http
 GET /v1/private/user/balance-history?period=1D&limit=30
@@ -168,10 +186,10 @@ Pola odpowiedzi:
 | `todayVolume`        | string | Dzisiejszy wolumen handlu kontraktami                                      |
 | `totalVolume`        | string | Skumulowany wolumen handlu kontraktami                                   |
 | `totalPnl`           | string | Skumulowana zrealizowana PnL                                              |
-| `maxDrawdown30d`     | string | Maksymalna kwota wypłaty w ciągu ostatnich 30 dni                        |
-| `maxDrawdown30dRate` | string | Maksymalna stopa spadku w ciągu ostatnich 30 dni, dziesiętna od `0` do `1` |
-| `transferIn`         | string | Skumulowane środki przetransferowane                                      |
-| `transferOut`        | string | Skumulowane środki przeniesione                                     |
+| `maxDrawdown30d`     | string | Kwota maksymalnego obsunięcia kapitału w ciągu ostatnich 30 dni                        |
+| `maxDrawdown30dRate` | string | Wskaźnik maksymalnego obsunięcia kapitału w ciągu ostatnich 30 dni, liczba dziesiętna od `0` do `1` |
+| `transferIn`         | string | Łączna kwota transferów przychodzących                                      |
+| `transferOut`        | string | Łączna kwota transferów wychodzących                                     |
 | `items[]`            | array  | Dane trendów aktywów                                                     |
 
 <span id="asset-overview-summary" data-sixmm-canonical-anchor="asset-overview-summary" aria-hidden="true"></span>
@@ -203,7 +221,7 @@ Pola odpowiedzi:
 | Pole                  | Typ   | Opis                     |
 | ---------------------- | ------ | ------------------------------- |
 | `items[].snapshotTime` | int64  | Czas migawki                   |
-| `items[].balance`      | string | Saldo rachunku bieżącego         |
+| `items[].balance`      | string | Aktualne saldo konta         |
 | `items[].pnl`          | string | PnL na obecny okres      |
 | `items[].pnlRate`      | string | Stawka PnL na bieżący okres |
 | `items[].totalPnl`     | string | Skumulowane PnL                  |
@@ -241,7 +259,7 @@ Pola odpowiedzi:
 
 | Pole     | Typ      | Opis          |
 | --------- | --------- | -------------------- |
-| `symbols` | String\[] | Lista ulubionych symboli |
+| `symbols` | string\[] | Lista ulubionych symboli |
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 

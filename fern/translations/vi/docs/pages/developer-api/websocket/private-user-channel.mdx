@@ -81,8 +81,8 @@ Xác nhận xác thực thành công:
 
 | Sự kiện                | Mô tả                                                                   |
 | -------------------- | ----------------------------------------------------------------------------- |
-| `ORDER_TRADE_UPDATE` | Thay đổi trạng thái đơn hàng, bao gồm đơn hàng mới, sửa đổi, giao dịch và hủy bỏ |
-| `ACCOUNT_UPDATE`     | Số dư tài khoản và thay đổi vị thế                                          |
+| `ORDER_TRADE_UPDATE` | Thay đổi trạng thái lệnh, bao gồm đặt lệnh mới, sửa lệnh, khớp lệnh và hủy lệnh |
+| `ACCOUNT_UPDATE`     | Thay đổi về số dư tài khoản và vị thế                                          |
 
 Bao bọc tin nhắn đẩy riêng tư:
 
@@ -96,7 +96,7 @@ Bao bọc tin nhắn đẩy riêng tư:
 }
 ```
 
-REST đầu cuối truy vấn và luồng riêng tư WebSocket sử dụng các lược đồ riêng biệt. Khách hàng nên phân tích từng lược đồ độc lập và không nên giả định tên trường giống hệt nhau.
+Các điểm cuối truy vấn REST và luồng WebSocket riêng tư sử dụng các lược đồ riêng biệt. Ứng dụng khách nên phân tích từng lược đồ độc lập và không nên giả định tên trường giống hệt nhau.
 
 <span id="common-differences" data-sixmm-canonical-anchor="common-differences" aria-hidden="true"></span>
 
@@ -104,16 +104,18 @@ REST đầu cuối truy vấn và luồng riêng tư WebSocket sử dụng các 
 
 | Miền         | cánh đồng REST     | cánh đồng WebSocket                                             |
 | -------------- | -------------- | ----------------------------------------------------------- |
-| Tình trạng đơn hàng   | `status`       | `orderStatus`                                               |
+| Trạng thái lệnh   | `status`       | `orderStatus`                                               |
 | Số dư đóng băng | `frozenMargin` | `frozenBalance`                                             |
-| Chế độ lề    | `marginMode`   | `marginMode`, trả về dưới dạng chuỗi ở vị trí và luồng |
+| Chế độ ký quỹ | `marginMode`   | `marginMode`, được trả về dưới dạng chuỗi trong dữ liệu vị thế và các luồng dữ liệu |
+
+<span id="phục-hồi-và-hòa-giải" data-sixmm-anchor-target="recovery-and-reconciliation" aria-hidden="true"></span>
 
 <span id="recovery-and-reconciliation" data-sixmm-canonical-anchor="recovery-and-reconciliation" aria-hidden="true"></span>
 
-## Phục hồi và hòa giải
+## Khôi phục và đối soát dữ liệu
 
 - Gia hạn listenKey trước khi hết hạn và tạo  mới nếu gia hạn thất bại.
 - Kết nối lại, xác thực lại và coi socket mới như một phiên sự kiện mới.
-- Loại bỏ trùng lặp sự kiện trước khi thay đổi số dư đối tác hoặc bản ghi đơn hàng.
-- Nếu có thể đã bỏ sót sự kiện, hãy truy vấn [orders](/vi/developer-api/rest-api/order), [positions](/vi/developer-api/rest-api/position), và [trạng thái tài khoản](/vi/developer-api/rest-api/user-and-account) qua REST.
+- Loại bỏ các sự kiện trùng lặp trước khi thay đổi số dư đối tác hoặc bản ghi lệnh.
+- Nếu có thể đã bỏ sót sự kiện, hãy truy vấn [lệnh](/vi/developer-api/rest-api/order), [vị thế](/vi/developer-api/rest-api/position) và [trạng thái tài khoản](/vi/developer-api/rest-api/user-and-account) qua REST.
 - Làm theo [hướng dẫn kết nối và nhịp tim](/vi/developer-api/websocket/connection-subscription-and-heartbeat) để thử lại và xử lý kết nối bị trì hoãn.

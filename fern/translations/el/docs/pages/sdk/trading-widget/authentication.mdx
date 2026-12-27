@@ -1,15 +1,17 @@
 ---
 title: "Trading Widget Έλεγχος ταυτότητας"
-subtitle: "Χρησιμοποιήστε διακριτικό συνεργάτη για νέες ενσωματωμένες συναλλαγές SSO."
+subtitle: "Χρησιμοποιήστε partner-token για νέες ενσωματωμένες συναλλαγές SSO."
 slug: sdk/trading-widget/authentication
 canonical-url: https://docs.6mm.com/el/sdk/trading-widget/authentication
 ---
 
+<span id="προτεινόμενη-λειτουργία-διακριτικό-συνεργάτη" data-sixmm-anchor-target="recommended-mode-partner-token" aria-hidden="true"></span>
+
 <span id="recommended-mode-partner-token" data-sixmm-canonical-anchor="recommended-mode-partner-token" aria-hidden="true"></span>
 
-## Προτεινόμενη λειτουργία: διακριτικό συνεργάτη
+## Προτεινόμενη λειτουργία: partner-token
 
-Partner-token αποφεύγει να τοποθετεί σύντομα διακριτικά σε URL και διατηρεί το apiSecret στο backend του συνεργάτη.
+partner-token αποφεύγει να τοποθετεί σύντομα διακριτικά σε URL και διατηρεί το apiSecret στο backend του συνεργάτη.
 
 ```js
 const widget = TradingWidget.create('#trading-widget', {
@@ -48,11 +50,11 @@ const widget = TradingWidget.create('#trading-widget', {
 ## Ροή backend
 
 ```text
-1. Partner frontend receives auth_request from the iframe.
-2. SDK calls tokenProvider.
-3. Partner frontend calls its own backend.
-4. Partner backend validates the partner session.
-5. Partner backend calls 6MM Agent API or Java SDK createEmbedToken.
+1. SDK calls tokenProvider. On initial load, this can precede auth_request.
+2. Partner frontend calls its own backend.
+3. Partner backend validates the partner session.
+4. Partner backend calls 6MM Agent API or Java SDK createEmbedToken.
+5. SDK waits for both auth_request from the iframe and the tokenProvider result.
 6. SDK sends embedToken to the iframe through postMessage.
 7. iframe exchanges embedToken for a 6MM access token.
 8. iframe continues initialization and emits ready.
@@ -65,8 +67,8 @@ const widget = TradingWidget.create('#trading-widget', {
 | Πεδίο | Κατεύθυνση | Περιγραφή |
 | --- | --- | --- |
 | channelId | SDK -> Backend συνεργάτη | Μοναδικό αναγνωριστικό περιόδου σύνδεσης widget. Το backend θα πρέπει να το μεταβιβάσει στο createEmbedToken. |
-| σύμβολο | SDK -> Backend συνεργάτη | Τρέχον ή αρχικό σύμβολο συναλλαγών μεταβιβάστηκε ως πλαίσιο ενοποίησης. δεν είναι περιορισμός άδειας ζεύγους συναλλαγών διακριτικών. |
-| λόγος | SDK -> Backend συνεργάτη | Γιατί το SDK ζητά ένα διακριτικό, όπως αρχική φόρτωση ή ανανέωση. |
+| symbol | SDK -> Backend συνεργάτη | Τρέχον ή αρχικό σύμβολο συναλλαγών μεταβιβάστηκε ως πλαίσιο ενοποίησης. δεν είναι περιορισμός άδειας ζεύγους συναλλαγών διακριτικών. |
+| reason | SDK -> Backend συνεργάτη | Γιατί το SDK ζητά ένα διακριτικό, όπως αρχική φόρτωση ή ανανέωση. |
 | embedToken | Partner backend -> SDK | Το διακριτικό μικρής διάρκειας που δημιουργήθηκε από τον Agent SDK ή τον Πράκτορα API. |
 | expireAt | Partner backend -> SDK | Η χρονική σήμανση λήξης διακριτικού επιστράφηκε από 6MM. |
 
@@ -78,14 +80,14 @@ const widget = TradingWidget.create('#trading-widget', {
 | --- | --- |
 | Η συνεδρία συνεργάτη έληξε | Επιστρέψτε το 401 από το τελικό σημείο συνεργάτη και ζητήστε από τον χρήστη να συνδεθεί ξανά. |
 | Η δημιουργία διακριτικού απέτυχε προσωρινά | Ρίξτε ένα σφάλμα στο tokenProvider και αφήστε το γραφικό στοιχείο να εμφανίσει ένα σφάλμα εξουσιοδότησης. |
-| channelId αναντιστοιχία | Απορρίψτε το αίτημα και δημιουργήστε ξανά την παρουσία του γραφικού στοιχείου. |
+| channelId αναντιστοιχία | Απορρίψτε το αίτημα και δημιουργήστε ξανά το στιγμιότυπο του γραφικού στοιχείου. |
 | Ο χρήστης δεν επιτρέπεται να κάνει συναλλαγές | Επιστρέψτε ένα σφάλμα ελεγχόμενο από συνεργάτη και μην δημιουργήσετε διακριτικό ενσωμάτωσης. |
 
 <span id="compatibility-mode-agent-sso" data-sixmm-canonical-anchor="compatibility-mode-agent-sso" aria-hidden="true"></span>
 
 ## Λειτουργία συμβατότητας: agent-sso
 
-Το agent-sso διατηρεί τη ροή του παλιότερου εισιτηρίου /agent-entry. Προτιμήστε το διακριτικό συνεργάτη για νέες ενσωματώσεις.
+Το agent-sso διατηρεί την παλαιότερη ροή εισιτηρίων /agent-entry. Προτιμήστε το partner-token για νέες ενσωματώσεις.
 
 ```js
 const widget = TradingWidget.create('#trading-widget', {

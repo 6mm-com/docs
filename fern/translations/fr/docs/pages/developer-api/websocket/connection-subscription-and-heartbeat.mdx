@@ -5,7 +5,7 @@ slug: developer-api/websocket/connection-subscription-and-heartbeat
 canonical-url: https://docs.6mm.com/fr/developer-api/websocket/connection-subscription-and-heartbeat
 ---
 
-Utilisez WebSocket flux pour les données de marché et les mises à jour privées de l’état des utilisateurs qui doivent rester à jour sans sondage.
+Utilisez les flux WebSocket pour les données de marché et les mises à jour privées de l’état de l’utilisateur qui doivent rester à jour sans interrogation périodique.
 
 <span id="connection-url" data-sixmm-canonical-anchor="connection-url" aria-hidden="true"></span>
 
@@ -56,7 +56,7 @@ Accusé de réception d’abonnement réussi :
 
 ## Enveloppe de messages
 
-Les campagnes publiques utilisent une enveloppe cohérente :
+Les messages envoyés par les canaux publics ont une structure externe commune :
 
 ```json
 {
@@ -72,31 +72,33 @@ Les campagnes publiques utilisent une enveloppe cohérente :
 ## Recommandations opérationnelles
 
 - Générer un `id` unique côté client pour chaque demande d’abonnement, de désabonnement et de ping.
-- Considérer la reconnexion comme une nouvelle session et s’abonner à nouveau aux sujets requis.
+- Traiter chaque reconnexion comme une nouvelle session et se réabonner manuellement aux sujets de données de marché publiques nécessaires.
 - Valider que le `topic` retourné correspond au canal attendu par votre service.
 - Garder le traitement des messages idempotent lorsque des ordres privés ou des événements de compte sont impliqués.
-- Modifications de l’état de connexion du journal, accusés de réception d’abonnement et déconnexions anormales.
+- Consigner dans les journaux les changements d’état de la connexion, les accusés de réception des abonnements et les déconnexions anormales.
 
 <span id="reconnect-workflow" data-sixmm-canonical-anchor="reconnect-workflow" aria-hidden="true"></span>
 
 ## Flux de reconnexion
 
-1. Fermer ou jeter la prise précédente et créer une nouvelle connexion.
+1. Fermer ou abandonner le socket précédent et établir une nouvelle connexion.
 2. Réauthentifier les flux privés avec un listenKey ou un jeton d’accès valide.
-3. Réabonnez-vous à tous les sujets requis et attendez les remerciements réussis.
+3. Se réabonner manuellement à tous les sujets de données de marché publiques nécessaires et attendre la confirmation de la réussite de chaque abonnement.
 4. Remplacer l’état local du carnet d’ordres par un nouvel instantané avant d’appliquer des mises à jour incrémentales.
 5. Concilier les ordres ouverts, les positions et les soldes par REST si des événements privés ont pu être manqués.
 
 Utilisez un backoff exponentiel borné avec gigue pour les tentatives de reconnexion. Un client qui se reconnecte continuellement devrait alerter les opérateurs au lieu de réessayer indéfiniment sans visibilité.
 
+<span id="battement-de-cœur-et-connexions-fades" data-sixmm-anchor-target="heartbeat-and-stale-connections" aria-hidden="true"></span>
+
 <span id="heartbeat-and-stale-connections" data-sixmm-canonical-anchor="heartbeat-and-stale-connections" aria-hidden="true"></span>
 
-## Battement de cœur et connexions fades
+## Heartbeat et connexions inactives
 
 - Suivre le dernier message entrant et la confirmation réussie du ping.
 - Utiliser l’intervalle des battements de cœur et le seuil d’inactivité approuvés pour l’environnement de production.
 - Considérer une connexion comme obsolète lorsque le seuil configuré est dépassé, même si le socket TCP semble toujours ouvert.
-- Ne pas réutiliser les abonnements d’un ancien socket ; Réabonnez-vous explicitement après chaque reconnexion.
+- Ne pas réutiliser les abonnements de la connexion précédente. Une fois l’authentification réussie, le serveur abonne automatiquement la connexion au canal privé de l’utilisateur actuel. Aucun abonnement manuel à ce canal n’est nécessaire.
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 

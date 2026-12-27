@@ -7,18 +7,20 @@ canonical-url: https://docs.6mm.com/ru/developer-api/rest-api/position
 
 > **Примечание**
 >
-> Конечные точки позиции требуют разрешения на торговлю.
+> Конечные точки позиций требуют разрешения на торговлю.
+
+<span id="рычаг-сета" data-sixmm-anchor-target="set-leverage" aria-hidden="true"></span>
 
 <span id="set-leverage" data-sixmm-canonical-anchor="set-leverage" aria-hidden="true"></span>
 
-## Рычаг сета
+## Установить кредитное плечо
 
 ```http
 POST /v1/private/position/leverage
 Content-Type: application/json
 ```
 
-Запрос:
+Тело запроса:
 
 ```json
 {
@@ -35,16 +37,18 @@ Content-Type: application/json
 | `leverage`  | int32  | Кредитное плечо    |
 | `timestamp` | int64  | Временная метка   |
 
+<span id="режим-настройки-поля" data-sixmm-anchor-target="set-margin-mode" aria-hidden="true"></span>
+
 <span id="set-margin-mode" data-sixmm-canonical-anchor="set-margin-mode" aria-hidden="true"></span>
 
-## Режим настройки поля
+## Установка режима маржи
 
 ```http
 POST /v1/private/position/margin-mode
 Content-Type: application/json
 ```
 
-Запрос:
+Тело запроса:
 
 ```json
 {
@@ -53,7 +57,7 @@ Content-Type: application/json
 }
 ```
 
-`marginMode`: `1` скрест, `2` изолирован.
+`marginMode`: `1` кросс-маржа, `2` изолированная маржа.
 
 <span id="position-settings" data-sixmm-canonical-anchor="position-settings" aria-hidden="true"></span>
 
@@ -68,12 +72,14 @@ GET /v1/private/position/settings?symbol=BTCUSDT
 | Поле        | Тип   | Описание             |
 | ------------ | ------ | ----------------------- |
 | `symbol`     | string | Символ                  |
-| `marginMode` | int32  | `1` крест `2` изолирован |
+| `marginMode` | int32  | `1` кросс-маржа, `2` изолированная маржа |
 | `leverage`   | int32  | Кредитное плечо                |
+
+<span id="текущие-должности" data-sixmm-anchor-target="current-positions" aria-hidden="true"></span>
 
 <span id="current-positions" data-sixmm-canonical-anchor="current-positions" aria-hidden="true"></span>
 
-## Текущие должности
+## Текущие позиции
 
 ```http
 GET /v1/private/position/positions?symbol=BTCUSDT
@@ -90,7 +96,7 @@ GET /v1/private/position/positions?symbol=BTCUSDT
 | Поле                         | Тип   | Описание                |
 | ----------------------------- | ------ | -------------------------- |
 | `positions[].symbol`          | string | Символ                     |
-| `positions[].marginMode`      | string | Режим margin                |
+| `positions[].marginMode`      | string | Режим маржи                 |
 | `positions[].positionSide`    | string | Сторона позиции              |
 | `positions[].leverage`        | int32  | Кредитное плечо                   |
 | `positions[].quantity`        | string | Количество позиции          |
@@ -120,7 +126,7 @@ GET /v1/private/position/history?symbol=BTCUSDT&page=1&pageSize=20
 | `symbol`    | string | Нет       | Символ                       |
 | `side`      | string | Нет       | `long` / `short`             |
 | `startTime` | int64  | Нет       | Время начала                   |
-| `endTime`   | int64  | Нет       | Конец                     |
+| `endTime`   | int64  | Нет       | Время окончания                     |
 | `page`      | int64  | Нет       | Номер страницы, по умолчанию `1`     |
 | `pageSize`  | int64  | Нет       | Пункты на странице, по умолчанию `20` |
 
@@ -136,8 +142,8 @@ GET /v1/private/position/history?symbol=BTCUSDT&page=1&pageSize=20
 | `list[].closePrice`      | string | Цена закрытия               |
 | `list[].pnl`             | string | Реализованный PnL              |
 | `list[].roe`             | string | Доходность собственного капитала          |
-| `list[].marginMode`      | string | Режим margin               |
-| `list[].triggerMode`     | int32  | Режим закрытия спуска        |
+| `list[].marginMode`      | string | Режим маржи                |
+| `list[].triggerMode`     | int32  | Способ закрытия позиции        |
 | `list[].fundingFeeAccum` | string | Накопленная плата за финансирование   |
 | `list[].openedAt`        | int64  | Время открытия                 |
 | `list[].closedAt`        | int64  | Время закрытия                |

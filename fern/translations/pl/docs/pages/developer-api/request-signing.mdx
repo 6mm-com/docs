@@ -1,6 +1,6 @@
 ---
 title: "Podpisywanie żądań"
-description: "Podpisuj 6MM API żądania HMAC–SHA256 używając wymaganego ładunku, znacznika czasu, klucza API , nagłówków podpisu i reguł weryfikacji."
+description: "Podpisuj żądania do API 6MM za pomocą HMAC-SHA256. Przekazuj X-API-KEY w nagłówku, a timestamp i signature jako parametry zapytania w adresie URL."
 slug: developer-api/request-signing
 canonical-url: https://docs.6mm.com/pl/developer-api/request-signing
 ---
@@ -13,12 +13,14 @@ canonical-url: https://docs.6mm.com/pl/developer-api/request-signing
 | -------- | ----------- | ------------------- | --------------------------------------------- |
 | Nagłówek   | `X-API-KEY` | Tak                 | `apiKey` zwracane po utworzeniu API Key |
 | Zapytanie    | `timestamp` | Tak                 | Znacznik czasu milisekundy uniksowy                    |
-| Zapytanie    | `signature` | Tak                 | HMAC-SHA256 podpis, mała litera sześciokątna   |
-| Nadwozie     | JSON        | To zależy od punktu końcowego | POST / PUT / DELETE prośby              |
+| Zapytanie    | `signature` | Tak                 | Podpis HMAC-SHA256 jako ciąg znaków szesnastkowych z małymi literami   |
+| Treść żądania     | JSON        | To zależy od punktu końcowego | Treść żądania POST / PUT / DELETE              |
+
+<span id="ładunek-sygnaturowy" data-sixmm-anchor-target="signature-payload" aria-hidden="true"></span>
 
 <span id="signature-payload" data-sixmm-canonical-anchor="signature-payload" aria-hidden="true"></span>
 
-## Ładunek sygnaturowy
+## Dane do podpisania
 
 ```
 payload = queryStringWithoutSignature + requestBody
@@ -32,7 +34,7 @@ Kluczowe zasady:
 * Serwer weryfikuje oryginalny ciąg zapytania po usunięciu `signature`; nie zmienia kolejności parametrów zapytania.
 * Kolejność parametrów zapytań używana do podpisywania musi odpowiadać rzeczywistemu żądaniu URL.
 * Jeśli istnieje ciało żądania, ciąg JSON używany do podpisywania musi dokładnie odpowiadać rzeczywistemu ciału przesyłanemu.
-* Ścieżki związane z kolejnością wykonują sprawdzanie powtórek sygnatury. Ponowne użycie tego samego podpisu w krótkim czasie zwraca `Signature replay detected`.
+* Na ścieżkach dotyczących zleceń sprawdzane jest ponowne użycie podpisu. Ponowne użycie tego samego podpisu w krótkim czasie zwraca `Signature replay detected`.
 
 <span id="server-time" data-sixmm-canonical-anchor="server-time" aria-hidden="true"></span>
 
@@ -58,7 +60,7 @@ Przykład odpowiedzi:
 }
 ```
 
-Klienci powinni obliczyć `timeOffsetMs = serverTimestampMs - localTimestampMs`, a następnie użyć `timestamp = nowMs + timeOffsetMs` do kolejnych podpisanych żądań. Jeśli serwer zwróci `Timestamp outside of tolerance window`, natychmiast zsynchronizuje czas synchronizacji i wygeneruje podpis.
+Klienci powinni obliczyć `timeOffsetMs = serverTimestampMs - localTimestampMs`, a następnie użyć `timestamp = nowMs + timeOffsetMs` do kolejnych podpisanych żądań. Jeśli serwer zwróci `Timestamp outside of tolerance window`, klient powinien natychmiast ponownie zsynchronizować czas i wygenerować nowy podpis.
 
 <span id="get-signing-example" data-sixmm-canonical-anchor="get-signing-example" aria-hidden="true"></span>
 
@@ -162,11 +164,11 @@ print(signed_request("GET", "/v1/private/order/current", {"symbol": "BTCUSDT"}))
 ## Powiązane przewodniki po bezpieczeństwie
 
 - [Uwierzytelnianie](/pl/developer-api/authentication)
-- [API Key Zarząd (/developer-api/api-key-management)
+- [Zarządzanie kluczami API](/pl/developer-api/api-key-management)
 - [Sekrety i podpisywanie](/pl/sdk/security/secrets-signing)
 - [Kody błędów i rozwiązywanie problemów](/pl/developer-api/error-codes-and-troubleshooting)
 {/* sixmm-localized-link-repair:start */}
-<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" aria-hidden="true"></span>
+<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" data-sixmm-related-locales="es-419 it fr zh-TW pt-BR pl pt-PT es-ES ar" data-sixmm-related-fallback="related-security-guides" aria-hidden="true"></span>
 
 ## Powiązane strony
 

@@ -21,8 +21,8 @@ Esta seção explica o fluxo de trabalho central de negociação e os principais
 
 * Tipo de contrato: Contratos perpétuos com margem em U
 * Ativo de Assentamento: Stablecoin (por exemplo, USDT)
-* Sem Expiração: As vagas não expiram e podem ser mantidas indefinidamente
-* Controle de Risco Baseado em Preço Marcado: Usado para cálculo e liquidação de margem
+* As posições não vencem e podem ser mantidas por tempo indeterminado
+* Controle de risco com base no preço de marcação (Mark Price): usado no cálculo da margem e na liquidação.
 
 ***
 
@@ -44,9 +44,9 @@ Uma ordem de mercado busca a execução contra a liquidez disponível aos melhor
 
 ## Ordem Limitada
 
-* Executa apenas pelo preço especificado ou melhor
-* Fornece controle de preços
-* Pode permanecer aberto até ser preenchido ou cancelado
+* Só é executada pelo preço especificado ou por um preço mais favorável
+* Permite controlar o preço
+* Pode permanecer aberta até ser executada ou cancelada
 
 <span id="stop-order" data-sixmm-canonical-anchor="stop-order" aria-hidden="true"></span>
 
@@ -59,7 +59,7 @@ Uma ordem de mercado busca a execução contra a liquidez disponível aos melhor
 
 ***
 
-Envio significa que uma solicitação de pedido foi enviada; aceitação, acionamento e execução são estados separados. Uma ordem de mercado acionada depende da liquidez disponível. Uma ordem com limite acionada também deve satisfazer seu preço limite e pode permanecer não preenchida.
+O envio indica que a solicitação de ordem foi transmitida. Aceitação, acionamento e execução são estados distintos. Depois que uma ordem a mercado é acionada, sua execução depende da liquidez disponível. Uma ordem limitada acionada também precisa respeitar o preço limite e pode ficar sem execução.
 
 <span id="leverage-and-margin" data-sixmm-canonical-anchor="leverage-and-margin" aria-hidden="true"></span>
 
@@ -69,7 +69,7 @@ Envio significa que uma solicitação de pedido foi enviada; aceitação, aciona
 * A margem é calculada com base em:
   * Tamanho da posição
   * Nível de alavancagem
-  * Mark Price
+  * Preço de marcação
 
 Alavancagem maior aumenta os retornos potenciais, mas também aumenta o risco de liquidação.
 
@@ -83,9 +83,9 @@ Contratos perpétuos utilizam um mecanismo de taxa de financiamento para manter 
 
 * Os pagamentos de financiamento ocorrem em intervalos programados
 * Se a taxa de financiamento for positiva:
-  * Posições longas pagam a curto prazo
+  * Quem mantém posições compradas paga a taxa de financiamento a quem mantém posições vendidas
 * Se a taxa de financiamento for negativa:
-  * Posições curtas pagam longos
+  * Quem mantém posições vendidas paga a taxa de financiamento a quem mantém posições compradas
 
 6MM não cobra taxas de financiamento. Os pagamentos de financiamento são liquidados de acordo com as regras contratuais e registrados separadamente das taxas de negociação. Verifique a direção, o valor e o resultado da liquidação em relação aos registros de pagamento de financiamento da conta e às transações de saldo vinculadas.
 
@@ -101,8 +101,8 @@ Contratos perpétuos utilizam um mecanismo de taxa de financiamento para manter 
 
 * Taxas são cobradas quando as ordens são executadas
 * As taxas podem variar para:
-  * Ordens do fabricante
-  * Ordens de recebedor
+  * Ordens Maker
+  * Ordens Taker
 
 As taxas Maker/Taker aplicáveis ​​seguem as regras do parceiro ou plataforma de marca branca e podem variar de acordo com o par de negociação e a configuração.
 
@@ -123,7 +123,7 @@ Os usuários podem reduzir o slippage usando ordens limitadas e gerenciando o ta
 
 1. Os fundos são alocados para a Conta Perpétua
 2. Um pedido é feito e combinado pelo 6MM motor de correspondência
-3. Uma vaga é aberta após a execução
+3. Uma posição é aberta quando a ordem é executada
 4. Atualização de margem e PnL em tempo real
 5. Taxas de financiamento são aplicadas em intervalos programados
 6. A posição é fechada manualmente ou via TP/SL

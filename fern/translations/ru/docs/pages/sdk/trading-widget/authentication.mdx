@@ -1,15 +1,17 @@
 ---
 title: "Trading Widget Аутентификация"
-subtitle: "Используйте партнерский токен для новой встроенной торговой SSO интеграции."
+subtitle: "Используйте partner-token для новой встроенной торговой SSO интеграции."
 slug: sdk/trading-widget/authentication
 canonical-url: https://docs.6mm.com/ru/sdk/trading-widget/authentication
 ---
 
+<span id="рекомендуемый-режим-партнерский-токен" data-sixmm-anchor-target="recommended-mode-partner-token" aria-hidden="true"></span>
+
 <span id="recommended-mode-partner-token" data-sixmm-canonical-anchor="recommended-mode-partner-token" aria-hidden="true"></span>
 
-## Рекомендуемый режим: партнерский токен
+## Рекомендуемый режим: partner-token
 
-Partner-token избегает использования коротких токенов в URL-адресах и сохраняет apiSecret на серверной части партнера.
+partner-token избегает использования коротких токенов в URL-адресах и сохраняет apiSecret на серверной части партнера.
 
 ```js
 const widget = TradingWidget.create('#trading-widget', {
@@ -48,11 +50,11 @@ const widget = TradingWidget.create('#trading-widget', {
 ## Внутренний поток
 
 ```text
-1. Partner frontend receives auth_request from the iframe.
-2. SDK calls tokenProvider.
-3. Partner frontend calls its own backend.
-4. Partner backend validates the partner session.
-5. Partner backend calls 6MM Agent API or Java SDK createEmbedToken.
+1. SDK calls tokenProvider. On initial load, this can precede auth_request.
+2. Partner frontend calls its own backend.
+3. Partner backend validates the partner session.
+4. Partner backend calls 6MM Agent API or Java SDK createEmbedToken.
+5. SDK waits for both auth_request from the iframe and the tokenProvider result.
 6. SDK sends embedToken to the iframe through postMessage.
 7. iframe exchanges embedToken for a 6MM access token.
 8. iframe continues initialization and emits ready.
@@ -65,8 +67,8 @@ const widget = TradingWidget.create('#trading-widget', {
 | Поле | Направление | Описание |
 | --- | --- | --- |
 | channelId | SDK -> Серверная часть партнера | Уникальный идентификатор сеанса виджета. Серверная часть должна передать его createEmbedToken. |
-| символ | SDK -> Серверная часть партнера | Текущий или начальный торговый символ, передаваемый в качестве контекста интеграции; это не ограничение разрешений для торговой пары токенов. |
-| причина | SDK -> Серверная часть партнера | Почему SDK запрашивает токен, например начальную загрузку или обновление. |
+| symbol | SDK -> Серверная часть партнера | Текущий или начальный торговый символ, передаваемый в качестве контекста интеграции; это не ограничение разрешений для торговой пары токенов. |
+| reason | SDK -> Серверная часть партнера | Почему SDK запрашивает токен, например начальную загрузку или обновление. |
 | embedToken | Серверная часть партнера -> SDK | Кратковременный токен, созданный Agent SDK или агентом API. |
 | expireAt | Серверная часть партнера -> SDK | Временная метка истечения срока действия токена, возвращаемая 6MM. |
 
@@ -81,11 +83,13 @@ const widget = TradingWidget.create('#trading-widget', {
 | channelId несоответствие | Отклоните запрос и заново создайте экземпляр виджета. |
 | Пользователю не разрешено торговать | Возвращайте ошибку, контролируемую партнером, и не создавайте токен внедрения. |
 
+<span id="режим-совместимости-агент-sso" data-sixmm-anchor-target="compatibility-mode-agent-sso" aria-hidden="true"></span>
+
 <span id="compatibility-mode-agent-sso" data-sixmm-canonical-anchor="compatibility-mode-agent-sso" aria-hidden="true"></span>
 
-## Режим совместимости: агент-sso
+## Режим совместимости: agent-sso
 
-Agent-sso сохраняет старый поток билетов /agent-entry. Предпочитайте партнерский токен для новых интеграций.
+agent-sso сохраняет прежнюю схему работы с билетами /agent-entry. Для новых интеграций рекомендуется partner-token.
 
 ```js
 const widget = TradingWidget.create('#trading-widget', {

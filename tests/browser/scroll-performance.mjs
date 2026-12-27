@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { elapsedMs, frames, medianMetrics, readDurations } from './performance-metrics.mjs';
+import { checkDocsDestination, elapsedMs, frames, medianMetrics, readDurations } from './performance-metrics.mjs';
 import { readScopedTocCss, sampleTocMotion } from './toc.mjs';
 
 // Profile rendered public pages with real wheel input. No timing thresholds or
@@ -25,7 +25,7 @@ try {
     try {
       const response = await page.goto(url.href, { waitUntil: 'load' });
       assert.equal(response?.status(), 200);
-      assert.equal(new URL(page.url()).origin, origin);
+      checkDocsDestination(url, page.url());
       const article = page.locator('main article').first();
       await article.waitFor({ state: 'visible' });
       await page.evaluate(() => document.fonts.ready.then(() => true));
@@ -71,8 +71,7 @@ try {
           if (probeArticleRules) await setUnusedArticleRules(page, variant === 'unused-rules-off');
           if (probeTocMotion) await setTocMotion(page, variant === 'toc-motion-off');
           if (probeTocScope) await setTocScope(page, variant === 'toc-motion-scoped');
-          await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
-          await frames(page, 8);
+          await resetWheel(page);
           const before = await readDurations(cdp);
           await cdp.send('Profiler.start');
           const end = await sweep(page);
@@ -99,8 +98,7 @@ try {
         console.log(`TOC parity: ${live.frames.length} clip-path frames × ${live.frames[0].length} fills; ${live.heading} anchor and current state`);
       }
       await page.mouse.move(dimensions.x, 400);
-      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
-      await frames(page, 8);
+      await resetWheel(page);
       console.log('render trace:', JSON.stringify(await traceRendering(page, cdp)));
     } finally {
       await page.close();
@@ -108,6 +106,14 @@ try {
   }
 } finally {
   await browser.close();
+}
+
+async function resetWheel(page) {
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  await frames(page, 8);
+  // Scroll snapping or a restored position can put the page beyond 2000px
+  // before a single wheel event, invalidating the absolute end position.
+  assert.equal(await page.evaluate(() => scrollY), 0, 'Wheel sample did not start at the top');
 }
 
 async function sweep(page) {
@@ -238,7 +244,7 @@ async function traceRendering(page, cdp) {
     transferMode: 'ReturnAsStream',
   });
   await page.evaluate(() => performance.mark('sixmm-scroll-start'));
-  await sweep(page);
+  const wheelEnd = await sweep(page);
   await page.evaluate(() => performance.mark('sixmm-scroll-end'));
   await cdp.send('Tracing.end');
   const { stream, dataLossOccurred } = await complete;
@@ -253,6 +259,7 @@ async function traceRendering(page, cdp) {
   } finally {
     await cdp.send('IO.close', { handle: stream });
   }
+  assert.ok(wheelEnd > 2000, `Render trace wheel input reached only ${wheelEnd}px`);
   const { traceEvents: events } = JSON.parse(Buffer.concat(chunks).toString('utf8'));
   const start = events.find(event => event.name === 'sixmm-scroll-start');
   const end = events.find(event => event.name === 'sixmm-scroll-end');

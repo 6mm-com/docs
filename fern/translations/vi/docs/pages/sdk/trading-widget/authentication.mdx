@@ -1,15 +1,17 @@
 ---
 title: "Trading Widget Xác thực"
-subtitle: "Sử dụng mã thông báo đối tác để tích hợp giao dịch nhúng SSO mới."
+subtitle: "Sử dụng partner-token để tích hợp giao dịch nhúng SSO mới."
 slug: sdk/trading-widget/authentication
 canonical-url: https://docs.6mm.com/vi/sdk/trading-widget/authentication
 ---
 
+<span id="chế-độ-được-đề-xuất-mã-thông-báo-đối-tác" data-sixmm-anchor-target="recommended-mode-partner-token" aria-hidden="true"></span>
+
 <span id="recommended-mode-partner-token" data-sixmm-canonical-anchor="recommended-mode-partner-token" aria-hidden="true"></span>
 
-## Chế độ được đề xuất: mã thông báo đối tác
+## Chế độ được đề xuất: partner-token
 
-mã thông báo đối tác tránh đặt mã thông báo ngắn vào URL và giữ apiSecret trên phần phụ trợ của đối tác.
+partner-token tránh đặt mã thông báo ngắn vào URL và giữ apiSecret trên phần phụ trợ của đối tác.
 
 ```js
 const widget = TradingWidget.create('#trading-widget', {
@@ -40,7 +42,7 @@ const widget = TradingWidget.create('#trading-widget', {
 
 - [Tạo mã thông báo nhúng](/vi/sdk/agent-sdk/java/embed-token): ví dụ về phát hành mã thông báo phụ trợ.
 - [Trading Widget Bắt đầu nhanh](/vi/sdk/trading-widget/quick-start): hoàn thành luồng khởi tạo.
-- [Bí mật & Ký kết](/vi/sdk/security/secrets-signing): giữ thông tin đăng nhập của Đại lý đặc quyền ở phần phụ trợ.
+- [Khóa bí mật và chữ ký](/vi/sdk/security/secrets-signing): giữ thông tin đăng nhập của Đại lý đặc quyền ở phần phụ trợ.
 - [Khắc phục sự cố](/vi/sdk/security/troubleshooting): chẩn đoán lỗi phiên, mã thông báo, nguồn gốc và khởi tạo.
 
 <span id="backend-flow" data-sixmm-canonical-anchor="backend-flow" aria-hidden="true"></span>
@@ -48,11 +50,11 @@ const widget = TradingWidget.create('#trading-widget', {
 ## Luồng phụ trợ
 
 ```text
-1. Partner frontend receives auth_request from the iframe.
-2. SDK calls tokenProvider.
-3. Partner frontend calls its own backend.
-4. Partner backend validates the partner session.
-5. Partner backend calls 6MM Agent API or Java SDK createEmbedToken.
+1. SDK calls tokenProvider. On initial load, this can precede auth_request.
+2. Partner frontend calls its own backend.
+3. Partner backend validates the partner session.
+4. Partner backend calls 6MM Agent API or Java SDK createEmbedToken.
+5. SDK waits for both auth_request from the iframe and the tokenProvider result.
 6. SDK sends embedToken to the iframe through postMessage.
 7. iframe exchanges embedToken for a 6MM access token.
 8. iframe continues initialization and emits ready.
@@ -62,11 +64,11 @@ const widget = TradingWidget.create('#trading-widget', {
 
 ## tokenProvider hợp đồng
 
-| Cánh đồng | Phương hướng | Sự miêu tả |
+| Trường | Hướng truyền | Mô tả |
 | --- | --- | --- |
 | channelId | SDK -> Phần phụ trợ của đối tác | Mã định danh phiên tiện ích duy nhất. Phần phụ trợ sẽ chuyển nó tới createEmbedToken. |
-| biểu tượng | SDK -> Phần phụ trợ của đối tác | Biểu tượng giao dịch hiện tại hoặc ban đầu được chuyển làm bối cảnh tích hợp; nó không phải là một hạn chế cho phép cặp giao dịch mã thông báo. |
-| lý do | SDK -> Phần phụ trợ của đối tác | Tại sao SDK lại yêu cầu mã thông báo, chẳng hạn như tải lần đầu hoặc làm mới. |
+| symbol | SDK -> Phần phụ trợ của đối tác | Mã cặp giao dịch hiện tại hoặc ban đầu được truyền làm thông tin ngữ cảnh tích hợp, không giới hạn các cặp giao dịch mà token cho phép. |
+| reason | SDK -> Phần phụ trợ của đối tác | Tại sao SDK lại yêu cầu mã thông báo, chẳng hạn như tải lần đầu hoặc làm mới. |
 | embedToken | Phần phụ trợ của đối tác -> SDK | Mã thông báo tồn tại trong thời gian ngắn được tạo bởi Agent SDK hoặc Đại lý API. |
 | expireAt | Phần phụ trợ của đối tác -> SDK | Dấu thời gian hết hạn mã thông báo được trả về bởi 6MM. |
 
@@ -78,14 +80,14 @@ const widget = TradingWidget.create('#trading-widget', {
 | --- | --- |
 | Phiên đối tác đã hết hạn | Trả về 401 từ điểm cuối của đối tác và yêu cầu người dùng đăng nhập lại. |
 | Tạo mã thông báo tạm thời không thành công | Đưa ra lỗi trong tokenProvider và cho phép tiện ích hiển thị lỗi xác thực. |
-| channelId không khớp | Từ chối yêu cầu và tạo lại phiên bản widget. |
+| channelId không khớp | Từ chối yêu cầu và tạo lại đối tượng widget. |
 | Người dùng không được phép giao dịch | Trả về lỗi do đối tác kiểm soát và không tạo mã thông báo nhúng. |
 
 <span id="compatibility-mode-agent-sso" data-sixmm-canonical-anchor="compatibility-mode-agent-sso" aria-hidden="true"></span>
 
-## Chế độ tương thích: Agent-sso
+## Chế độ tương thích: agent-sso
 
-Agent-sso giữ luồng vé /agent-entry cũ hơn. Ưu tiên mã thông báo đối tác cho các tích hợp mới.
+agent-sso duy trì luồng vé /agent-entry cũ. Ưu tiên partner-token cho các tích hợp mới.
 
 ```js
 const widget = TradingWidget.create('#trading-widget', {
@@ -112,6 +114,6 @@ const widget = TradingWidget.create('#trading-widget', {
 
 Đối với các trang giây, hãy sử dụng cùng một xác thực `partner-token` với `page` và `tradingMode` được định cấu hình trên Widget. Không có mã thông báo dự đoán riêng biệt. Mỗi cuộc gọi tokenProvider phải nhận được mã thông báo một lần mới từ chương trình phụ trợ của bạn.
 
-Trả về `embedToken`, `expireAt` trong vài giây Unix và `channelId` ban đầu làm đối tượng cấp cao nhất. Phản hồi mã thông báo Agent SDK không chứa `channelId`; phần phụ trợ của bạn lặp lại kênh Widget hiện tại. Nếu điểm cuối của bạn gói các phản hồi trong `data`, hãy mở gói đó trước khi quay lại từ tokenProvider.
+Trả về một đối tượng cấp cao nhất gồm `embedToken`, `expireAt` (dấu thời gian Unix tính bằng giây) và `channelId` ban đầu. Phản hồi mã thông báo Agent SDK không chứa `channelId`; phần phụ trợ của bạn lặp lại kênh Widget hiện tại. Nếu điểm cuối của bạn gói các phản hồi trong `data`, hãy mở gói đó trước khi quay lại từ tokenProvider.
 
 [Tích hợp đầy đủ giây](/vi/sdk/agent-sdk/java/seconds-trading) · [Hướng dẫn về môi trường quỹ](/vi/sdk/agent-sdk/java/environments)

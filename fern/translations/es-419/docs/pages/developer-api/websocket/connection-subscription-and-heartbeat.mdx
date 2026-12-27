@@ -25,7 +25,7 @@ Los flujos privados requieren contexto de autenticación como un listenKey o tok
 { "id": "1772007814666", "op": "subscribe", "args": ["market.depth.BTCUSDT"] }
 ```
 
-Reconocimiento de suscripción exitoso:
+Confirmación de suscripción correcta:
 
 ```json
 {
@@ -56,7 +56,7 @@ Reconocimiento de suscripción exitoso:
 
 ## Sobre de mensaje
 
-Los impulsos públicos usan un sobre consistente:
+Los mensajes enviados por los canales públicos comparten la misma estructura externa:
 
 ```json
 {
@@ -72,10 +72,10 @@ Los impulsos públicos usan un sobre consistente:
 ## Recomendaciones operativas
 
 - Generar un `id` único del lado del cliente para cada solicitud de suscripción, cancelación y ping.
-- Tratar la reconexión como una nueva sesión y volver a suscribirse a los temas requeridos.
+- Tratar cada reconexión como una sesión nueva y volver a suscribirse manualmente a los temas de datos públicos de mercado necesarios.
 - Validar que el `topic` devuelto coincida con el canal que espera tu servicio.
 - Mantener el procesamiento de mensajes idempotente cuando se involucran eventos privados de orden o cuenta.
-- Cambios en el estado de la conexión, acuses de recibo de suscripción y desconexiones anormales.
+- Registrar los cambios de estado de la conexión, los acuses de recibo de las suscripciones y las desconexiones anómalas.
 
 <span id="reconnect-workflow" data-sixmm-canonical-anchor="reconnect-workflow" aria-hidden="true"></span>
 
@@ -83,20 +83,22 @@ Los impulsos públicos usan un sobre consistente:
 
 1. Cierra o desecha el socket anterior y crea una nueva conexión.
 2. Re-autenticar flujos privados con un listenKey o token de acceso válido.
-3. Volver a suscribirse a todos los temas requeridos y esperar los reconocimientos exitosos.
+3. Volver a suscribirse manualmente a todos los temas de datos públicos de mercado necesarios y esperar la confirmación de que cada suscripción se realizó correctamente.
 4. Reemplazar el estado local del libro de órdenes con una nueva instantánea antes de aplicar actualizaciones incrementales.
-5. Reconciliar órdenes abiertas, posiciones y saldos mediante REST si se hayan pasado por alto eventos privados.
+5. Si existe la posibilidad de que se hayan perdido eventos privados, conciliar las órdenes abiertas, las posiciones y los saldos mediante REST.
 
 Usa retroceso exponencial limitado con jitter para intentos de reconexión. Un cliente que se reconecta continuamente debería alertar a los operadores en lugar de intentar indefinidamente sin visibilidad.
 
+<span id="latidos-y-conexiones-ranciadas" data-sixmm-anchor-target="heartbeat-and-stale-connections" aria-hidden="true"></span>
+
 <span id="heartbeat-and-stale-connections" data-sixmm-canonical-anchor="heartbeat-and-stale-connections" aria-hidden="true"></span>
 
-## Latidos y conexiones ranciadas
+## Heartbeat y conexiones inactivas
 
 - Rastrear el mensaje entrante más reciente y el reconocimiento de ping exitoso.
-- Usar el intervalo de latidos cardíacos y el umbral de reposo aprobados para el entorno de producción.
+- Utilizar el intervalo de heartbeat y el umbral de inactividad aprobados para el entorno de producción.
 - Tratar una conexión como obsoleta cuando se supera el umbral configurado, incluso si el zócalo de TCP sigue apareciendo abierto.
-- No reutilizar suscripciones de un socket antiguo; Suscribe de nuevo explícitamente después de cada reconexión.
+- No reutilizar las suscripciones de la conexión anterior. Una vez que la autenticación tiene éxito, el servidor suscribe automáticamente la conexión al canal privado del usuario actual. No se requiere una suscripción manual a ese canal.
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 

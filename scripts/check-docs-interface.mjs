@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readBrowserScript } from "./test-browser-host.mjs";
 
-const [script, hostState] = await Promise.all([
+const [script, localeRoute, hostState] = await Promise.all([
   readBrowserScript("docs-interface.js"),
+  readBrowserScript("asset-source/shared/locale-route.js"),
   readBrowserScript("asset-source/js/host-state.js"),
 ]);
 const callbacks = [];
@@ -64,7 +65,7 @@ const sandbox = {
   },
   MutationObserver: class {
     constructor(callback) { observerCallbacks.push(callback); }
-    observe() {} disconnect() {}
+    observe() {} disconnect() {} takeRecords() { return []; }
   },
 };
 function flushFrames() { while (callbacks.length) callbacks.shift()(); }
@@ -79,7 +80,10 @@ function loadPage(pathname) {
   listeners["astro:page-load"]();
   flush();
 }
-hostState.runInNewContext(sandbox);
+// Count label-index writes only in the interface, not in its host.
+const host = { window, locales: window.__sixmmDocsLocales };
+localeRoute.runInNewContext(host);
+hostState.runInNewContext(host);
 script.runInNewContext(sandbox);
 flush();
 assert.equal(labelIndexWrites, 0, "Do not index all languages on the initial, not-ready pass");

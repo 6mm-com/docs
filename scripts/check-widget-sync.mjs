@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { inspectLanguageHost, readBrowserScript } from "./test-browser-host.mjs";
+import { inspectLanguageHost, inspectLocaleDirection, inspectStructuredData, readBrowserScript } from "./test-browser-host.mjs";
 
 const fern = new URL("../fern/", import.meta.url);
 const [supportScript, languageScript] = await Promise.all([
@@ -37,6 +37,9 @@ function widgetNode(tag) {
     children: [],
     appendChild(node) { this.children.push(node); node.parentNode=this; return node; },
     addEventListener(name, listener) { this.listeners[name] = listener; },
+    removeEventListener(name, listener) {
+      if (this.listeners[name] === listener) delete this.listeners[name];
+    },
     querySelector(selector) { return selector === "iframe" ? this.iframe ?? null : null; },
     click() { this.clicks = (this.clicks || 0) + 1; },
     remove() { this.isConnected = false; const i=widgetBodyNodes.indexOf(this); if(i>=0)widgetBodyNodes.splice(i,1); },
@@ -330,6 +333,23 @@ for (const locale of [
   expectedWidgetLanguage = locale.widget;
 }
 
+// Fern also serves these pages under noncanonical language prefixes.
+const directionForPath = inspectLocaleDirection(await readFile(new URL("locale-direction.js", fern), "utf8"), languageWindow);
+const schemaForPath = inspectStructuredData(await readFile(new URL("seo-structured-data.js", fern), "utf8"));
+for (const [prefix, code] of [["AR", "ar"], ["%61r", "ar"], ["zh-cn", "zh-CN"], ["zh%2DCN", "zh-CN"], ["%6Aa", "ja"], ["en", ""]]) {
+  const path = "/" + prefix + "/trading/overview";
+  const { lang, dir } = directionForPath(path);
+  assert.equal(lang, code || "en", path);
+  assert.equal(dir, code === "ar" ? "rtl" : "ltr", path);
+  assert.deepEqual(schemaForPath(path), schemaForPath((code ? "/" + code : "") + "/trading/overview"), path);
+  const expected = browserLocales.find(locale => locale.code === code).widget;
+  widgetCalls.length = 0;
+  completeDocsNavigation(path);
+  assert.deepEqual(widgetCalls, expected === expectedWidgetLanguage ? [] : [["lang", expected]], path);
+  expectedWidgetLanguage = expected;
+}
+assert.deepEqual(schemaForPath("/en"), schemaForPath("/"));
+
 // Docs locales unsupported by Support use English in the Widget.
 for (const code of ["tr", "ko", "el"]) {
   widgetCalls.length = 0;
@@ -505,7 +525,9 @@ replacementContainer.style.display = 'none';
 for (let cycle = 0; cycle < 5; cycle++) {
   for (const next of [replacementContainer, container]) {
     const index = widgetBodyNodes.findIndex(node => node.id === container.id);
+    widgetBodyNodes[index].isConnected = false;
     widgetBodyNodes[index] = next;
+    next.isConnected = true;
     bodyObserver.listener();
     assert.equal(observers.filter(observer => observer.target === container || observer.target === replacementContainer).length, 1,
       'Only the current widget container should remain observed');
@@ -515,16 +537,29 @@ for (let cycle = 0; cycle < 5; cycle++) {
 assert.equal(observers.length, containerObserverCount, 'Container replacements must reuse the existing style observer');
 const containerIndex = widgetBodyNodes.indexOf(container);
 widgetBodyNodes.splice(containerIndex, 1);
+container.isConnected = false;
 bodyObserver.listener();
+assert.equal(originalFrame.listeners.error, undefined, 'Release the retired frame listener');
+assert.equal(supportDeadlines.size, 0, 'Release the retired frame deadline');
 assert.equal(observers.filter(observer => observer.target === container || observer.target === replacementContainer).length, 0,
   'A removed widget container should no longer be observed');
 const disconnectsAfterRemoval = containerObserver.disconnects;
 bodyObserver.listener();
 widgetBodyNodes.splice(containerIndex, 0, container);
+container.isConnected = true;
 bodyObserver.listener();
 assert.equal(containerObserver.disconnects, disconnectsAfterRemoval, 'Do not disconnect a detached observer again');
 assert.equal(observers.filter(observer => observer.target === container).length, 1);
 assert.equal(observers.length, containerObserverCount);
+assert.equal(supportDeadlines.size, 1, 'A remounted frame starts a fresh deadline');
+container.iframe = null;
+documentListeners['astro:page-load']();
+assert.equal(supportDeadlines.size, 0, 'Removing a loading frame cancels its deadline');
+assert.equal(originalFrame.listeners.error, undefined);
+container.iframe = originalFrame;
+documentListeners['astro:page-load']();
+listeners.message({origin:'https://widget.chatvow.com',source:originalFrame.contentWindow,data:{type:'cs-widget-ready'}});
+assert.equal(supportDeadlines.size, 0);
 
 for (let swap = 0; swap < 3; swap++) {
   const oldBody = sandboxDocument.body;
@@ -652,6 +687,7 @@ class AdapterMutationObserver {
 const adapterSandbox = {
   window: adapterWindow,
   document: adapterDocument,
+  Event,
   StorageEvent: class {
     constructor(type, init) {
       this.type = type;
@@ -743,6 +779,22 @@ assert.equal(await adapterWindow.__sixmmNavigateDocsLocale("fr"), true);
 assert.equal(nativeLinkNavigations.at(-1), "/fr/ja/sdk/overview?from=widget#details",
   "Normalize empty segments but only replace the first language prefix");
 
+// Fern accepts explicit English and percent-encoded locale prefixes.
+for (const [source, destination] of [
+  ["/en", "/fr"],
+  ["/en/trading/overview/", "/fr/trading/overview"],
+  ["/zh%2DCN/trading/overview", "/fr/trading/overview"],
+  ["/%6Aa/sdk/overview", "/fr/sdk/overview"],
+  ["/%6Aa/guide%2Fdetails", "/fr/guide%2Fdetails"],
+  ["/ja%2Ffr/guide", "/fr/ja%2Ffr/guide"],
+  ["/ja%ZZ/guide", "/fr/ja%ZZ/guide"],
+]) {
+  adapterWindow.location.pathname = source;
+  adapterArticle.textContent = "Page " + source;
+  assert.equal(await adapterWindow.__sixmmNavigateDocsLocale("fr"), true);
+  assert.equal(nativeLinkNavigations.at(-1), destination + "?from=widget#details", source);
+}
+
 adapterWindow.location.pathname = "/";
 adapterWindow.location.search = "";
 adapterWindow.location.hash = "";
@@ -801,6 +853,23 @@ deadline.listener();
 assert.equal(await timedOutTheme, false);
 assert.equal(adapterObservers.at(-1).active, false);
 assert.equal(adapterTimers.size, 0);
+assert.equal(await adapterWindow.__sixmmNavigateDocsTheme('light'), true);
+assert.equal(adapterStorage.get('theme'), 'light', 'An explicit reversal after timeout also restores the stored preference');
+adapterStorage.set('theme', 'system');
+assert.equal(await adapterWindow.__sixmmNavigateDocsTheme('light'), true);
+assert.equal(adapterStorage.get('theme'), 'system', 'A matching theme must not override the system setting');
+assert.equal(adapterTimers.size, 0);
+const firstDark = adapterWindow.__sixmmNavigateDocsTheme('dark');
+const darkObserver = adapterObservers.at(-1);
+const duplicateDark = adapterWindow.__sixmmNavigateDocsTheme('dark');
+assert.equal(await adapterWindow.__sixmmNavigateDocsTheme('invalid'), false);
+assert.equal(adapterObservers.at(-1), darkObserver, 'Repeated requests must share a single observer');
+assert.equal(adapterTimers.size, 1);
+assert.equal(await adapterWindow.__sixmmNavigateDocsTheme('light'), true);
+assert.equal(adapterStorage.get('theme'), 'light');
+assert.equal(darkObserver.active, false, 'Reversing a pending request disconnects its observer immediately');
+assert.equal(adapterTimers.size, 0);
+assert.deepEqual(await Promise.all([firstDark, duplicateDark]), [false, false]);
 adapterWindow.dispatchEvent = originalDispatch;
 const originalCreateElement = adapterDocument.createElement;
 adapterDocument.createElement = function (tag) {

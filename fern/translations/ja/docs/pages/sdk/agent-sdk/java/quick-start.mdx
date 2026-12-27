@@ -206,7 +206,7 @@ SDK 例外は 2 つのカテゴリに分類されます。
 | 例外 | シナリオ | 推奨される取り扱い |
 | --- | --- | --- |
 | `AgentApiException` | HTTP ステータスが 2xx ではない、またはエージェントの応答 `code != 0` | `getHttpStatus()`、`getCode()`、および `getResponseBody()` を読み取り、ビジネス/API の失敗として扱います |
-| `AgentSdkException` | ネットワーク、シリアル化、構成、または署名の失敗 | ログに記録し、システム例外として扱います |
+| `AgentSdkException` | ネットワーク、シリアル化、構成、または署名の失敗 | 例外の詳細を含めずに固定のエラーメッセージをログに記録し、システム例外として扱います |
 
 例：
 
@@ -220,11 +220,11 @@ try {
     // Update the local order according to resp.orderStatus.
 } catch (AgentApiException e) {
     // Business rejection or HTTP error.
-    log.warn("6mm agent api rejected request, httpStatus={}, code={}, body={}",
-            e.getHttpStatus(), e.getCode(), e.getResponseBody());
+    log.warn("6mm agent api rejected request, httpStatus={}, code={}",
+            e.getHttpStatus(), e.getCode());
 } catch (AgentSdkException e) {
     // Local SDK error or network error.
-    log.error("6mm agent sdk request failed", e);
+    log.error("6mm agent sdk request failed");
 }
 ```
 

@@ -67,7 +67,7 @@ wss://ws.6mm.com/ws?listenKey=YOUR_LISTEN_KEY
 wss://ws.6mm.com/ws?token=YOUR_ACCESS_TOKEN
 ```
 
-Після успішної автентифікації сервер автоматично підписується на приватний канал поточного користувача. Ручна підписка не потрібна.
+Після успішної автентифікації сервер автоматично підписує це з’єднання на приватний канал поточного користувача. Ручна підписка не потрібна.
 
 Успішне підтвердження автентифікації:
 
@@ -75,14 +75,16 @@ wss://ws.6mm.com/ws?token=YOUR_ACCESS_TOKEN
 { "event": "auth", "success": true, "data": "1188041528" }
 ```
 
+<span id="поширені-приватні-заходи" data-sixmm-anchor-target="common-private-events" aria-hidden="true"></span>
+
 <span id="common-private-events" data-sixmm-canonical-anchor="common-private-events" aria-hidden="true"></span>
 
-## Поширені приватні заходи
+## Типові події приватного каналу
 
 | Подія                | Опис                                                                   |
 | -------------------- | ----------------------------------------------------------------------------- |
-| `ORDER_TRADE_UPDATE` | Зміни статусу замовлень, включно з новим замовленням, поправками, обміном і скасуванням |
-| `ACCOUNT_UPDATE`     | Баланс рахунку та зміни позицій                                          |
+| `ORDER_TRADE_UPDATE` | Зміни статусу ордера, зокрема розміщення, зміна, виконання та скасування |
+| `ACCOUNT_UPDATE`     | Зміни балансу рахунку та позицій                                          |
 
 Обгортка приватних push-повідомлень:
 
@@ -104,16 +106,18 @@ REST кінцеві точки запитів і WebSocket приватні по
 
 | Домен         | REST поле     | WebSocket поле                                             |
 | -------------- | -------------- | ----------------------------------------------------------- |
-| Статус ордену   | `status`       | `orderStatus`                                               |
+| Статус ордера | `status`       | `orderStatus`                                               |
 | Заморожений баланс | `frozenMargin` | `frozenBalance`                                             |
 | Режим margin    | `marginMode`   | `marginMode`, повертається як рядок у позиціях і потоках |
 
+<span id="відновлення-та-примирення" data-sixmm-anchor-target="recovery-and-reconciliation" aria-hidden="true"></span>
+
 <span id="recovery-and-reconciliation" data-sixmm-canonical-anchor="recovery-and-reconciliation" aria-hidden="true"></span>
 
-## Відновлення та примирення
+## Відновлення та звірка даних
 
 - Поновити listenKey до закінчення терміну дії та створити новий, якщо продовження не вдасться.
 - Повторне підключення, повторна автентифікація та обробка нового сокета як нову сесію події.
-- Дедуплікація подій перед зміною балансу партнерів або записів замовлень.
-- Якщо події були пропущені, запитуйте [orders](/uk/developer-api/rest-api/order), [positions](/uk/developer-api/rest-api/position) та [account state](/uk/developer-api/rest-api/user-and-account) через REST.
+- Видаліть дублікати подій перед зміною балансів партнерів або записів про ордери.
+- Якщо події могли бути пропущені, запитайте [ордери](/uk/developer-api/rest-api/order), [позиції](/uk/developer-api/rest-api/position) та [стан рахунку](/uk/developer-api/rest-api/user-and-account) через REST.
 - Дотримуйтесь [гайд по з'єднанню та серцебиттю](/uk/developer-api/websocket/connection-subscription-and-heartbeat) для повторної спроби та обробки застійного з'єднання.

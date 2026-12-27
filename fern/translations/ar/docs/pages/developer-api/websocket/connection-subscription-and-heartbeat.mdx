@@ -5,7 +5,7 @@ slug: developer-api/websocket/connection-subscription-and-heartbeat
 canonical-url: https://docs.6mm.com/ar/developer-api/websocket/connection-subscription-and-heartbeat
 ---
 
-استخدم تدفقات WebSocket لبيانات السوق وتحديثات حالة المستخدم الخاصة التي يجب أن تبقى محدثة دون إجراء استطلاعات.
+استخدم تدفقات WebSocket للحصول على بيانات السوق والتحديثات الخاصة بحالة المستخدم أولًا بأول دون الحاجة إلى الاستعلام الدوري.
 
 <span id="connection-url" data-sixmm-canonical-anchor="connection-url" aria-hidden="true"></span>
 
@@ -44,9 +44,11 @@ wss://ws.6mm.com/ws
 { "id": "1772007814667", "op": "unsubscribe", "args": ["market.depth.BTCUSDT"] }
 ```
 
+<span id="تصغير-التطبيق" data-sixmm-anchor-target="application-ping" aria-hidden="true"></span>
+
 <span id="application-ping" data-sixmm-canonical-anchor="application-ping" aria-hidden="true"></span>
 
-## تصغير التطبيق
+## ping على مستوى التطبيق
 
 ```json
 { "id": "1772007814668", "op": "ping", "args": [] }
@@ -56,7 +58,7 @@ wss://ws.6mm.com/ws
 
 ## ظرف الرسالة
 
-الدفع العام يستخدم ظرفا ثابتا:
+تستخدم الرسائل الواردة من القنوات العامة بنية خارجية موحّدة:
 
 ```json
 {
@@ -72,41 +74,45 @@ wss://ws.6mm.com/ws
 ## التوصيات التشغيلية
 
 - إنشاء `id` فريد على جانب العميل لكل طلب اشتراك، إلغاء اشتراك، وطلب ping.
-- اعتبر إعادة الاتصال كجلسة جديدة وأعد الاشتراك في المواضيع المطلوبة.
+- اعتبر كل إعادة اتصال جلسة جديدة وأعد الاشتراك يدويًا في مواضيع بيانات السوق العامة المطلوبة.
 - التحقق من أن `topic` المردود يطابق القناة التي تتوقعها خدمتك.
-- الحفاظ على معالجة الرسائل ذات القدرة الذاتية عندما يتعلق الأمر بأوامر خاصة أو أحداث حساب.
+- عند معالجة أحداث الأوامر أو الحسابات الخاصة، تأكد من أن معالجة الرسالة نفسها عدة مرات تعطي النتيجة نفسها التي تعطيها معالجتها مرة واحدة.
 - تسجيل تغييرات حالة الاتصال، تأكيدات الاشتراك، والانقطاعات غير الطبيعية.
+
+<span id="إعادة-ربط-سير-العمل" data-sixmm-anchor-target="reconnect-workflow" aria-hidden="true"></span>
 
 <span id="reconnect-workflow" data-sixmm-canonical-anchor="reconnect-workflow" aria-hidden="true"></span>
 
-## إعادة ربط سير العمل
+## خطوات إعادة الاتصال
 
 1. أغلق أو تخلص من المقبس السابق وأنشئ اتصالا جديدا.
-2. إعادة التحقق من صحة التدفقات الخاصة باستخدام listenKey أو رمز وصول صالح.
-3. أعد الاشتراك في كل موضوع مطلوب وانتظر التقدير الناجح.
-4. استبدال الولاية المحلية في دفتر الأوامر بصورة جديدة قبل تطبيق تحديثات تدريجية.
-5. التوفيق بين الأوامر المفتوحة والمواقف والتوازنات من خلال REST إذا كان قد فاتت الأحداث الخاصة.
+2. أعد المصادقة على التدفقات الخاصة باستخدام listenKey صالح أو رمز وصول صالح.
+3. أعد الاشتراك يدويًا في جميع مواضيع بيانات السوق العامة المطلوبة وانتظر تأكيد نجاح كل اشتراك.
+4. استبدل الحالة المحلية لدفتر الأوامر بلقطة جديدة قبل تطبيق التحديثات التزايدية.
+5. إذا كان من المحتمل أن تكون بعض الأحداث الخاصة قد فاتتك، فطابق الأوامر المفتوحة والمراكز والأرصدة عبر REST.
 
 استخدم ارتداد أسي محدود مع التذبذب لمحاولات إعادة الاتصال. يجب على العميل الذي يعيد الاتصال بشكل مستمر تنبيه المشغلين بدلا من إعادة المحاولة إلى أجل غير مسمى دون رؤية واضحة.
 
+<span id="نبض-القلب-والروابط-القديمة" data-sixmm-anchor-target="heartbeat-and-stale-connections" aria-hidden="true"></span>
+
 <span id="heartbeat-and-stale-connections" data-sixmm-canonical-anchor="heartbeat-and-stale-connections" aria-hidden="true"></span>
 
-## نبض القلب والروابط القديمة
+## نبض الاتصال والاتصالات غير النشطة
 
-- تتبع أحدث رسالة واردة وتأكيد ناجح للتنبيه.
+- سجّل وقت آخر رسالة واردة ووقت آخر تأكيد ناجح لطلب ping.
 - استخدم فترة نبض القلب وعتبة الخمول المعتمدة لبيئة الإنتاج.
-- عامل الاتصال على أنه قديم عندما يتجاوز الحد المكون، حتى لو كان مقبس TCP لا يزال مفتوحا.
-- لا تعيد استخدام الاشتراكات من مقبس قديم؛ أعد الاشتراك بشكل صريح بعد كل إعادة اتصال.
+- اعتبر الاتصال غير صالح عند تجاوز الحد المضبوط، حتى لو بدا أن مقبس TCP لا يزال مفتوحًا.
+- لا تُعِد استخدام اشتراكات الاتصال السابق. بعد نجاح المصادقة، يفعّل الخادم تلقائيًا اشتراك الاتصال في القناة الخاصة بالمستخدم الحالي. لا يلزم الاشتراك يدويًا في هذه القناة.
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 
 ## وثائق ذات صلة
 
-- [قنوات السوق العامة] (/developer-api/websocket/public-market-channels): المواضيع، استمرارية دفتر الطلبات، التداولات، الشموع، والنشرات.
-- [قناة المستخدم الخاصة] (/developer-api/websocket/private-user-channel): دورة حياة listenKey والأحداث المصادقة.
-- [توصيات التكامل] (/developer-api/integration-recommendations): المحاولات، التقدير، المراقبة، واختبار الإطلاق.
+- [قنوات السوق العامة](/ar/developer-api/websocket/public-market-channels): المواضيع، استمرارية دفتر الطلبات، التداولات، الشموع، والنشرات.
+- [قناة المستخدم الخاصة](/ar/developer-api/websocket/private-user-channel): دورة حياة listenKey والأحداث المصادقة.
+- [توصيات التكامل](/ar/developer-api/integration-recommendations): المحاولات، التقدير، المراقبة، واختبار الإطلاق.
 {/* sixmm-localized-link-repair:start */}
-<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" aria-hidden="true"></span>
+<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" data-sixmm-related-locales="zh-TW ar" data-sixmm-related-fallback="related-documentation" aria-hidden="true"></span>
 
 ## صفحات ذات صلة
 

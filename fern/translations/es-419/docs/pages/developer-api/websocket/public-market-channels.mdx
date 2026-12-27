@@ -1,6 +1,6 @@
 ---
 title: "WebSocket Canales de Datos del Mercado Público"
-description: "Transmite 6MM libros de órdenes, operaciones, candelabros y datos de tickers a través de canales públicos de WebSocket con guía de suscripción y reconexión."
+description: "Recibe libros de órdenes, operaciones, velas y datos de tickers de 6MM a través de canales públicos de WebSocket con una guía de suscripción y reconexión."
 slug: developer-api/websocket/public-market-channels
 canonical-url: https://docs.6mm.com/es-419/developer-api/websocket/public-market-channels
 ---
@@ -25,7 +25,7 @@ Para el ciclo de vida de la conexión, darse de baja, hacer ping y reconectarse,
 
 | Canal                            | Descripción                                                        |
 | ---------------------------------- | ------------------------------------------------------------------ |
-| `market.depth.{symbol}`            | Profundidad del libro de pedidos. Envía primero una instantánea, luego actualizaciones incrementales |
+| `market.depth.{symbol}`            | Profundidad del libro de órdenes. Envía primero una instantánea y luego actualizaciones incrementales |
 | `market.trade.{symbol}`            | Últimas operaciones                                                      |
 | `market.kline.{symbol}.{interval}` | Klines                                                             |
 | `market.ticker.{symbol}`           | Resumen del ticker de un solo símbolo                                       |
@@ -37,10 +37,10 @@ Para el ciclo de vida de la conexión, darse de baja, hacer ping y reconectarse,
 
 | Necesidad de aplicación | Canal |
 | --- | --- |
-| Construye o mantén un libro de pedidos | `market.depth.{symbol}` |
-| Muestra una transmisión de comercio en vivo | `market.trade.{symbol}` |
-| Dibuja un gráfico de candelabros | `market.kline.{symbol}.{interval}` |
-| Resumen del mercado Display one | `market.ticker.{symbol}` |
+| Construye o mantén un libro de órdenes | `market.depth.{symbol}` |
+| Muestra las operaciones en tiempo real | `market.trade.{symbol}` |
+| Dibuja un gráfico de velas | `market.kline.{symbol}.{interval}` |
+| Muestra el resumen de un mercado | `market.ticker.{symbol}` |
 | Mantén una visión general del mercado | `market.tickers` |
 
 <span id="subscription-example" data-sixmm-canonical-anchor="subscription-example" aria-hidden="true"></span>
@@ -66,9 +66,11 @@ Para el ciclo de vida de la conexión, darse de baja, hacer ping y reconectarse,
 
 Usa `topic` para enrutar cada mensaje al manejador correcto y `ts` para observar el momento de entrega. El objeto `data` contiene la carga útil para el canal suscrito.
 
+<span id="manejo-de-la-libreta-de-pedidos" data-sixmm-anchor-target="order-book-handling" aria-hidden="true"></span>
+
 <span id="order-book-handling" data-sixmm-canonical-anchor="order-book-handling" aria-hidden="true"></span>
 
-## Manejo de la libreta de pedidos
+## Manejo del libro de órdenes
 
 El canal de profundidad envía primero una instantánea y luego actualizaciones incrementales. Inicializa el libro local desde la instantánea antes de aplicar las actualizaciones. Después de reconectarte, crea una nueva sesión, suscríbete de nuevo y reconstruye el libro local desde la siguiente instantánea en lugar de continuar desde un estado obsoleto en memoria.
 
@@ -80,7 +82,7 @@ El canal de profundidad envía primero una instantánea y luego actualizaciones 
 - Confirmar los acuses de recibo de suscripción antes de tratar un canal como activo.
 - Suscribirse de nuevo a todos los temas requeridos después de reconectarse.
 - Mantener las lecturas de red separadas del procesamiento lento de bases de datos o UI.
-- Frecuencia de desconexión del monitoreo, retraso en el procesamiento de mensajes y cargas útiles deformadas.
+- Monitorear la frecuencia de las desconexiones, el retraso en el procesamiento de mensajes y las cargas útiles mal formadas.
 - Usar [Canal de Usuario Privado](/es-419/developer-api/websocket/private-user-channel) para actualizaciones autenticadas de cuentas y pedidos.
 
 <span id="related-api-docs" data-sixmm-canonical-anchor="related-api-docs" aria-hidden="true"></span>

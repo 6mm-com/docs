@@ -149,13 +149,13 @@ TransferAllOutResponse resp = client.transferAllOut(
 `amount` nella risposta è l'importo effettivamente trasferito.
 
 
+<span id="ordine-inverso" data-sixmm-anchor-target="reverse-order" aria-hidden="true"></span>
+
 <span id="reverse-order" data-sixmm-canonical-anchor="reverse-order" aria-hidden="true"></span>
 
-## Ordine inverso
+## Ordine di storno
 
-Il reverse viene utilizzato per compensare un ordine di trasferimento andato a buon fine quando il backend
-supporta il flusso inverso. I casi tipici includono eccezioni agli ordini locali dei partner
-o rollback della riconciliazione manuale.
+Se il server supporta lo storno, è possibile stornare un trasferimento andato a buon fine. Può essere necessario, ad esempio, in caso di errore nella gestione locale dell’ordine da parte del partner o se la riconciliazione manuale richiede di annullare gli effetti del trasferimento.
 
 ```java
 import com.sixmm.agent.model.ReverseOrderRequest;
@@ -174,15 +174,14 @@ Campi:
 | Campo | Tipo | Necessario | Descrizione |
 | --- | --- | --- | --- |
 | `origOrderNo` | string | SÌ | Numero dell'ordine di trasferimento originale |
-| `reverseOrderNo` | string | SÌ | Numero di ordine inverso univoco a livello globale |
-| `reverseReason` | string | SÌ | Ragione inversa |
+| `reverseOrderNo` | string | SÌ | Numero dell’ordine di storno, univoco a livello globale |
+| `reverseReason` | string | SÌ | Motivo dello storno |
 
 Note:
 
-- L'inversione non è una normale operazione di annullamento.
-- Anche gli ordini inversi devono essere idempotenti in base al numero dell'ordine.
-- Dopo che un ordine originale è stato annullato, webhook può spingere l'ordine originale
-`REVERSED` stato finale.
+- Lo storno di un trasferimento non è un normale annullamento.
+- Anche gli ordini di storno devono essere elaborati in modo idempotente in base al numero dell’ordine.
+- Dopo lo storno, il Webhook può notificare che l’ordine originale ha raggiunto lo stato finale `REVERSED`.
 
 
 <span id="query-order" data-sixmm-canonical-anchor="query-order" aria-hidden="true"></span>

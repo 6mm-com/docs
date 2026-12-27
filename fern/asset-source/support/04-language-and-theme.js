@@ -6,7 +6,7 @@ function routeForWidgetLanguage(lang) {
 }
 
 function currentSegment() {
-  return host.firstPathSegment(window.location.pathname);
+  return host.firstPathSegment(host.restoringPath || window.location.pathname);
 }
 
 function currentDocsLocale() {
@@ -38,19 +38,24 @@ function callWidget(method, value) {
 function createWidgetSync(update) {
   var timer = null;
   var retryForce = false;
-  return function sync(retries, force) {
-    force = force || retryForce;
+  function cancel() {
     if (timer !== null) window.clearTimeout(timer);
     timer = null;
     retryForce = false;
-    if (!update(force) && retries > 0) {
+  }
+  function sync(retries, force) {
+    force = force || retryForce;
+    cancel();
+    if (!update(force) && !sdkFailed && retries > 0) {
       retryForce = force;
       timer = window.setTimeout(function () {
         timer = null;
         sync(retries - 1, force);
       }, 100);
     }
-  };
+  }
+  sync.cancel = cancel;
+  return sync;
 }
 
 var syncWidgetLanguageFromHost = createWidgetSync(function (force) {
@@ -63,8 +68,8 @@ var syncWidgetLanguageFromHost = createWidgetSync(function (force) {
 
 var syncWidgetThemeFromHost = createWidgetSync(function (force) {
   var theme = currentTheme();
-  var fromWidget = pendingWidgetTheme === theme;
-  pendingWidgetTheme = null;
+  var fromWidget = pendingWidgetTheme && pendingWidgetTheme.theme === theme;
+  if (fromWidget) pendingWidgetTheme = null;
   if (!fromWidget && (force || theme !== lastTheme) && !callWidget('setTheme', theme)) return false;
   lastTheme = theme;
   return true;
@@ -113,19 +118,21 @@ function onWidgetLanguageChange(event) {
   switchHostLanguage(language);
 }
 
-function onWidgetThemeChange(event) {
+async function onWidgetThemeChange(event) {
   var theme = event && event.detail ? event.detail.theme : '';
   if (theme !== 'light' && theme !== 'dark') return;
-  pendingWidgetTheme = theme;
-
-  if (typeof window.__sixmmNavigateDocsTheme === 'function') {
-    Promise.resolve(window.__sixmmNavigateDocsTheme(theme)).then(function (success) {
-      if (pendingWidgetTheme === theme) {
-        pendingWidgetTheme = null;
-        if (success) lastTheme = theme;
-      }
-    });
-  } else {
-    pendingWidgetTheme = null;
+  var request = { theme: theme };
+  pendingWidgetTheme = request;
+  var success = false;
+  try {
+    if (typeof window.__sixmmNavigateDocsTheme === 'function') {
+      success = await window.__sixmmNavigateDocsTheme(theme);
+    }
+  } catch (_) {
+    // A failing host must not suppress the next user-initiated change.
   }
+  // Earlier requests may have selected the same theme before a reversal.
+  if (pendingWidgetTheme !== request) return;
+  pendingWidgetTheme = null;
+  if (success) lastTheme = theme;
 }

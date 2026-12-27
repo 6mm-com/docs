@@ -16,7 +16,7 @@ Wszystkie cztery typy zdarzeń wykorzystują jedno wywołanie zwrotne sprzedawcy
 | Chodnikowiec | Opis |
 | --- | --- |
 | `X-Agent-Timestamp` | Znacznik czasu Uniksa w sekundach. |
-| `X-Agent-Nonce` | Chwilowo. |
+| `X-Agent-Nonce` | Losowy ciąg znaków (nonce). |
 | `X-Agent-Signature` | HMAC-SHA256 podpis szesnastkowy. |
 
 ```text
@@ -37,7 +37,7 @@ Użyj sekretu sprzedawcy API, aby obliczyć HMAC-SHA256 podpis szesnastkowy `tim
 
 Najpierw zweryfikuj podpis, a następnie sprawdź okno czasowe (zalecane ± 300 sekund), sprzedawcę i środowisko. Następnie wyodrębnij tożsamość idempotencji i niezawodnie obsłuż powiadomienie. Zachowaj nieznane wartości zdarzeń do celów diagnozy; nigdy nie interpretuj ich jako sukcesu funduszy. Pomocnik weryfikacji nie przeprowadza kontroli okien czasowych, własności ani trwałej deduplikacji.
 
-Zwróć HTTP 2xx po zakończeniu przetwarzania lub potwierdzeniu identycznego duplikatu; w przypadku niepowodzenia zwróć wartość inną niż 2xx. Nadawca ostrzeżenia ma 5-sekundowy limit czasu HTTP i maksymalnie 8 prób. Ponowne próby zatrzymują zamrożone ciało; zmienia się tylko znacznik czasu i wartość jednorazowa podpisu. Odpowiadaj niezwłocznie po rzetelnej akceptacji; długotrwała praca biznesowa może wykorzystywać własne, stałe zadania sprzedawcy.
+Zwróć HTTP 2xx po zakończeniu przetwarzania lub potwierdzeniu, że powiadomienie jest duplikatem o identycznej treści. W razie niepowodzenia zwróć kod spoza zakresu 2xx. Nadawca ostrzeżenia stosuje limit czasu HTTP wynoszący 5 sekund i podejmuje najwyżej 8 prób. Przy ponownych próbach treść żądania pozostaje taka sama. Zmieniają się wyłącznie znacznik czasu podpisu i wartość nonce. Odpowiedz niezwłocznie po zapewnieniu niezawodnego odbioru powiadomienia. Sprzedawca może realizować czasochłonne operacje asynchronicznie za pomocą własnych trwale zapisanych zadań.
 
 Powiadomienia sprzedawcy nie zależą od statusu online użytkownika. Wypychanie użytkowników platformy odbywa się wyłącznie w trybie online, bez konieczności odtwarzania w trybie offline; faza pierwsza nie ma skrzynki odbiorczej powiadomień.
 
@@ -49,8 +49,8 @@ Wezwania zwrotne środków i ostrzeżenia o likwidacji wykorzystują **tylko kod
 
 | Odpowiedź sprzedawcy | Zachowanie platformy |
 | --- | --- |
-| HTTP 200–299, w tym 200, 202 i 204 | Dostawa powiodła się; automatyczne ponowne wysyłanie zostaje zatrzymane po utrwaleniu się stanu powodzenia. |
-| Ostateczna odpowiedź inna niż 2xx, w tym 400, 401, 403, 409, 429, 500 i 503 | Dostawa nie powiodła się, a ponowne próby są zgodne z istniejącą polityką wycofywania; po limicie prób jest oznaczony `DEAD`. 4xx nie potwierdza automatycznie powiadomienia. |
+| HTTP 200–299, w tym 200, 202 i 204 | Dostawa powiodła się; automatyczne ponowne wysyłanie zostaje zatrzymane po trwałym zapisaniu stanu powodzenia. |
+| Ostateczna odpowiedź inna niż 2xx, w tym 400, 401, 403, 409, 429, 500 i 503 | Dostarczenie powiadomienia nie powiodło się. Kolejne próby są podejmowane zgodnie z obowiązującymi zasadami ustalania odstępów między próbami. Po osiągnięciu limitu prób powiadomienie otrzymuje status `DEAD`. Odpowiedź 4xx nie oznacza automatycznego potwierdzenia odbioru. |
 | Błąd połączenia lub przekroczono limit czasu odpowiedzi bez użytecznej odpowiedzi | Wynik jest niepotwierdzony i ponowiona próba zgodnie z zasadami dotyczącymi niepowodzeń. |
 
 Treść odpowiedzi może być pusta, tekstowa lub JSON. Przykładowe pola `result` mają charakter informacyjny dla sprzedawcy, a nie wymagania protokołu. `202 Accepted` zatrzymuje także ponowne próby platformy, więc zwróć je dopiero po niezawodnym zapisaniu powiadomienia w trwałej kolejce zadań sprzedawcy, a nie tylko po uruchomieniu zadania asynchronicznego w pamięci.
@@ -124,7 +124,7 @@ Jeśli struktura lub globalna procedura obsługi wyjątków otacza niepowodzenia
 
 Zalecana kolejność: zweryfikuj podpis i sprawdź czas/sprzedawcę/środowisko → wyodrębnij tożsamość idempotencji → przetwórz dane biznesowe i pomyślne zapisy deduplikacji w transakcji lub niezawodnie zapisz oczekujące zadanie → zwróć 200/204 po pomyślnym zatwierdzeniu. Nie zwracaj 2xx ani nie oznaczaj powiadomienia przetworzonego przed pomyślnym zapisem do bazy danych.
 
-Zduplikowana dostawa może nadal wystąpić po pomyślnym przetworzeniu przez sprzedawcę: odpowiedź może zostać utracona lub platforma może otrzymać wiadomość 2xx, ale wiadomość nie zostanie zachowana `SUCCESS`. HTTP wywołania zwrotne nie gwarantują jednorazowej dostawy. Utrzymuj deduplikację w obrębie sprzedawcy i zakresu `environment`. Fundusze wykorzystują `orderType:orderId:targetStatus`; ostrzeżenia używają `liquidation.warning:notificationId`. W przypadku identycznego, już przetworzonego ciała, zwróć 2xx bez uznania środków lub ponownego wystawienia przypomnienia. Dla tej samej tożsamości z innym ciałem zarejestruj konflikt i zwróć inny niż 2xx; nie nadpisuj oryginalnego zapisu.
+Nawet po pomyślnym przetworzeniu powiadomienia przez sprzedawcę może ono zostać dostarczone ponownie. Odpowiedź może zaginąć lub platforma może otrzymać 2xx, ale nie zdołać trwale zapisać statusu `SUCCESS`. Wywołania zwrotne HTTP nie gwarantują jednokrotnego dostarczenia. Trwale zapisuj dane do wykrywania duplikatów osobno dla każdego sprzedawcy i środowiska `environment`. Dla operacji na środkach używaj klucza `orderType:orderId:targetStatus`, a dla ostrzeżeń klucza `liquidation.warning:notificationId`. Jeśli treść powiadomienia jest identyczna z już przetworzoną, zwróć 2xx bez ponownego księgowania środków ani wysyłania kolejnego przypomnienia. Jeśli ten sam klucz ma inną treść, zarejestruj konflikt i zwróć kod spoza zakresu 2xx. Nie nadpisuj pierwotnego rekordu.
 
 Sukces potwierdzenia oznacza, że ​​sprzedawca otrzymał/przetworzył powiadomienie, a nie, że operacja środków powiodła się. Po zarejestrowaniu prawidłowego powiadomienia o środkach za pomocą `targetStatus=FAILED` zwróć również 2xx; niepowodzenie zamówienia nie jest powodem do odmowy potwierdzenia zgłoszenia.
 

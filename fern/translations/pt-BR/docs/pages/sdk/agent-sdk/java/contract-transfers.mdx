@@ -149,13 +149,13 @@ TransferAllOutResponse resp = client.transferAllOut(
 `amount` na resposta é o valor real transferido.
 
 
+<span id="ordem-inversa" data-sixmm-anchor-target="reverse-order" aria-hidden="true"></span>
+
 <span id="reverse-order" data-sixmm-canonical-anchor="reverse-order" aria-hidden="true"></span>
 
-## Ordem inversa
+## Ordem de reversão
 
-O reverso é usado para compensar uma ordem de transferência bem-sucedida quando o back-end
-suporta o fluxo reverso. Os casos típicos incluem exceções de pedidos locais de parceiros
-ou reversão de reconciliação manual.
+Se o servidor oferecer suporte à reversão, você poderá reverter uma transferência concluída com sucesso. Isso pode ser necessário se ocorrer um erro no processamento da ordem no sistema do parceiro ou se a conciliação manual exigir a reversão da transferência.
 
 ```java
 import com.sixmm.agent.model.ReverseOrderRequest;
@@ -174,15 +174,14 @@ Campos:
 | Campo | Tipo | Obrigatório | Descrição |
 | --- | --- | --- | --- |
 | `origOrderNo` | string | Sim | Número da ordem de transferência original |
-| `reverseOrderNo` | string | Sim | Número de ordem reversa globalmente exclusivo |
-| `reverseReason` | string | Sim | Razão reversa |
+| `reverseOrderNo` | string | Sim | Número da ordem de reversão, único em todo o sistema |
+| `reverseReason` | string | Sim | Motivo da reversão |
 
 Notas:
 
 - A reversão não é uma operação normal de cancelamento.
-- As ordens reversas também devem ser idempotentes por número de ordem.
-- Depois que um pedido original for revertido, webhook poderá empurrar o pedido original
-`REVERSED` estado final.
+- As ordens de reversão também devem ser processadas de forma idempotente por número de ordem.
+- Após a reversão, o Webhook pode informar que a ordem original atingiu o status final `REVERSED`.
 
 
 <span id="query-order" data-sixmm-canonical-anchor="query-order" aria-hidden="true"></span>

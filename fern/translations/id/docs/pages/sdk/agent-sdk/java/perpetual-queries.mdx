@@ -50,16 +50,16 @@ Kueri pesanan harus melewati `orderCategory=NORMAL` atau `CONDITIONAL`. Gunakan 
 
 | Pertanyaan | Filter bisnis yang tersedia |
 | --- | --- |
-| Pesanan saat ini | `orderCategory`, `symbol` |
-| tatanan sejarah | `orderCategory`, `symbol`, `startTime`, `endTime`, `orderId`, `conditionId`, `clientOrderId`, `side`, `status` |
-| membuat kesepakatan | `symbol`, `startTime`, `endTime`, `orderId` |
+| Order saat ini | `orderCategory`, `symbol` |
+| Riwayat order | `orderCategory`, `symbol`, `startTime`, `endTime`, `orderId`, `conditionId`, `clientOrderId`, `side`, `status` |
+| Eksekusi order | `symbol`, `startTime`, `endTime`, `orderId` |
 | Posisi saat ini | `symbol` |
-| Posisi bersejarah | `symbol`, `startTime`, `endTime`, `positionSide` |
-| Perubahan kontrak | `startTime`, `endTime`, `assetType`, `changeType` |
+| Riwayat posisi | `symbol`, `startTime`, `endTime`, `positionSide` |
+| Perubahan saldo akun kontrak | `startTime`, `endTime`, `assetType`, `changeType` |
 
 Waktu kueri historis adalah Unix **milidetik**, dan intervalnya adalah `[startTime, endTime)`; waktu permintaan tanda tangan adalah `timestamp` adalah Unix **detik**. Disarankan untuk memperbaiki jangka waktu UTC dan kueri dalam segmen; gunakan UTC untuk rekonsiliasi harian. Status dan jenis menggunakan enumerasi kontrak platform dan tidak diterjemahkan ke dalam string bahasa Mandarin sendiri.
 
-`limit` Defaultnya adalah 500, rentangnya adalah 1~1000; ukuran halaman tidak menjamin bahwa nomor yang sama akan dikembalikan setiap saat. Keenam antarmuka saat ini berbagi kuota kueri sebanyak 2 kali per detik dan 4 burst per pedagang, dan batas konkurensi maksimum untuk setiap pedagang dalam instans adalah 2. Sisi pedagang menggunakan antrean terpadu, dan disarankan untuk memulai dengan paging berurutan dan jendela riwayat yang lebih kecil.
+Nilai bawaan `limit` adalah 500, dengan rentang 1 hingga 1000. Jumlah data yang dikembalikan dapat berbeda di setiap halaman. Keenam endpoint berbagi kuota 2 permintaan per detik per pedagang, dengan lonjakan hingga 4 permintaan. Setiap instans mengizinkan maksimal 2 kueri bersamaan per pedagang. Gunakan satu antrean bersama untuk setiap pedagang. Mulailah dengan mengambil halaman riwayat secara berurutan untuk rentang waktu yang pendek.
 
 <span id="java-query-examples" data-sixmm-canonical-anchor="java-query-examples" aria-hidden="true"></span>
 
@@ -76,7 +76,7 @@ current.limit = 100;
 PerpetualResponse currentPage = client.listCurrentPerpetualOrders(current);
 ```
 
-Kueri perubahan kontrak dalam satu jam terakhir dan proses kursor. Contoh berikut tidak mencoba ulang secara otomatis; ketika aplikasi sebenarnya mengalami batasan saat ini atau kegagalan sementara, ikuti panduan terkait yang tertaut untuk memulihkan halaman yang sama.
+Contoh ini menggunakan kursor untuk membaca mutasi akun kontrak perpetual selama satu jam terakhir per halaman. Tidak ada percobaan ulang otomatis. Jika frekuensi permintaan dibatasi atau terjadi gangguan sementara, minta kembali halaman yang sama sesuai petunjuk di bawah. Metode yang memuat kode ini harus menangkap `InterruptedException` dari `Thread.sleep` atau mendeklarasikan `throws InterruptedException`.
 
 ```java
 PerpetualLedgerRequest ledger = new PerpetualLedgerRequest();
@@ -107,7 +107,7 @@ while (true) {
 
 ### Struktur pengembalian dan aturan penyimpanan
 
-Melihat [Respon umum dan penomoran halaman](#common-response-and-pagination) untuk bidang bersama. Bidang sumber daya didokumentasikan dalam [Pesanan](/id/sdk/agent-sdk/java/perpetual-orders), [Perdagangan terisi](/id/sdk/agent-sdk/java/perpetual-trades), [Posisi](/id/sdk/agent-sdk/java/perpetual-positions) Dan [Buku besar kontrak](/id/sdk/agent-sdk/java/perpetual-ledger).
+Melihat [Respon umum dan penomoran halaman](#common-response-and-pagination) untuk bidang bersama. Bidang sumber daya didokumentasikan dalam [Order](/id/sdk/agent-sdk/java/perpetual-orders), [Eksekusi order](/id/sdk/agent-sdk/java/perpetual-trades), [Posisi](/id/sdk/agent-sdk/java/perpetual-positions) Dan [Buku besar kontrak](/id/sdk/agent-sdk/java/perpetual-ledger).
 
 Keenam antarmuka secara seragam mengembalikan `PerpetualResponse`:
 
@@ -133,7 +133,7 @@ Kursor adalah posisi halaman kueri, bukan langganan tambahan yang dapat diandalk
 
 ### Kesalahan dan pemulihan
 
-HTTP sukses bukan berarti sukses dalam bisnis, anda harus mencentang `code`. Java SDK akan memunculkan kesalahan bisnis sebagai `AgentApiException`.
+Periksa `code` meskipun permintaan HTTP berhasil. Jika API mengembalikan kode operasi selain nol, Java SDK melempar `AgentApiException`. Jika daftar `platformUserIds` kosong, SDK melempar `AgentSdkException` sebelum mengirim permintaan sehingga tidak ada kode kesalahan dari server.
 
 | Kode bisnis | Arti yang khas | Penanganan |
 | --- | --- | --- |
@@ -143,9 +143,9 @@ HTTP sukses bukan berarti sukses dalam bisnis, anda harus mencentang `code`. Jav
 | `6001` | Kesalahan tanda tangan | Periksa bidang kunci, serialisasi array, dan tanda tangan |
 | `6009` | Metode akses pedagang atau cakupan akses tidak diperbolehkan | Periksa izin pedagang dan kepemilikan pemain |
 | `6904` | Layanan tidak tersedia untuk sementara, konkurensi, atau perlindungan sumber daya kueri | Mengurangi konkurensi dan mengecilkan jendela; hubungi dukungan jika kesalahan terus berlanjut |
-| `6905` | Kuota bersama untuk enam jenis kueri telah habis | Mundur, lalu coba lagi halaman asli yang gagal |
+| `6905` | Kuota bersama untuk enam jenis kueri telah habis | Tunggu sejenak, lalu minta kembali halaman yang gagal dimuat |
 
-`cursor` dan semua kondisi filter dari halaman asli yang gagal akan dipertahankan setelah pembatasan saat ini, batas waktu, atau kegagalan sementara; setiap kali SDK dipanggil kembali, `timestamp`, `nonce`, `sign` baru akan dihasilkan. Anda tidak bisa langsung melompat ke halaman berikutnya, dan Anda tidak bisa menganggap kegagalan sebagai hasil kosong. SDK tidak bertanggung jawab untuk mencoba ulang transaksi dana secara otomatis.
+Jika frekuensi permintaan dibatasi, waktu tunggu habis, atau terjadi gangguan sementara, minta kembali halaman yang gagal dengan `cursor` dan semua filter yang sama. Setiap pemanggilan SDK menghasilkan nilai baru untuk `timestamp`, `nonce`, dan `sign`. Jangan langsung beralih ke halaman berikutnya atau menganggap kegagalan sebagai hasil kosong. SDK tidak otomatis mencoba ulang transaksi dana.
 
 
 <span id="common-response-and-pagination" data-sixmm-canonical-anchor="common-response-and-pagination" aria-hidden="true"></span>
@@ -172,11 +172,11 @@ Struktur masing-masing `data.items[]`:
 
 | Sumber daya kueri | `entityType` | `entityId` Korespondensi |
 | --- | --- | --- |
-| Pesanan biasa | `ORDER` | `data.orderId` |
-| perintah bersyarat | `CONDITION_ORDER` | `data.conditionId` |
-| Detail pengisian perdagangan | `TRADE_FILL` | `data.fillId`, bukan tradeId |
+| Order biasa | `ORDER` | `data.orderId` |
+| Order bersyarat | `CONDITION_ORDER` | `data.conditionId` |
+| Eksekusi order | `TRADE_FILL` | `data.fillId`, bukan tradeId |
 | Posisi saat ini/historis | `POSITION` | `data.positionId` |
-| Catatan buku besar kontrak | `ACCOUNT_LEDGER` | Identifikasi detail perubahan akun tunggal, ** bukan data.ledgerId** |
+| Catatan buku besar kontrak | `ACCOUNT_LEDGER` | ID satu rincian entri buku besar. **Jangan gunakan `data.ledgerId` sebagai pengganti ID ini.** |
 
 `ledgerId` yang sama dapat memisahkan beberapa detail seperti biaya penanganan, keuntungan dan kerugian, dll.; menekan ledgerId untuk menghapus duplikat akan menyebabkan hilangnya data. ID dari sumber yang berbeda tidak dapat dicampur. Lihat panduan terkait yang tertaut dari Panduan Akses untuk aturan paging dan penyimpanan bidang.
 
@@ -208,14 +208,14 @@ Struktur masing-masing `data.items[]`:
 
 Ejaan CANCELED untuk tatanan biasa berbeda dengan CANCELLED untuk tatanan bersyarat; memicu order bersyarat tidak berarti order biasa yang dihasilkan telah terpenuhi. Jangan menggunakan kembali kumpulan tabel terjemahan status yang sama untuk semua sumber daya.
 
-Urutan bersyarat marginMode mengembalikan CROSS / ISOLATED; pesanan dan posisi biasa historis saat ini menghasilkan "1" / "2", yang masing-masing merupakan margin silang/terisolasi. marginMode saat ini tidak tersedia untuk pesanan biasa. Pedagang dapat melakukan normalisasi berdasarkan sumber daya di lapisan tampilan mereka sendiri, dan nilai aslinya masih perlu disimpan.
+Nilai marginMode untuk order bersyarat adalah CROSS atau ISOLATED. Riwayat order biasa, posisi saat ini, dan riwayat posisi mengembalikan "1" (margin silang) atau "2" (margin terisolasi). Order biasa saat ini tidak menyertakan marginMode. Mitra dapat menyeragamkan tampilan berdasarkan jenis sumber daya dan wajib menyimpan nilai asli.
 
 
 <span id="fields-declared-in-the-model-but-not-provided-in-this-query" data-sixmm-canonical-anchor="fields-declared-in-the-model-but-not-provided-in-this-query" aria-hidden="true"></span>
 
 ## Bidang yang dideklarasikan dalam model tetapi tidak disediakan dalam kueri ini
 
-Generic RecordData / Java Model PerpetualData juga mendeklarasikan kolom berikut, namun logika baca produksi enam kategori saat ini tidak mengisinya. **Tidak boleh dicantumkan sebagai data bisnis yang tersedia, dan default bidang juga tidak boleh diganti dengan hasil nyata. **
+Model umum RecordData dan model PerpetualData di Java juga mendeklarasikan kolom berikut. Saat ini keenam kueri di lingkungan produksi tidak mengisi kolom tersebut. **Jangan cantumkan kolom ini sebagai data bisnis yang tersedia atau gunakan nilai bawaannya untuk menggantikan hasil aktual.**
 
 | Bidang | Tipe model | batas saat ini |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 ---
 title: "Utente e Account"
-description: "Utilizza 6MM endpoint utente e account per recuperare profili, saldi, stato dell'account, permessi e informazioni sugli account collegati al partner."
+description: "Consulta gli endpoint REST di 6MM per profili, saldi, movimenti del conto, volume di trading, PnL e gestione di listenKey e coppie preferite."
 slug: developer-api/rest-api/user-and-account
 canonical-url: https://docs.6mm.com/it/developer-api/rest-api/user-and-account
 ---
@@ -26,9 +26,11 @@ Campi di risposta:
 | `userInfo.lastLoginAt` | int64  | Ultimo tempo di accesso  |
 | `userInfo.lastLoginIp` | string | Ultimo accesso IP    |
 
+<span id="risorse-utente" data-sixmm-anchor-target="user-assets" aria-hidden="true"></span>
+
 <span id="user-assets" data-sixmm-canonical-anchor="user-assets" aria-hidden="true"></span>
 
-## Risorse utente
+## Asset dell’utente
 
 ```http
 GET /v1/private/user/asset
@@ -40,7 +42,7 @@ Campi di risposta:
 | ------------------------- | ------ | ------------------------------- |
 | `userAsset.userId`        | string | ID utente esterno                |
 | `userAsset.assetType`     | string | Tipo di asset                      |
-| `userAsset.walletBalance` | string | Bilanciamento portafoglio                  |
+| `userAsset.walletBalance` | string | Saldo del portafoglio                  |
 | `userAsset.frozenMargin`  | string | Margine congelato da ordini in sospeso |
 | `userAsset.usedMargin`    | string | Margine utilizzato dalle posizioni        |
 
@@ -60,23 +62,35 @@ Crea una chiave di autenticazione per flussi privati WebSocket .
 
 ```http
 PUT /v1/private/user/listen-key
+Content-Type: application/json
+```
+
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
 Estende listenKey validità.
 
-<span data-sixmm-canonical-anchor="close-listenkey" aria-hidden="true"></span>
+<span id="close-listenkey" data-sixmm-canonical-anchor="close-listenkey" aria-hidden="true"></span>
 
-## Close listenKey
+## Chiudere listenKey
 
 ```http
 DELETE /v1/private/user/listen-key
+Content-Type: application/json
+```
+
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
 Chiude il listenKeyspecificato.
 
+<span id="registro-delle-modifiche-degli-account" data-sixmm-anchor-target="account-change-logs" aria-hidden="true"></span>
+
 <span id="account-change-logs" data-sixmm-canonical-anchor="account-change-logs" aria-hidden="true"></span>
 
-## Registro delle modifiche degli account
+## Movimenti del conto
 
 ```http
 GET /v1/private/user/account-change-log?assetType=USDT&page=1&pageSize=20
@@ -87,9 +101,9 @@ Parametri della richiesta:
 | Parametro    | Tipo   | Richiesto | Descrizione                  |
 | ------------ | ------ | -------- | ---------------------------- |
 | `assetType`  | string | No       | Tipo di asset, come `USDT`   |
-| `changeType` | string | No       | Cambio di tipo                  |
+| `changeType` | string | No       | Tipo di variazione del conto                  |
 | `startTime`  | int64  | No       | Orario di inizio                   |
-| `endTime`    | int64  | No       | Fine dei tempi                     |
+| `endTime`    | int64  | No       | Orario di fine                     |
 | `page`       | int32  | No       | Numero di pagina, `1` predefinito     |
 | `pageSize`   | int32  | No       | Elementi per pagina, `20` predefinita |
 
@@ -103,8 +117,8 @@ Campi di risposta:
 | `list[].walletBalanceAfter`  | string | Saldo del portafoglio dopo il cambio  |
 | `list[].frozenBalanceBefore` | string | Saldo congelato prima del cambiamento |
 | `list[].frozenBalanceAfter`  | string | Saldo congelato dopo il cambio  |
-| `list[].changeType`          | string | Cambio di tipo                  |
-| `list[].referenceId`         | string | ID aziendale correlato          |
+| `list[].changeType`          | string | Tipo di variazione del conto                  |
+| `list[].referenceId`         | string | ID dell’operazione correlata          |
 | `list[].createdAt`           | int64  | Tempo di creazione                |
 | `total`                      | int64  | Conteggio totale                  |
 
@@ -123,9 +137,11 @@ Campi di risposta:
 | `volume30d`   | string | Volume cumulativo di trading negli ultimi 30 giorni |
 | `feeTotal30d` | string | Tariffe cumulative negli ultimi 30 giorni           |
 
+<span id="storia-del-bilanciamento" data-sixmm-anchor-target="balance-history" aria-hidden="true"></span>
+
 <span id="balance-history" data-sixmm-canonical-anchor="balance-history" aria-hidden="true"></span>
 
-## Storia del bilanciamento
+## Storico del saldo
 
 ```http
 GET /v1/private/user/balance-history?period=1D&limit=30
@@ -143,12 +159,14 @@ Campi di risposta:
 | Campo             | Tipo   | Descrizione                 |
 | ----------------- | ------ | --------------------------- |
 | `items[].date`    | string | Data di aggregazione            |
-| `items[].balance` | string | Bilanciamento portafoglio              |
+| `items[].balance` | string | Saldo del portafoglio              |
 | `items[].pnl`     | string | PnL realizzato per il periodo |
+
+<span id="panoramica-del-settore" data-sixmm-anchor-target="trade-overview" aria-hidden="true"></span>
 
 <span id="trade-overview" data-sixmm-canonical-anchor="trade-overview" aria-hidden="true"></span>
 
-## Panoramica del settore
+## Panoramica delle operazioni
 
 ```http
 GET /v1/private/user/trade-overview?type=1M
@@ -168,10 +186,10 @@ Campi di risposta:
 | `todayVolume`        | string | Volume di contratti di oggi                                      |
 | `totalVolume`        | string | Volume cumulativo di contratti                                   |
 | `totalPnl`           | string | PnL realizzato cumulativo                                              |
-| `maxDrawdown30d`     | string | Importo massimo di ritiro negli ultimi 30 giorni                        |
-| `maxDrawdown30dRate` | string | Tasso massimo di riduzione degli ultimi 30 giorni, decimale da `0` a `1` |
-| `transferIn`         | string | Fondi trasferiti cumulativi                                      |
-| `transferOut`        | string | Fondi trasferiti cumulativi                                     |
+| `maxDrawdown30d`     | string | Importo del drawdown massimo negli ultimi 30 giorni                        |
+| `maxDrawdown30dRate` | string | Tasso di drawdown massimo negli ultimi 30 giorni, espresso come numero decimale da `0` a `1` |
+| `transferIn`         | string | Importo cumulativo dei trasferimenti in entrata                                      |
+| `transferOut`        | string | Importo cumulativo dei trasferimenti in uscita                                     |
 | `items[]`            | array  | Dati sulle tendenze degli asset                                                     |
 
 <span id="asset-overview-summary" data-sixmm-canonical-anchor="asset-overview-summary" aria-hidden="true"></span>
@@ -182,7 +200,7 @@ Campi di risposta:
 GET /v1/private/user/asset/overview/summary
 ```
 
-I campi di risposta sono gli stessi dei campi di riepilogo della panoramica commerciale, escludendo `items[]`.
+I campi di risposta sono gli stessi dei campi di riepilogo della sezione «Panoramica delle operazioni», escludendo `items[]`.
 
 <span id="asset-overview-trend" data-sixmm-canonical-anchor="asset-overview-trend" aria-hidden="true"></span>
 
@@ -203,7 +221,7 @@ Campi di risposta:
 | Campo                  | Tipo   | Descrizione                     |
 | ---------------------- | ------ | ------------------------------- |
 | `items[].snapshotTime` | int64  | Tempo di istantanea                   |
-| `items[].balance`      | string | Saldo del conto corrente         |
+| `items[].balance`      | string | Saldo attuale del conto         |
 | `items[].pnl`          | string | PnL per il periodo attuale      |
 | `items[].pnlRate`      | string | Tasso PnL per il periodo corrente |
 | `items[].totalPnl`     | string | PnL cumulativo                  |

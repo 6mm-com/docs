@@ -9,9 +9,11 @@ canonical-url: https://docs.6mm.com/ar/developer-api/rest-api/position
 >
 > نقاط نهاية المراكز تتطلب إذن تداول.
 
+<span id="الرافعة-المهمة" data-sixmm-anchor-target="set-leverage" aria-hidden="true"></span>
+
 <span id="set-leverage" data-sixmm-canonical-anchor="set-leverage" aria-hidden="true"></span>
 
-## الرافعة المهمة
+## ضبط الرافعة المالية
 
 ```http
 POST /v1/private/position/leverage
@@ -29,7 +31,7 @@ Content-Type: application/json
 
 حقول الاستجابة:
 
-| الميدان       | النوع   | الوصف |
+| الحقل       | النوع   | الوصف |
 | ----------- | ------ | ----------- |
 | `symbol`    | string | الرمز      |
 | `leverage`  | int32  | الرافعة المالية    |
@@ -53,7 +55,7 @@ Content-Type: application/json
 }
 ```
 
-`marginMode`: `1` متقاطع، `2` معزول.
+`marginMode`: `1` هامش متقاطع، `2` هامش معزول.
 
 <span id="position-settings" data-sixmm-canonical-anchor="position-settings" aria-hidden="true"></span>
 
@@ -65,15 +67,17 @@ GET /v1/private/position/settings?symbol=BTCUSDT
 
 حقول الاستجابة:
 
-| الميدان        | النوع   | الوصف             |
+| الحقل        | النوع   | الوصف             |
 | ------------ | ------ | ----------------------- |
 | `symbol`     | string | الرمز                  |
-| `marginMode` | int32  | `1` التقاطع `2` معزول |
+| `marginMode` | int32  | `1` هامش متقاطع، `2` هامش معزول |
 | `leverage`   | int32  | الرافعة المالية                |
+
+<span id="المناصب-الحالية" data-sixmm-anchor-target="current-positions" aria-hidden="true"></span>
 
 <span id="current-positions" data-sixmm-canonical-anchor="current-positions" aria-hidden="true"></span>
 
-## المناصب الحالية
+## المراكز الحالية
 
 ```http
 GET /v1/private/position/positions?symbol=BTCUSDT
@@ -87,7 +91,7 @@ GET /v1/private/position/positions?symbol=BTCUSDT
 
 حقول الاستجابة:
 
-| الميدان                         | النوع   | الوصف                |
+| الحقل                         | النوع   | الوصف                |
 | ----------------------------- | ------ | -------------------------- |
 | `positions[].symbol`          | string | الرمز                     |
 | `positions[].marginMode`      | string | وضع الهامش                |
@@ -98,11 +102,11 @@ GET /v1/private/position/positions?symbol=BTCUSDT
 | `positions[].breakEvenPrice`  | string | سعر التعادل           |
 | `positions[].liqPrice`        | string | سعر التصفية          |
 | `positions[].marginRatio`     | string | نسبة الهامش               |
-| `positions[].unrealizedPnl`   | string | PnL غير المنفذ             |
+| `positions[].unrealizedPnl`   | string | PnL غير المحقق             |
 | `positions[].roe`             | string | العائد على حقوق الملكية           |
 | `positions[].nextFundingFee`  | string | رسوم التمويل المقدرة القادمة |
 | `positions[].fundingFeeAccum` | string | رسوم التمويل المتراكمة    |
-| `positions[].tpPrice`         | string | سعر الربح          |
+| `positions[].tpPrice`         | string | سعر جني الأرباح          |
 | `positions[].slPrice`         | string | سعر وقف الخسارة            |
 
 <span id="position-history" data-sixmm-canonical-anchor="position-history" aria-hidden="true"></span>
@@ -120,13 +124,13 @@ GET /v1/private/position/history?symbol=BTCUSDT&page=1&pageSize=20
 | `symbol`    | string | لا       | الرمز                       |
 | `side`      | string | لا       | `long` / `short`             |
 | `startTime` | int64  | لا       | وقت البدء                   |
-| `endTime`   | int64  | لا       | نهاية الزمن                     |
+| `endTime`   | int64  | لا       | وقت الانتهاء                     |
 | `page`      | int64  | لا       | رقم الصفحة، `1` الافتراضي     |
 | `pageSize`  | int64  | لا       | العناصر في كل صفحة، `20` الافتراضي |
 
 حقول الاستجابة:
 
-| الميدان                    | النوع   | الوصف               |
+| الحقل                    | النوع   | الوصف               |
 | ------------------------ | ------ | ------------------------- |
 | `list[].symbol`          | string | الرمز                    |
 | `list[].positionSide`    | string | جانب المركز             |
@@ -137,7 +141,7 @@ GET /v1/private/position/history?symbol=BTCUSDT&page=1&pageSize=20
 | `list[].pnl`             | string | PnL المحقق              |
 | `list[].roe`             | string | العائد على حقوق الملكية          |
 | `list[].marginMode`      | string | وضع الهامش               |
-| `list[].triggerMode`     | int32  | وضع الزناد المغلق        |
+| `list[].triggerMode`     | int32  | وضع تفعيل إغلاق المركز        |
 | `list[].fundingFeeAccum` | string | رسوم التمويل المتراكمة   |
 | `list[].openedAt`        | int64  | وقت الفتح                 |
 | `list[].closedAt`        | int64  | وقت الإغلاق                |
@@ -147,12 +151,12 @@ GET /v1/private/position/history?symbol=BTCUSDT&page=1&pageSize=20
 
 ## وثائق ذات صلة
 
-- [قواعد الهامش] (/trading/margin-rules)
-- [ميكانيكيات الرافعة] (/trading/leverage-mechanics)
+- [قواعد الهامش](/ar/trading/margin-rules)
+- [ميكانيكيات الرافعة](/ar/trading/leverage-mechanics)
 - [المخاطر والتصفية](/ar/trading/risk-and-liquidations)
-- [قناة المستخدمين الخاصة] (/developer-api/websocket/private-user-channel)
+- [قناة المستخدمين الخاصة](/ar/developer-api/websocket/private-user-channel)
 {/* sixmm-localized-link-repair:start */}
-<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" aria-hidden="true"></span>
+<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" data-sixmm-related-locales="zh-TW pt-BR es-ES ar" data-sixmm-related-fallback="related-documentation" aria-hidden="true"></span>
 
 ## صفحات ذات صلة
 

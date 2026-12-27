@@ -20,6 +20,7 @@ var pendingWidgetTheme = null;
 var retainedWidgetNodes = [];
 var retainedModalStyles = null;
 var supportFrame = null;
+var supportFrameWindow = null;
 var supportStatus = null;
 var supportMessage = null;
 var supportRetry = null;

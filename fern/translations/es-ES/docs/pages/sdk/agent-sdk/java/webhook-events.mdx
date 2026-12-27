@@ -15,7 +15,7 @@ Los cuatro tipos de eventos utilizan la devolución de llamada única configurad
 
 | `event` | Significado | `targetStatus` / clave de deduplicación |
 | --- | --- | --- |
-| `transfer.completed` | Transferir el estado del terminal, incluida una actualización de la orden original después de la reversión; no necesariamente exitoso | `SUCCESS` / `FAILED` / `REVERSED`; `orderType:orderId:targetStatus` |
+| `transfer.completed` | Estado final de la transferencia, incluida la actualización de la orden original tras la reversión. No implica necesariamente que la transferencia haya tenido éxito | `SUCCESS` / `FAILED` / `REVERSED`; `orderType:orderId:targetStatus` |
 | `reverse.completed` | Estado terminal de la orden de reversión | `SUCCESS` / `FAILED`; `orderType:orderId:targetStatus` |
 | `transfer.dead` | El estado final de la orden de fondos permanece sin confirmar después de los reintentos y necesita una conciliación manual; no es un fallo confirmado | `DEAD`; `orderType:orderId:targetStatus` |
 | `liquidation.warning` | Advertencia de riesgo de liquidación, sin campos de estado terminal de orden | `liquidation.warning:notificationId` |
@@ -24,7 +24,7 @@ El evento de advertencia del comerciante es `liquidation.warning`; el usuario We
 
 Notificaciones comerciales históricas utilizadas `LIQUIDATION_WARNING`. Las cargas útiles congeladas conservan su cuerpo original en los reintentos, por lo que los receptores deben reconocer ambos nombres. Si los registros comerciales existentes utilizan un prefijo de clave de advertencia en mayúscula, conserve la clave original o verifique ambas claves durante la migración para evitar procesar la notificación nuevamente.
 
-**El `WebhookVerifier.idempotencyKey` actual solo extrae `orderType:orderId:targetStatus` para eventos de fondos y devuelve una cadena vacía para cargas útiles de advertencia.** No se lanzó ningún nuevo artefacto SDK que contenga métodos auxiliares de advertencia con esta actualización de la documentación. Continúe usando el método `verify` existente para verificar el cuerpo de advertencia sin formato. Después de las comprobaciones de firma y propiedad, el código comercial del comerciante debe reconocer ambos nombres de eventos, validar que `notificationId` es una cadena de números enteros decimales positivos y construir `liquidation.warning:<notificationId>`. Nunca utilice una clave de deduplicación vacía ni solicite advertencias para contener campos de orden de fondos.
+**El `WebhookVerifier.idempotencyKey` actual solo extrae `orderType:orderId:targetStatus` para eventos de fondos y devuelve una cadena vacía para cargas útiles de advertencia.** No se lanzó ningún nuevo artefacto SDK que contenga métodos auxiliares de advertencia con esta actualización de la documentación. Continúe usando el método `verify` existente para verificar el cuerpo de advertencia sin formato. Después de las comprobaciones de firma y propiedad, el código comercial del comerciante debe reconocer ambos nombres de eventos, validar que `notificationId` es una cadena que representa un entero positivo en base decimal y construir `liquidation.warning:<notificationId>`. Nunca utilice una clave de deduplicación vacía ni exija que las alertas incluyan campos de órdenes de fondos.
 
 Persista la deduplicación dentro del alcance del comerciante y `environment` y comprométala atómicamente con el procesamiento comercial. Las notificaciones `FIRST` / `UPGRADE` / `REMINDER` con diferentes valores `notificationId` son ​​independientes; no los descartes agrupándolos por usuario, episodio o `eventType`. Una clave vacía significa que no se pudo extraer una identidad válida. El SDK solo devuelve una clave auxiliar; no conserva registros ni realiza procesamiento comercial. Registrar la misma identidad con un organismo diferente como conflicto; no sobrescriba el cuerpo procesado.
 
@@ -34,16 +34,16 @@ Persista la deduplicación dentro del alcance del comerciante y `environment` y 
 
 | Campo | Tipo / descripción |
 | --- | --- |
-| `notificationId` | Cadena de números enteros decimales positivos; ID de notificación único. No lo convierta a un número de punto flotante. |
+| `notificationId` | Cadena que representa un entero positivo en base decimal; ID de notificación único. No lo convierta a un número de punto flotante. |
 | `eventType` | `FIRST`: primera advertencia en el episodio actual; `UPGRADE`: riesgo normal elevado a riesgo alto en este episodio; `REMINDER`: otro recordatorio del riesgo continuo. |
 | `severity` | `NORMAL` / `HIGH`. `FIRST` puede que ya sea `HIGH`; `UPGRADE` es `HIGH`; `REMINDER` puede ser `NORMAL` o `HIGH`. |
 | `occurredAt` | JSON número; Unix milisegundos cuando se activó la advertencia, no cuando llegó la entrega HTTP. |
 | `object` | `type=CROSS`: cuenta de margen cruzado, con cadenas vacías para `symbol`, `side` y `positionId`. `ISOLATED`: posición de margen aislado, que lleva el contrato, el lado y la ID de posición correspondientes. |
 | `episode` | Cadena; episodio de alerta actual. `FIRST` no significa la primera advertencia del usuario. |
-| `stateVersion` / `configVersion` | Instrumentos de cuerda; Estado ascendente/versión de configuración. No descarte de forma independiente las notificaciones basadas en estos campos. |
+| `stateVersion` / `configVersion` | Cadenas de caracteres; Estado ascendente/versión de configuración. No descarte de forma independiente las notificaciones basadas en estos campos. |
 | `riskRatio` / `minLargePositionValue` / `liquidationHighRiskThreshold` | Cadenas decimales para el índice de riesgo, el umbral de advertencia normal y el umbral de alto riesgo. Preservar la precisión; upstream calcula las reglas de umbral. |
 | `environment` | `PRODUCTION` / `SIMULATED`; aislar por el entorno de fondos configurado, no por el nombre del servidor. |
-| `agentId` / `agentCode` / `agentUserId` | Instrumentos de cuerda; ID de agente, código de agente e ID de usuario del lado comercial. |
+| `agentId` / `agentCode` / `agentUserId` | Cadenas de caracteres; ID de agente, código de agente e ID de usuario del lado comercial. |
 | `platformUserId` | Cadena; ID de usuario de la plataforma pública que coincide con el resultado del enlace, no el `user_id` interno del servicio. |
 
 ```json

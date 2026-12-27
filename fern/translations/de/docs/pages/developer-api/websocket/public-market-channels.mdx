@@ -25,7 +25,7 @@ Für den Verbindungslebenszyklus, Abmelden, Ping und Wiederverbinden siehe [Verb
 
 | Kanal                            | Beschreibung                                                        |
 | ---------------------------------- | ------------------------------------------------------------------ |
-| `market.depth.{symbol}`            | Bestelle Buchtiefe. Es wird zuerst ein Snapshot gesendet, dann inkrementelle Updates |
+| `market.depth.{symbol}`            | Orderbuchtiefe. Zuerst wird ein Snapshot gesendet, danach folgen inkrementelle Updates |
 | `market.trade.{symbol}`            | Neueste Trades                                                      |
 | `market.kline.{symbol}.{interval}` | Klines                                                             |
 | `market.ticker.{symbol}`           | Einzelsymbol-Ticker-Zusammenfassung                                       |
@@ -37,7 +37,7 @@ Für den Verbindungslebenszyklus, Abmelden, Ping und Wiederverbinden siehe [Verb
 
 | Anwendungsbedarf | Kanal |
 | --- | --- |
-| Aufbau oder Pflege eines Bestellbuchs | `market.depth.{symbol}` |
+| Ein Orderbuch aufbauen oder pflegen | `market.depth.{symbol}` |
 | Zeigen Sie einen Live-Handelsfeed an | `market.trade.{symbol}` |
 | Zeichne ein Kerzendiagramm | `market.kline.{symbol}.{interval}` |
 | Zeigen Sie eine Marktübersicht | `market.ticker.{symbol}` |
@@ -70,15 +70,15 @@ Verwenden Sie `topic` , um jede Nachricht an den richtigen Behandler zu leiten, 
 
 ## Handhabung des Auftragsbuchs
 
-Der Tiefenkanal sendet zuerst einen Snapshot und dann inkrementelle Updates. Initialisiere das lokale Buch aus dem Snapshot, bevor du Updates anwechsle. Nach der Wiederverbindung erstelle eine neue Sitzung, abonniere erneut und baue das lokale Buch aus dem nächsten Snapshot neu auf, anstatt aus dem veralteten In-Memory-Zustand fortzufahren.
+Der Tiefenkanal sendet zuerst einen Snapshot und dann inkrementelle Updates. Initialisieren Sie das lokale Orderbuch mit dem Snapshot, bevor Sie Updates anwenden. Erstellen Sie nach einer erneuten Verbindung eine neue Sitzung, abonnieren Sie den Kanal erneut und bauen Sie das lokale Orderbuch mit dem nächsten Snapshot neu auf. Verwenden Sie den veralteten Zustand im Arbeitsspeicher nicht weiter.
 
 <span id="production-recommendations" data-sixmm-canonical-anchor="production-recommendations" aria-hidden="true"></span>
 
 ## Produktionsempfehlungen
 
 - Generiere für jede Abonnier-, Abmelde- und Ping-Anfrage eine eindeutige `id` .
-- Bestätigen Sie die Abonnementbestätigungen, bevor ein Kanal als aktiv behandelt wird.
-- Nach der erneuten Verbindung zu jedem erforderlichen Thema erneut abonnieren.
+- Betrachten Sie einen Kanal erst dann als aktiv, wenn die Abonnementbestätigung eingegangen ist.
+- Nach dem erneuten Verbindungsaufbau alle erforderlichen Themen erneut abonnieren.
 - Halte Netzwerklesungen getrennt von langsameren Datenbank- oder UI-Verarbeitungen.
 - Überwachung der Trennfrequenz, Nachrichtenverzögerungen und fehlgeformter Nutzlasten.
 - Verwenden Sie [Private User Channel](/de/developer-api/websocket/private-user-channel) für authentifizierte Konto- und Bestell-Updates.

@@ -1,15 +1,17 @@
 ---
 title: "Trading Widget 認証"
-subtitle: "新しい組み込み取引 SSO 統合にはパートナー トークンを使用します。"
+subtitle: "新しい組み込み取引 SSO 統合にはpartner-tokenを使用します。"
 slug: sdk/trading-widget/authentication
 canonical-url: https://docs.6mm.com/ja/sdk/trading-widget/authentication
 ---
 
+<span id="推奨モード-パートナートークン" data-sixmm-anchor-target="recommended-mode-partner-token" aria-hidden="true"></span>
+
 <span id="recommended-mode-partner-token" data-sixmm-canonical-anchor="recommended-mode-partner-token" aria-hidden="true"></span>
 
-## 推奨モード: パートナートークン
+## 推奨モード: partner-token
 
-Partner-token は、URL に短いトークンを入れることを回避し、apiSecret をパートナー バックエンドに保持します。
+partner-token は、URL に短いトークンを入れることを回避し、apiSecret をパートナー バックエンドに保持します。
 
 ```js
 const widget = TradingWidget.create('#trading-widget', {
@@ -48,11 +50,11 @@ const widget = TradingWidget.create('#trading-widget', {
 ## バックエンドフロー
 
 ```text
-1. Partner frontend receives auth_request from the iframe.
-2. SDK calls tokenProvider.
-3. Partner frontend calls its own backend.
-4. Partner backend validates the partner session.
-5. Partner backend calls 6MM Agent API or Java SDK createEmbedToken.
+1. SDK calls tokenProvider. On initial load, this can precede auth_request.
+2. Partner frontend calls its own backend.
+3. Partner backend validates the partner session.
+4. Partner backend calls 6MM Agent API or Java SDK createEmbedToken.
+5. SDK waits for both auth_request from the iframe and the tokenProvider result.
 6. SDK sends embedToken to the iframe through postMessage.
 7. iframe exchanges embedToken for a 6MM access token.
 8. iframe continues initialization and emits ready.
@@ -62,11 +64,11 @@ const widget = TradingWidget.create('#trading-widget', {
 
 ## tokenProvider 契約
 
-| 分野 | 方向 | 説明 |
+| フィールド | 方向 | 説明 |
 | --- | --- | --- |
 | channelId | SDK -> パートナー バックエンド | 一意のウィジェット セッション ID。バックエンドはそれを createEmbedToken に渡す必要があります。 |
-| シンボル | SDK -> パートナー バックエンド | 現在または最初の取引シンボルが統合コンテキストとして渡されます。これは、トークン取引ペアの許可制限ではありません。 |
-| 理由 | SDK -> パートナー バックエンド | SDK が初期ロードやリフレッシュなどのトークンを要求する理由。 |
+| symbol | SDK -> パートナー バックエンド | 現在または最初の取引シンボルが統合コンテキストとして渡されます。これは、トークン取引ペアの許可制限ではありません。 |
+| reason | SDK -> パートナー バックエンド | SDK が初期ロードやリフレッシュなどのトークンを要求する理由。 |
 | embedToken | パートナー バックエンド -> SDK | Agent SDK またはエージェント API によって作成された有効期間の短いトークン。 |
 | expireAt | パートナー バックエンド -> SDK | 6MM によって返されたトークンの有効期限のタイムスタンプ。 |
 
@@ -81,11 +83,13 @@ const widget = TradingWidget.create('#trading-widget', {
 | channelId の不一致 | リクエストを拒否し、ウィジェット インスタンスを再作成します。 |
 | ユーザーは取引を許可されていません | パートナー制御のエラーを返し、埋め込みトークンを作成しません。 |
 
+<span id="互換モード-エージェント-sso" data-sixmm-anchor-target="compatibility-mode-agent-sso" aria-hidden="true"></span>
+
 <span id="compatibility-mode-agent-sso" data-sixmm-canonical-anchor="compatibility-mode-agent-sso" aria-hidden="true"></span>
 
-## 互換モード: エージェント SSO
+## 互換モード: agent-sso
 
-Agent-sso は古い /agent-entry チケット フローを保持します。新しい統合にはパートナー トークンを優先します。
+agent-sso は従来の /agent-entry チケットフローを維持します。新しい統合には partner-token を推奨します。
 
 ```js
 const widget = TradingWidget.create('#trading-widget', {
@@ -112,6 +116,6 @@ const widget = TradingWidget.create('#trading-widget', {
 
 秒ページの場合は、ウィジェットで構成された `page` および `tradingMode` と同じ `partner-token` 認証を使用します。個別の予測トークンはありません。すべての tokenProvider 呼び出しでは、バックエンドから新しいワンタイム トークンを取得する必要があります。
 
-`embedToken`、`expireAt` を Unix 秒単位で返し、元の `channelId` をトップレベル オブジェクトとして返します。 Agent SDK トークン応答には `channelId` が含まれていません。バックエンドは現在のウィジェット チャネルをエコーし​​ます。エンドポイントが応答を `data` でラップしている場合は、tokenProvider から戻る前にラップを解除してください。
+`embedToken`、`expireAt`（Unix 時間、秒単位）、元の `channelId` を含むトップレベルのオブジェクトを返します。 Agent SDK トークン応答には `channelId` が含まれていません。バックエンドは現在のウィジェット チャネルをエコーします。エンドポイントが応答を `data` でラップしている場合は、tokenProvider から戻る前にラップを解除してください。
 
 [完全な秒単位の統合](/ja/sdk/agent-sdk/java/seconds-trading) · [資金環境ガイド](/ja/sdk/agent-sdk/java/environments)

@@ -1,5 +1,6 @@
-import { fernRoot, manifestPath, translationPath, readDocsConfig } from "./documentation-config.mjs";
-import { mkdir, readFile, stat } from "node:fs/promises";
+import { fernRoot, manifestPath, translationPath, readDocsConfig, readPageTextSync } from "./documentation-config.mjs";
+import { readFileSync, statSync } from "node:fs";
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import {
@@ -12,11 +13,11 @@ import {
   parseLocaleSelection,
 } from "./locale-config.mjs";
 import { polishMachineTranslation } from "./polish-core-translations.mjs";
+import { retainLegacyAliases } from "./heading-anchors.mjs";
 import { protectText, extractDocumentRecords } from "./translation-text.mjs";
 import { readOptionalText } from "./read-optional-text.mjs";
 import { writeGeneratedFile } from "./write-generated-file.mjs";
-import { orderedBatches } from "./ordered-batches.mjs";
-import { activeDocumentationPages, assertSourcePagesListed } from "./documentation-pages.mjs";
+import { activeDocumentationPages, assertSourcePagesListed, navigationOverlayError } from "./documentation-pages.mjs";
 
 const args = new Set(process.argv.slice(2));
 const supportedFlags = new Set(["--force", "--labels-only", "--refresh-manifest", "--refresh-navigation"]);
@@ -45,7 +46,12 @@ if (refreshManifestOnly && (force || labelsOnly)) {
 // Every locale in this run uses the same source text; no cache survives the run.
 const sourceDocuments = new Map();
 function readSource(relativePagePath) {
-  return readFile(path.join(fernRoot, relativePagePath), "utf8");
+  const cached = sourceDocuments.get(relativePagePath);
+  if (cached !== undefined) return cached;
+  const source = readPageTextSync(path.join(fernRoot, relativePagePath));
+  if (!source.trim()) throw new Error(`Empty translation source: ${relativePagePath}`);
+  sourceDocuments.set(relativePagePath, source);
+  return source;
 }
 
 function yamlQuote(value) {
@@ -120,6 +126,14 @@ function placeholderSignature(text) {
   return text.match(/\[\[\[ph\d+\]\]\]/g)?.sort().join("|") ?? "";
 }
 
+// A provider can preserve every placeholder but discard the surrounding sentence.
+// A single connector such as "or" can legitimately become punctuation.
+function droppedProse(input, output) {
+  if (!input.includes("[[[ph")) return false;
+  const prose = text => text.replace(/\[\[\[ph\d+\]\]\]/g, " ");
+  return !/\p{L}/u.test(prose(output)) && /[a-z]+[^a-z]+[a-z]+/i.test(prose(input));
+}
+
 async function getEdgeToken() {
   if (edgeToken) return edgeToken;
   const response = await fetchTranslation("https://edge.microsoft.com/translate/auth", {}, "Translation authorization");
@@ -180,8 +194,8 @@ async function requestEdgeTranslations(texts, sourceLanguage, targetLanguage, at
       const normalized = translated.includes("<span class=")
         ? translated.replace(/<span class=["']notranslate["']>(ph\d+)<\/span>/g, "[[[$1]]]")
         : translated;
-      if (placeholderSignature(texts[index]) !== placeholderSignature(normalized)) {
-        throw new Error("Translation service lost or introduced a placeholder");
+      if (placeholderSignature(texts[index]) !== placeholderSignature(normalized) || droppedProse(texts[index], normalized)) {
+        throw new Error("Translation service dropped prose or changed a placeholder");
       }
       return normalized;
     });
@@ -252,7 +266,7 @@ async function requestTranslations(texts, sourceLanguage, targetLanguage, attemp
         ? text.replace(/(?:\[\s*)+p\s*h\s*((?:\d\s*)+)(?:\s*\])+/gi, (_, digits) => `[[[ph${digits.replace(/\s/g, "")}]]]`)
         : text;
       const expected = placeholderSignature(texts[index]);
-      if (expected !== placeholderSignature(normalized)) {
+      if (expected !== placeholderSignature(normalized) || droppedProse(texts[index], normalized)) {
         // Splitting plain text would recurse with the same input forever.
         // Let the existing retry budget handle a fabricated placeholder.
         if (!expected) throw new Error("Translation service introduced an unexpected placeholder");
@@ -347,7 +361,7 @@ function regionalize(value, locale) {
 const preparedDocuments = new Map();
 function prepareDocument(content, relativePagePath) {
   if (preparedDocuments.has(relativePagePath)) return preparedDocuments.get(relativePagePath);
-  const document = extractDocumentRecords(content);
+  const document = extractDocumentRecords(content, relativePagePath);
   if (relativePagePath.startsWith("docs/pages/prediction/")) {
     for (const record of document.records) {
       record.text = { Custom: "Custom Prediction", Grid: "Prediction Grid", "Up/Down": "Up/Down Prediction" }[record.text] ?? record.text;
@@ -466,29 +480,28 @@ async function loadManifest() {
   return text === null ? { version: generatorVersion, locales: {} } : JSON.parse(text);
 }
 
-async function saveTextFile(destination, content) {
-  if (await readOptionalText(destination) !== content) await writeGeneratedFile(destination, content);
+async function saveTextFile(destination, content, { keepBookmarks = false } = {}) {
+  const previous = await readOptionalText(destination);
+  if (keepBookmarks) content = retainLegacyAliases(previous, content, destination);
+  if (previous !== content) await writeGeneratedFile(destination, content);
 }
 
 async function saveManifest(manifest) {
   await saveTextFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
-async function hasTranslationOutput(outputPath) {
+function hasTranslationOutput(outputPath) {
   try {
-    if (!(await stat(outputPath)).isFile()) {
+    const entry = statSync(outputPath);
+    if (!entry.isFile()) {
       throw new Error(`Translation output is not a file: ${outputPath}`);
     }
-    return true;
+    return entry.size > 0;
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
     return false;
   }
 }
-
-const config = await readDocsConfig();
-const navigationHash = createNavigationHasher(config);
-const activePages = activeDocumentationPages(config);
 
 const manifest = await loadManifest();
 if (!isRecord(manifest)) throw new Error("Invalid translation manifest: root must be an object");
@@ -507,24 +520,19 @@ Object.keys(manifest.locales).forEach((locale) => {
   }
 });
 
+// Invalid caches cannot be refreshed or used, so validate before loading YAML.
+const config = await readDocsConfig();
+const navigationHash = createNavigationHasher(config);
+const activePages = activeDocumentationPages(config);
+
 // Accept reviewed label edits independently of article translations. Validate
 // every selected overlay first so a missing label cannot advance the cache.
 if (refreshNavigation) {
   for (const locale of selectedLocales) {
     const overlay = await readDocsConfig(translationPath(locale.code));
-    const valid = Object.keys(config.tabs).every(key => overlay.tabs?.[key]?.["display-name"]?.trim()) &&
-      config.navigation.length === overlay.navigation?.length &&
-      config.navigation.every(({ tab, layout }, i) => {
-        const item = overlay.navigation[i];
-        return item?.tab === tab && item.layout?.length === layout.length &&
-          layout.every(({ contents }, j) => {
-            const section = item.layout[j];
-            return section?.section?.trim() && section.contents?.length === contents.length &&
-              section.contents.every(entry => entry.page?.trim());
-          });
-      });
-    if (!valid || !manifest.locales[locale.code]) {
-      throw new Error("Incomplete navigation or missing locale manifest: " + locale.code);
+    const issue = navigationOverlayError(config, overlay);
+    if (issue || !manifest.locales[locale.code]) {
+      throw new Error(`Incomplete navigation or missing locale manifest: ${locale.code}${issue ? " - " + issue : ""}`);
     }
     manifest.locales[locale.code].navigationHash = navigationHash(locale);
   }
@@ -536,9 +544,7 @@ if (refreshNavigation) {
 // Load the source snapshot before requesting translations or replacing files.
 // Later page generation reuses these reads through the per-run source cache.
 if (!labelsOnly && !refreshManifestOnly && selectedLocales.length) {
-  for await (const [page, source] of orderedBatches(activePages, readSource)) {
-    sourceDocuments.set(page, source);
-  }
+  for (const page of activePages) readSource(page);
 }
 if (!labelsOnly && selectedLocales.length) await assertSourcePagesListed(fernRoot, activePages);
 
@@ -547,31 +553,29 @@ console.log(`Generating ${activePages.length} active pages for ${selectedLocales
 for (const locale of selectedLocales) {
   const localeRoot = translationPath(locale.code);
   const localeManifest = (manifest.locales[locale.code] ??= { pages: {} });
-  await mkdir(localeRoot, { recursive: true });
 
   if (refreshManifestOnly) {
     localeManifest.pages = {};
-    for await (const [relativePagePath, hash] of orderedBatches(activePages, async relativePagePath => {
-      const source = sourceDocuments.get(relativePagePath) ?? await readSource(relativePagePath);
-      sourceDocuments.set(relativePagePath, source);
-      await readFile(path.join(localeRoot, relativePagePath), "utf8");
-      return translationPageHash(locale, source);
-    })) {
-      localeManifest.pages[relativePagePath] = hash;
+    // The CLI checks small files in page order. Stop at the first read
+    // failure without scheduling more work or retaining a batch of outputs.
+    for (const relativePagePath of activePages) {
+      const source = readSource(relativePagePath);
+      const output = readFileSync(path.join(localeRoot, relativePagePath), "utf8");
+      if (!output.trim()) throw new Error(`Empty translation output: ${locale.code} / ${relativePagePath}`);
+      localeManifest.pages[relativePagePath] = translationPageHash(locale, source);
     }
     localeManifest.manifestRefreshedAt = new Date().toISOString();
     localeManifest.label = locale.label;
-    await saveManifest(manifest);
-    console.log(`[${locale.code}] ${locale.label}: manifest refreshed`);
     continue;
   }
 
+  await mkdir(localeRoot, { recursive: true });
   const navigationPath = path.join(localeRoot, "docs.yml");
   const currentNavigationHash = navigationHash(locale);
   // Reuse the existing overlay, including edits made after generation. A
   // missing output must be rebuilt even when its input hash still matches.
   const reuseNavigation = !force && !labelsOnly &&
-    localeManifest.navigationHash === currentNavigationHash && await hasTranslationOutput(navigationPath);
+    localeManifest.navigationHash === currentNavigationHash && hasTranslationOutput(navigationPath);
   if (!reuseNavigation) {
     const labels = await translatedLabelMap(locale);
     await saveTextFile(navigationPath, renderNavigationOverlay(config, labels));
@@ -585,22 +589,16 @@ for (const locale of selectedLocales) {
   let generatedCount = 0;
   let skippedCount = 0;
   const preparedDirectories = new Set();
-  // Only preflight reads run concurrently. Keep requests, writes and errors in page order.
-  async function checkPage(page) {
-    const outputPath = path.join(localeRoot, page);
-    const source = sourceDocuments.get(page);
+  // Avoid scheduling thousands of asynchronous stat calls on cache hits.
+  // Check files in page order so earlier repairs survive a later error.
+  for (const relativePagePath of activePages) {
+    const outputPath = path.join(localeRoot, relativePagePath);
+    const source = sourceDocuments.get(relativePagePath);
     const sourceHash = translationPageHash(locale, source);
-    if (!force && localeManifest.pages[page] === sourceHash && await hasTranslationOutput(outputPath)) {
-      return null;
-    }
-    return { outputPath, source, sourceHash };
-  }
-  for await (const [relativePagePath, pending] of orderedBatches(activePages, checkPage)) {
-    if (!pending) {
+    if (!force && localeManifest.pages[relativePagePath] === sourceHash && hasTranslationOutput(outputPath)) {
       skippedCount += 1;
       continue;
     }
-    const { outputPath, source, sourceHash } = pending;
     const translated = await translateDocument(
       source,
       locale,
@@ -611,7 +609,7 @@ for (const locale of selectedLocales) {
       await mkdir(outputDirectory, { recursive: true });
       preparedDirectories.add(outputDirectory);
     }
-    await saveTextFile(outputPath, translated);
+    await saveTextFile(outputPath, translated, { keepBookmarks: true });
     localeManifest.pages[relativePagePath] = sourceHash;
     generatedCount += 1;
   }
@@ -628,4 +626,12 @@ for (const locale of selectedLocales) {
   );
 }
 
+// A manual refresh has no generated pages to checkpoint. Record all selected
+// locales together only after every source and reviewed output is readable.
+if (refreshManifestOnly) {
+  await saveManifest(manifest);
+  for (const locale of selectedLocales) {
+    console.log(`[${locale.code}] ${locale.label}: manifest refreshed`);
+  }
+}
 console.log("Translation generation complete.");

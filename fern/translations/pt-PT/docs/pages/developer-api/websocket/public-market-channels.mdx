@@ -1,11 +1,11 @@
 ---
 title: "WebSocket Canais Públicos de Dados de Mercado"
-description: "Transmita 6MM livros de ordens, operações, castiçais e dados de tickers através de canais públicos de WebSocket com orientação de subscrição e religação."
+description: "Receba livros de ordens, transações, velas e dados de tickers da 6MM através de canais públicos de WebSocket com orientações sobre subscrição e religação."
 slug: developer-api/websocket/public-market-channels
 canonical-url: https://docs.6mm.com/pt-PT/developer-api/websocket/public-market-channels
 ---
 
-Use canais de mercado público quando uma aplicação necessita de preços atualizados continuamente, transações, castiçais ou profundidade no livro de ordens, sem consultar repetidamente REST endpoints. Estes fluxos podem suportar ecrãs de negociação, visualizações de preços, alertas e monitorização do mercado.
+Use canais de mercado público quando uma aplicação necessita de preços atualizados continuamente, transações, velas ou profundidade no livro de ordens, sem consultar repetidamente os endpoints REST. Estes fluxos podem suportar ecrãs de negociação, visualizações de preços, alertas e monitorização do mercado.
 
 <span id="connection-url" data-sixmm-canonical-anchor="connection-url" aria-hidden="true"></span>
 
@@ -25,7 +25,7 @@ Para o ciclo de vida da ligação, cancele a subscrição, faça ping e comporta
 
 | Canal                            | Descrição                                                        |
 | ---------------------------------- | ------------------------------------------------------------------ |
-| `market.depth.{symbol}`            | Profundidade do livro de encomendas. Envia primeiro um snapshot, depois atualizações incrementais |
+| `market.depth.{symbol}`            | Profundidade do livro de ordens. Envia primeiro um snapshot, depois atualizações incrementais |
 | `market.trade.{symbol}`            | Últimas transações                                                      |
 | `market.kline.{symbol}.{interval}` | Klines                                                             |
 | `market.ticker.{symbol}`           | Resumo do ticker de símbolo único                                       |
@@ -37,10 +37,10 @@ Para o ciclo de vida da ligação, cancele a subscrição, faça ping e comporta
 
 | Necessidade de aplicação | Canal |
 | --- | --- |
-| Construa ou mantenha um livro de encomendas | `market.depth.{symbol}` |
-| Mostrar uma transmissão de trocas em direto | `market.trade.{symbol}` |
-| Desenha um gráfico de castiçais | `market.kline.{symbol}.{interval}` |
-| Resumo do mercado Display one | `market.ticker.{symbol}` |
+| Construir ou manter um livro de ordens | `market.depth.{symbol}` |
+| Mostrar as transações em tempo real | `market.trade.{symbol}` |
+| Desenhar um gráfico de velas | `market.kline.{symbol}.{interval}` |
+| Mostrar o resumo de um mercado | `market.ticker.{symbol}` |
 | Mantenha uma visão geral do mercado | `market.tickers` |
 
 <span id="subscription-example" data-sixmm-canonical-anchor="subscription-example" aria-hidden="true"></span>
@@ -66,9 +66,11 @@ Para o ciclo de vida da ligação, cancele a subscrição, faça ping e comporta
 
 Use `topic` para encaminhar cada mensagem para o manipulador correto e `ts` para observar o momento de entrega. O objeto `data` contém a carga útil para o canal subscrito.
 
+<span id="gestão-do-livro-de-encomendas" data-sixmm-anchor-target="order-book-handling" aria-hidden="true"></span>
+
 <span id="order-book-handling" data-sixmm-canonical-anchor="order-book-handling" aria-hidden="true"></span>
 
-## Gestão do livro de encomendas
+## Gestão do livro de ordens
 
 O canal de profundidade envia primeiro um snapshot e depois atualizações incrementais. Inicialize o livro local a partir do snapshot antes de aplicar as atualizações. Depois de se reconectar, crie uma nova sessão, subscreva novamente e reconstrua o livro local a partir do próximo snapshot em vez de continuar a partir do estado obsoleto na memória.
 
@@ -77,10 +79,10 @@ O canal de profundidade envia primeiro um snapshot e depois atualizações incre
 ## Recomendações de produção
 
 - Gerar um `id` único para cada pedido de subscrição, cancelamento e ping.
-- Confirmar confirmações de subscrição antes de tratar um canal como ativo.
+- Verificar se foi recebida a confirmação da subscrição antes de considerar o canal ativo.
 - Voltar a subscrever todos os tópicos necessários após a reconexão.
 - Manter as leituras de rede separadas do processamento mais lento da base de dados ou interface de utilizador.
-- Frequência de desconexão do monitor, atraso no processamento de mensagens e cargas úteis deformadas.
+- Monitorizar a frequência das desconexões, o atraso no processamento de mensagens e os dados recebidos com formato inválido.
 - Utilizar [Canal de Utilizador Privado](/pt-PT/developer-api/websocket/private-user-channel) para atualizações autenticadas de contas e encomendas.
 
 <span id="related-api-docs" data-sixmm-canonical-anchor="related-api-docs" aria-hidden="true"></span>

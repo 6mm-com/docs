@@ -1,6 +1,6 @@
 ---
 title: "Marktdaten"
-description: "Verwenden Sie nicht authentifizierte 6MM Marktdaten REST Endpunkte, um Symbole, Ticker, Auftragsbücher, Trades und andere öffentliche Handelsinformationen abzurufen."
+description: "Rufen Sie über die öffentliche REST-API von 6MM die Einstellungen für Handelspaare und Finanzierungsraten, aktuelle und historische Raten und Kerzen (Klines) ab."
 slug: developer-api/rest-api/market-data
 canonical-url: https://docs.6mm.com/de/developer-api/rest-api/market-data
 ---
@@ -21,16 +21,16 @@ Häufige Antwortfelder:
 | -------------------------- | ------ | ----------------------------- |
 | `list[].symbol`            | string | Symbol                        |
 | `list[].baseAsset`         | string | Basisvermögen                    |
-| `list[].quoteAsset`        | string | Angebotsvermögen                   |
+| `list[].quoteAsset`        | string | Notierungswährung                   |
 | `list[].minQuantity`       | string | Mindestbestellmenge        |
 | `list[].minNotional`       | string | Minimaler Nominalwert        |
 | `list[].tickSize`          | string | Preis-Tick-Größe               |
 | `list[].stepSize`          | string | Schrittweite der Menge            |
 | `list[].pricePrecision`    | int64  | Preisgenauigkeit               |
 | `list[].maxLimitOrderQty`  | string | Maximale Limitbestellungsmenge  |
-| `list[].maxMarketOrderQty` | string | Maximale Auftragsmenge auf dem Markt |
+| `list[].maxMarketOrderQty` | string | Maximale Menge pro Market-Order |
 | `list[].maxOpenOrders`     | int64  | Maximale offene Bestellungen pro Nutzer  |
-| `list[].defaultLeverage`   | int64  | Zahlungsverschuldung              |
+| `list[].defaultLeverage`   | int64  | Standardhebel              |
 | `list[].defaultMarginMode` | int64  | Standard-Margin-Modus           |
 | `list[].leverageTiers[]`   | array  | Hebelmargin-Stufen         |
 | `handlingFeeLevelConfig[]` | array  | Gebühren-Tier-Konfiguration        |
@@ -49,9 +49,11 @@ Anfrageparameter:
 | --------- | ------ | -------- | ------------------------------- |
 | `symbol`  | string | Nein       | Wenn weggelassen, werden alle Symbole zurückgegeben |
 
+<span id="aktueller-fördersatz" data-sixmm-anchor-target="current-funding-rate" aria-hidden="true"></span>
+
 <span id="current-funding-rate" data-sixmm-canonical-anchor="current-funding-rate" aria-hidden="true"></span>
 
-## Aktueller Fördersatz
+## Aktuelle Finanzierungsrate
 
 ```http
 GET /v1/public/market/funding-rate/current?symbol=BTCUSDT&page=1&pageSize=20
@@ -65,9 +67,11 @@ Anfrageparameter:
 | `page`     | int32  | Nein       | Seitenzahl, Standard- `1`     |
 | `pageSize` | int32  | Nein       | Elemente pro Seite, Standard `20` |
 
+<span id="geschichte-der-finanzierungsrate" data-sixmm-anchor-target="funding-rate-history" aria-hidden="true"></span>
+
 <span id="funding-rate-history" data-sixmm-canonical-anchor="funding-rate-history" aria-hidden="true"></span>
 
-## Geschichte der Finanzierungsrate
+## Verlauf der Finanzierungsrate
 
 ```http
 GET /v1/public/market/funding-rate/history?symbol=BTCUSDT&page=1&pageSize=20
@@ -108,10 +112,10 @@ Antwortfelder:
 | ------------------ | ------ | ----------- |
 | `list[].openTime`  | int64  | Öffnungszeit   |
 | `list[].open`      | string | Offener Preis  |
-| `list[].high`      | string | Hoher Preis  |
-| `list[].low`       | string | Niedriger Preis   |
+| `list[].high`      | string | Höchstkurs  |
+| `list[].low`       | string | Tiefstkurs   |
 | `list[].close`     | string | Schlusskurs |
-| `list[].volume`    | string | Band      |
+| `list[].volume`    | string | Handelsvolumen      |
 | `list[].closeTime` | int64  | Schlusszeit  |
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
@@ -120,4 +124,4 @@ Antwortfelder:
 
 - [Öffentliche Endpunkte](/de/developer-api/rest-api/public-endpoints)
 - [Öffentliche WebSocket Kanäle](/de/developer-api/websocket/public-market-channels)
-- [Markttiefe & Streuung](/de/solutions/market-depth-spread)
+- [Markttiefe & Spread](/de/solutions/market-depth-spread)

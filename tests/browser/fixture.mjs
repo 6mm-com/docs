@@ -12,7 +12,7 @@ for (const { path, strategy } of config.js) {
 const scripts = await Promise.all(strategies
   .flatMap(strategy => config.js.filter(script => script.strategy === strategy))
   .map(({ path }) => readAsset(path)));
-const css = await readAsset('styles.css');
+const css = await readAsset(config.css);
 export const origin = 'https://docs-regression.test';
 export { locales };
 
@@ -29,18 +29,36 @@ export function flush(page) {
   return frames(page, 4);
 }
 
+async function runOfflineDocument(page, body, exercise) {
+  const errors = [];
+  const unexpectedRequests = [];
+  try {
+    page.on('pageerror', error => errors.push(error.message));
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== origin) {
+        unexpectedRequests.push(url.href);
+        return route.abort();
+      }
+      return route.fulfill({ contentType: 'text/html; charset=utf-8', body });
+    });
+    await exercise();
+    assert.deepEqual(errors, [], 'Custom scripts must not throw browser errors');
+    assert.deepEqual(unexpectedRequests, [], 'Fixtures must not contact production services');
+  } finally {
+    await page.close();
+  }
+}
+
 // Isolated script checks supply their own HTML and control when scripts run.
 // In particular, inline scripts must still execute during document parsing.
 export async function withDocument(browser, { body, pathname = '/guide', script }, exercise) {
   const page = await browser.newPage();
-  try {
-    await page.route(origin + '/**', route => route.fulfill({ contentType: 'text/html', body }));
+  return runOfflineDocument(page, body, async () => {
     await page.goto(origin + pathname);
     if (script) await page.addScriptTag({ content: await readAsset(script) });
     await exercise(page);
-  } finally {
-    await page.close();
-  }
+  });
 }
 
 // Fern routing/theme state and the external customer-support SDK are simulated.
@@ -49,19 +67,9 @@ export async function withDocument(browser, { body, pathname = '/guide', script 
 export async function withPage(browser, options, exercise) {
   const { pathname = '/guide?mode=example#section', mobile = false, markup = defaultMarkup } = options;
   const page = await browser.newPage({ viewport: { width: mobile ? 600 : 1400, height: 950 } });
-  page.setDefaultTimeout(10_000);
-  const errors = [];
-  const unexpectedRequests = [];
-  page.on('pageerror', error => errors.push(error.message));
-  await page.route('**/*', route => {
-    const url = new URL(route.request().url());
-    if (url.origin !== origin) {
-      unexpectedRequests.push(url.href);
-      return route.abort();
-    }
-    return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="en"><head></head><body></body></html>' });
-  });
-  try {
+  const body = '<!doctype html><html lang="en"><head></head><body></body></html>';
+  return runOfflineDocument(page, body, async () => {
+    page.setDefaultTimeout(10_000);
     await page.goto(origin + pathname);
     await page.evaluate(({ markup, locales, mobile }) => {
       document.documentElement.className = 'light';
@@ -124,9 +132,5 @@ export async function withPage(browser, options, exercise) {
     await page.evaluate(() => document.dispatchEvent(new Event('astro:page-load')));
     await flush(page);
     await exercise(page);
-    assert.deepEqual(errors, [], 'Custom scripts must not throw browser errors');
-    assert.deepEqual(unexpectedRequests, [], 'Fixtures must not contact production services');
-  } finally {
-    await page.close();
-  }
+  });
 }

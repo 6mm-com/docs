@@ -67,7 +67,7 @@ wss://ws.6mm.com/ws?listenKey=YOUR_LISTEN_KEY
 wss://ws.6mm.com/ws?token=YOUR_ACCESS_TOKEN
 ```
 
-認証が成功すると、サーバーは自動的に現在のユーザーのプライベートチャネルへの接続を購読します。手動のサブスクリプションは不要です。
+認証に成功すると、サーバーがこの接続を現在のユーザーのプライベートチャネルに自動で購読登録します。手動での購読は不要です。
 
 認証確認の成功:
 
@@ -75,9 +75,11 @@ wss://ws.6mm.com/ws?token=YOUR_ACCESS_TOKEN
 { "event": "auth", "success": true, "data": "1188041528" }
 ```
 
+<span id="一般的な私的イベント" data-sixmm-anchor-target="common-private-events" aria-hidden="true"></span>
+
 <span id="common-private-events" data-sixmm-canonical-anchor="common-private-events" aria-hidden="true"></span>
 
-## 一般的な私的イベント
+## プライベートチャネルの主なイベント
 
 | イベント                | 概要                                                                   |
 | -------------------- | ----------------------------------------------------------------------------- |
@@ -104,16 +106,18 @@ REST クエリエンドポイントと WebSocket プライベートストリー�
 
 | ドメイン         | REST フィールド     | WebSocket フィールド                                             |
 | -------------- | -------------- | ----------------------------------------------------------- |
-| 修道会の状況   | `status`       | `orderStatus`                                               |
+| 注文状態 | `status`       | `orderStatus`                                               |
 | 凍結残高 | `frozenMargin` | `frozenBalance`                                             |
-| マージンモード    | `marginMode`   | `marginMode`はポジションや流れに文字列として戻ってきました |
+| マージンモード    | `marginMode`   | `marginMode` はポジションデータと配信メッセージでは文字列として返されます |
+
+<span id="回復と和解" data-sixmm-anchor-target="recovery-and-reconciliation" aria-hidden="true"></span>
 
 <span id="recovery-and-reconciliation" data-sixmm-canonical-anchor="recovery-and-reconciliation" aria-hidden="true"></span>
 
-## 回復と和解
+## 復旧とデータの照合
 
 - listenKey の期限切れ前に更新し、更新が失敗した場合は新たに作成する。
 - 再接続、再認証、新しいソケットを新しいイベントセッションとして扱う。
-- パートナー残高や注文記録を変更する前にイベントを重複解除する。
-- イベントが見逃された可能性がある場合、クエリ [命令](/ja/developer-api/rest-api/order), [ポジション](/ja/developer-api/rest-api/position)、および [会計の状態](/ja/developer-api/rest-api/user-and-account) RESTを通じて。
+- パートナーの残高や注文記録を変更する前に、重複するイベントを取り除く。
+- イベントを取りこぼした可能性がある場合は、REST で[注文](/ja/developer-api/rest-api/order)、[ポジション](/ja/developer-api/rest-api/position)、[口座の状態](/ja/developer-api/rest-api/user-and-account)を照会します。
 - 従う [つながりと心拍ガイド](/ja/developer-api/websocket/connection-subscription-and-heartbeat) 再試行および古い接続処理のために。

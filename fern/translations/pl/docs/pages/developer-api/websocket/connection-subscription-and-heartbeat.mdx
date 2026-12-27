@@ -5,7 +5,7 @@ slug: developer-api/websocket/connection-subscription-and-heartbeat
 canonical-url: https://docs.6mm.com/pl/developer-api/websocket/connection-subscription-and-heartbeat
 ---
 
-Korzystaj WebSocket strumieni do danych rynkowych oraz prywatnych aktualizacji stanów użytkowników, które muszą być aktualne bez konieczności ankietowania.
+Używaj strumieni WebSocket do odbierania danych rynkowych oraz prywatnych aktualizacji stanu użytkownika bez cyklicznego odpytywania serwera.
 
 <span id="connection-url" data-sixmm-canonical-anchor="connection-url" aria-hidden="true"></span>
 
@@ -56,7 +56,7 @@ Pomyślne potwierdzenie subskrypcji:
 
 ## Koperta z wiadomością
 
-Publiczne inicjatywy stosują spójną granicę:
+Wiadomości z kanałów publicznych mają jednolitą strukturę zewnętrzną:
 
 ```json
 {
@@ -71,10 +71,10 @@ Publiczne inicjatywy stosują spójną granicę:
 
 ## Zalecenia operacyjne
 
-- Generowanie unikalnego `id` po stronie klienta dla każdego zgłoszenia, wypisania i pinga.
-- Traktuj ponowne połączenie jako nową sesję i ponownie subskrybuj wymagane tematy.
+- Generuj po stronie klienta unikalny `id` dla każdego żądania subskrypcji, anulowania subskrypcji i ping.
+- Każde ponowne połączenie traktuj jako nową sesję i ręcznie ponów subskrypcje wymaganych tematów publicznych danych rynkowych.
 - Sprawdź, czy zwrócony `topic` odpowiada kanałowi, którego oczekuje usługa.
-- Utrzymanie idempotencji przetwarzania wiadomości, gdy w grę wchodzą zdarzenia prywatnego zamówienia lub konta.
+- Zapewnij idempotentne przetwarzanie prywatnych zdarzeń dotyczących zleceń lub konta.
 - Rejestruj zmiany stanu połączenia, potwierdzenia subskrypcji oraz nieprawidłowe rozłączenia.
 
 <span id="reconnect-workflow" data-sixmm-canonical-anchor="reconnect-workflow" aria-hidden="true"></span>
@@ -83,20 +83,22 @@ Publiczne inicjatywy stosują spójną granicę:
 
 1. Zamknąć lub odrzucić poprzednie gniazdo i utworzyć nowe połączenie.
 2. Ponowne uwierzytelnienie prywatnych strumieni za pomocą ważnego listenKey lub tokena dostępu.
-3. Ponownie subskrybuj każdy wymagany temat i czekaj na udane podziękowania.
-4. Zastąpienie lokalnego stanu księgi zamówień nowym snapshotem przed wprowadzeniem aktualizacji przyrostowych.
-5. Uzgadnianie otwartych zamówień, pozycji i bilansów poprzez REST jeśli mogły przegapić prywatne wydarzenia.
+3. Ręcznie ponów subskrypcje wszystkich wymaganych tematów publicznych danych rynkowych i poczekaj na potwierdzenie powodzenia każdej subskrypcji.
+4. Zastąp lokalny stan arkusza zleceń nową migawką przed zastosowaniem aktualizacji przyrostowych.
+5. Jeśli mogło dojść do pominięcia prywatnych zdarzeń, uzgodnij otwarte zlecenia, pozycje i salda za pośrednictwem REST.
 
-Używaj ograniczonego wykładniczego cofania z jitterem do prób ponownego połączenia. Ciągłe ponowne łączenie klienta powinno ostrzegać operatorów, zamiast próbować w nieskończoność bez widoczności.
+Przy ponownym łączeniu stosuj wykładniczo rosnące opóźnienie z górnym limitem i losowym odchyleniem. Klient stale ponawiający próby połączenia powinien powiadomić operatorów, aby uniknąć niekończących się prób bez nadzoru.
+
+<span id="bicie-serca-i-przestarzałe-połączenia" data-sixmm-anchor-target="heartbeat-and-stale-connections" aria-hidden="true"></span>
 
 <span id="heartbeat-and-stale-connections" data-sixmm-canonical-anchor="heartbeat-and-stale-connections" aria-hidden="true"></span>
 
-## Bicie serca i przestarzałe połączenia
+## Heartbeat i nieaktywne połączenia
 
 - Śledzenie najnowszej wiadomości przychodzącej i pomyślnego potwierdzenia pingu.
-- Używanie interwału serca i progu bezczynności zatwierdzonych dla środowiska produkcyjnego.
+- Stosuj zatwierdzone dla środowiska produkcyjnego odstępy między sygnałami heartbeat oraz próg bezczynności.
 - Traktuj połączenie jako przestarzałe, gdy przekroczony jest skonfigurowany próg, nawet jeśli gniazdo TCP nadal wydaje się otwarte.
-- Nie używaj ponownie subskrypcji ze starego gniazda; Ponownie subskrybuj wyraźnie po każdym ponownym połączeniu.
+- Nie używaj ponownie subskrypcji z poprzedniego połączenia. Po pomyślnym uwierzytelnieniu serwer automatycznie włącza dla tego połączenia subskrypcję prywatnego kanału bieżącego użytkownika. Ten kanał nie wymaga ręcznej subskrypcji.
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 
