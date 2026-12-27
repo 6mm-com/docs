@@ -68,8 +68,7 @@ TransferResponse resp = client.transfer(TransferRequest.fixedByPlatformUserId(
 
 ### Cung cấp cả hai ID
 
-Nếu cả hai ID đều được cung cấp, dịch vụ sẽ xác thực rằng chúng trỏ đến cùng một
-người dùng bị ràng buộc.
+Nếu bạn cung cấp cả hai ID, dịch vụ sẽ kiểm tra xem chúng có cùng trỏ đến một người dùng đã liên kết hay không.
 
 ```java
 TransferRequest req = TransferRequest
@@ -81,7 +80,7 @@ TransferResponse resp = client.transfer(req);
 
 Các trường yêu cầu:
 
-| Cánh đồng | Kiểu | Yêu cầu | Sự miêu tả |
+| Trường | Kiểu | Bắt buộc | Mô tả |
 | --- | --- | --- | --- |
 | `agentOrderNo` | string | Đúng | Số đơn đặt hàng đối tác duy nhất trên toàn cầu |
 | `agentUserId` | string | có điều kiện | Bắt buộc khi `platformUserId` vắng mặt |
@@ -92,7 +91,7 @@ Các trường yêu cầu:
 
 Các trường phản hồi:
 
-| Cánh đồng | Kiểu | Sự miêu tả |
+| Trường | Kiểu | Mô tả |
 | --- | --- | --- |
 | `orderNo` | string | Số thứ tự nền tảng |
 | `orderStatus` | string | `SUCCESS`, `FAILED`, `PROCESSING`, v.v. |
@@ -149,13 +148,13 @@ TransferAllOutResponse resp = client.transferAllOut(
 `amount` trong phản hồi là số tiền thực tế được chuyển.
 
 
+<span id="thứ-tự-ngược-lại" data-sixmm-anchor-target="reverse-order" aria-hidden="true"></span>
+
 <span id="reverse-order" data-sixmm-canonical-anchor="reverse-order" aria-hidden="true"></span>
 
-## Thứ tự ngược lại
+## Lệnh đảo ngược giao dịch
 
-Đảo ngược được sử dụng để bù đắp cho lệnh chuyển thành công khi phần phụ trợ
-hỗ trợ dòng chảy ngược. Các trường hợp điển hình bao gồm các trường hợp ngoại lệ đối với đơn đặt hàng địa phương của đối tác
-hoặc khôi phục điều chỉnh thủ công.
+Nếu hệ thống hỗ trợ đảo ngược giao dịch, bạn có thể đảo ngược một giao dịch chuyển tiền đã thành công. Ví dụ, bạn có thể cần thực hiện thao tác này khi hệ thống của đối tác gặp lỗi xử lý lệnh hoặc khi kết quả đối soát thủ công yêu cầu hoàn tác giao dịch.
 
 ```java
 import com.sixmm.agent.model.ReverseOrderRequest;
@@ -171,18 +170,17 @@ System.out.println(resp.orderStatus);
 
 Lĩnh vực:
 
-| Cánh đồng | Kiểu | Yêu cầu | Sự miêu tả |
+| Trường | Kiểu | Bắt buộc | Mô tả |
 | --- | --- | --- | --- |
 | `origOrderNo` | string | Đúng | Số lệnh chuyển gốc |
-| `reverseOrderNo` | string | Đúng | Số thứ tự đảo ngược duy nhất trên toàn cầu |
-| `reverseReason` | string | Đúng | Lý do đảo ngược |
+| `reverseOrderNo` | string | Đúng | Số lệnh đảo ngược giao dịch, phải là duy nhất trên toàn hệ thống |
+| `reverseReason` | string | Đúng | Lý do đảo ngược giao dịch |
 
 Ghi chú:
 
 - Đảo ngược không phải là thao tác hủy thông thường.
-- Các lệnh đảo ngược cũng phải bình đẳng theo số thứ tự.
-- Sau khi lệnh ban đầu bị đảo ngược, webhook có thể đẩy lệnh ban đầu
-`REVERSED` trạng thái cuối cùng.
+- Các lệnh đảo ngược giao dịch cũng phải được xử lý theo số lệnh để bảo đảm tính lũy đẳng.
+- Sau khi giao dịch được đảo ngược, Webhook có thể thông báo rằng lệnh ban đầu đã chuyển sang trạng thái cuối cùng là `REVERSED`.
 
 
 <span id="query-order" data-sixmm-canonical-anchor="query-order" aria-hidden="true"></span>
@@ -208,7 +206,7 @@ Các giá trị `orderType` được hỗ trợ:
 
 Các trường phản hồi phổ biến:
 
-| Cánh đồng | Kiểu | Sự miêu tả |
+| Trường | Kiểu | Mô tả |
 | --- | --- | --- |
 | `orderType` | string | Loại lệnh |
 | `orderNo` | string | Số đơn đặt hàng của đối tác |
@@ -263,7 +261,7 @@ resp.orders.forEach(order -> System.out.println(order.orderNo));
 
 ## Cuộc gọi lại sự kiện quỹ
 
-`transfer.completed` có thể mang theo `SUCCESS`, `FAILED` hoặc bản cập nhật đơn hàng ban đầu của `REVERSED`; `reverse.completed` là sự kiện kết thúc lệnh đảo ngược. `transfer.dead` có nghĩa là trạng thái cuối cùng vẫn chưa được xác nhận sau khi thử lại và cần điều chỉnh thủ công chứ không phải là lỗi được xác nhận. Chỉ riêng tên sự kiện không chứng minh được tiền đã được ghi có.
+Sự kiện `transfer.completed` có thể báo trạng thái `SUCCESS` hoặc `FAILED`, hoặc cho biết lệnh ban đầu đã chuyển sang trạng thái `REVERSED` sau khi giao dịch được đảo ngược. Sự kiện `reverse.completed` báo trạng thái cuối cùng của lệnh đảo ngược giao dịch. Sự kiện `transfer.dead` cho biết trạng thái cuối cùng vẫn chưa được xác nhận sau các lần thử lại và cần đối soát thủ công. Chưa thể kết luận giao dịch đã thất bại. Chỉ dựa vào tên sự kiện thì không thể xác nhận tiền đã được ghi có.
 
 Xác nhận thành công khác với chuyển tiền thành công: sau khi ghi lại thông báo `targetStatus=FAILED` hợp lệ, hãy trả lại HTTP 2xx. Duy trì việc loại bỏ trùng lặp quỹ-sự kiện theo `orderType:orderId:targetStatus` trong phạm vi người bán và `environment`.
 

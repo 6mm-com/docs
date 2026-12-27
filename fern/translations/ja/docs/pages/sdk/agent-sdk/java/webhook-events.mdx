@@ -15,9 +15,9 @@ canonical-url: https://docs.6mm.com/ja/sdk/agent-sdk/java/webhook-events
 
 | `event` | 意味 | `targetStatus` / 重複排除キー |
 | --- | --- | --- |
-| `transfer.completed` | 反転後の元の注文への更新を含む、最終状態の転送。必ずしも成功するとは限りません | `SUCCESS` / `FAILED` / `REVERSED`; `orderType:orderId:targetStatus` |
-| `reverse.completed` | 逆注文の終了状態 | `SUCCESS` / `FAILED`; `orderType:orderId:targetStatus` |
-| `transfer.dead` | 最終的な資金注文の状態は再試行後も未確認のままであり、手動で調整する必要があります。確認された失敗ではない | `DEAD`; `orderType:orderId:targetStatus` |
+| `transfer.completed` | 資金振替の最終状態。リバース処理後の元注文の更新を含み、必ずしも成功を意味しません | `SUCCESS` / `FAILED` / `REVERSED`; `orderType:orderId:targetStatus` |
+| `reverse.completed` | リバース注文の最終状態 | `SUCCESS` / `FAILED`; `orderType:orderId:targetStatus` |
+| `transfer.dead` | 再試行後も資金注文の最終状態を確認できないため、手動での照合が必要です。失敗が確定したわけではありません。 | `DEAD`; `orderType:orderId:targetStatus` |
 | `liquidation.warning` | 清算リスク警告、注文終了状態フィールドなし | `liquidation.warning:notificationId` |
 
 販売者警告イベントは `liquidation.warning` です。ユーザー WebSocket `data.event` は `LIQUIDATION_WARNING` のままです。 2 つのチャネルを区別してください。
@@ -39,12 +39,12 @@ canonical-url: https://docs.6mm.com/ja/sdk/agent-sdk/java/webhook-events
 | `severity` | `NORMAL` / `HIGH`。 `FIRST` はすでに `HIGH` になっている可能性があります。 `UPGRADE` は `HIGH` です。 `REMINDER` は `NORMAL` または `HIGH` の場合があります。 |
 | `occurredAt` | JSON 番号; HTTP の配信が到着したときではなく、警告がトリガーされたときの Unix ミリ秒。 |
 | `object` | `type=CROSS`: クロスマージン口座。`symbol`、`side`、および `positionId` は空の文字列です。 `ISOLATED`: 対応する契約、サイド、およびポジション ID を含む分離マージン ポジション。 |
-| `episode` | 弦;現在の警告エピソード。 `FIRST` は、ユーザーに対する初めての警告を意味するものではありません。 |
+| `episode` | 文字列;現在の警告エピソード。 `FIRST` は、ユーザーに対する初めての警告を意味するものではありません。 |
 | `stateVersion` / `configVersion` | 文字列;アップストリームの状態/構成バージョン。これらのフィールドに基づいて通知を個別に破棄しないでください。 |
 | `riskRatio` / `minLargePositionValue` / `liquidationHighRiskThreshold` | リスク比率、通常の警告しきい値、および高リスクしきい値の 10 進数の文字列。精度を維持します。アップストリームはしきい値ルールを計算します。 |
 | `environment` | `PRODUCTION` / `SIMULATED`;サーバー名ではなく、構成されたファンド環境によって分離します。 |
 | `agentId` / `agentCode` / `agentUserId` | 文字列;エージェント ID、エージェント コード、およびマーチャント側のユーザー ID。 |
-| `platformUserId` | 弦;サービスの内部 `user_id` ではなく、バインディング結果と一致するパブリック プラットフォーム ユーザー ID。 |
+| `platformUserId` | 文字列;サービスの内部 `user_id` ではなく、バインディング結果と一致するパブリック プラットフォーム ユーザー ID。 |
 
 ```json
 {
@@ -159,6 +159,6 @@ canonical-url: https://docs.6mm.com/ja/sdk/agent-sdk/java/webhook-events
 }
 ```
 
-これらの例はプロトコルのみを示しています。 `FAILED`、`rejectCode`、`rejectMessage`、および `failReason` の場合、実際の拒否が反映されます。イベント名だけでは資金が入金されたことを証明するものではありません。
+これらの例はプロトコルのみを示しています。 `FAILED` の場合、`rejectCode`、`rejectMessage`、および `failReason` には実際の拒否結果が反映されます。イベント名だけでは資金が入金されたことを証明するものではありません。
 
 [署名の検証、応答、および再試行](/ja/sdk/security/webhooks-idempotency)

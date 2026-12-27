@@ -22,7 +22,7 @@ Questa sezione spiega il flusso di lavoro di trading principale e i meccanismi c
 * Tipo di contratto: contratti perpetui a margine U
 * Asset di insediamento: stablecoin (ad esempio USDT)
 * Nessuna scadenza: Le posizioni non scadono e possono essere mantenute a tempo indeterminato
-* Mark Price-Based Risk Control: Utilizzato per il calcolo e la liquidazione dei margini
+* Controllo del rischio basato sul prezzo mark (Mark Price): utilizzato per il calcolo del margine e la liquidazione.
 
 ***
 
@@ -44,13 +44,15 @@ Un ordine di mercato viene eseguito contro la liquidità disponibile ai migliori
 
 ## Ordine limite
 
-* Viene eseguito solo al prezzo specificato o superiore
-* Fornisce controllo dei prezzi
-* Può rimanere aperto fino a quando non viene riempito o cancellato
+* Viene eseguito solo al prezzo indicato o a un prezzo migliore
+* Consente di controllare il prezzo
+* Può rimanere aperto fino all’esecuzione o alla cancellazione
+
+<span id="ordine-di-arresto" data-sixmm-anchor-target="stop-order" aria-hidden="true"></span>
 
 <span id="stop-order" data-sixmm-canonical-anchor="stop-order" aria-hidden="true"></span>
 
-## Ordine di arresto
+## Ordine stop
 
 * Attiva un ordine di mercato o limite una volta raggiunto il prezzo di attivazione
 * Comunemente usata per strategie stop-loss o breakout
@@ -59,7 +61,7 @@ Un ordine di mercato viene eseguito contro la liquidità disponibile ai migliori
 
 ***
 
-Invio significa che è stata inviata una richiesta d'ordine; l'accettazione, l'attivazione e l'esecuzione sono stati separati. Un ordine di mercato attivato dipende dalla liquidità disponibile. Un ordine limite attivato deve inoltre soddisfare il suo prezzo limite e può rimanere non eseguito.
+L’invio indica che è stata trasmessa la richiesta di inserimento dell’ordine. Accettazione, attivazione ed esecuzione sono stati distinti. Una volta attivato, un ordine di mercato viene eseguito in base alla liquidità disponibile. Un ordine limite attivato deve rispettare anche il prezzo limite e può rimanere ineseguito.
 
 <span id="leverage-and-margin" data-sixmm-canonical-anchor="leverage-and-margin" aria-hidden="true"></span>
 
@@ -69,7 +71,7 @@ Invio significa che è stata inviata una richiesta d'ordine; l'accettazione, l'a
 * Il margine si calcola in base a:
   * Dimensione della posizione
   * Livello di leva
-  * Mark Price
+  * Prezzo mark
 
 Una leva più elevata aumenta i potenziali rendimenti ma aumenta anche il rischio di liquidazione.
 
@@ -83,9 +85,9 @@ I contratti perpetui utilizzano un meccanismo di tasso di finanziamento per mant
 
 * I pagamenti del finanziamento avvengono a intervalli programmati
 * Se il tasso di finanziamento è positivo:
-  * Le posizioni lunghe pagano a corto
+  * Chi detiene posizioni long paga la commissione di finanziamento a chi detiene posizioni short
 * Se il tasso di finanziamento è negativo:
-  * Le posizioni corte pagano a lunga
+  * Chi detiene posizioni short paga la commissione di finanziamento a chi detiene posizioni long
 
 6MM non applica commissioni di finanziamento. I pagamenti dei finanziamenti sono regolati secondo le regole del contratto e registrati separatamente dalle commissioni di negoziazione. Controllare la direzione, l'importo e il risultato del regolamento rispetto ai record di finanziamento-pagamento del conto e alle transazioni di saldo collegate.
 
@@ -101,8 +103,8 @@ I contratti perpetui utilizzano un meccanismo di tasso di finanziamento per mant
 
 * Le tariffe vengono addebitate quando vengono eseguiti gli ordini
 * Le tariffe possono variare per:
-  * Ordini del produttore
-  * Ordini del ricevitore
+  * Ordini Maker
+  * Ordini Taker
 
 Le tariffe Maker/Taker applicabili seguono le regole del partner o della piattaforma white label e possono variare in base alla coppia di trading e alla configurazione.
 
@@ -123,7 +125,7 @@ Gli utenti possono ridurre lo slippage utilizzando ordini limite e gestendo la d
 
 1. I fondi sono allocati al Conto Perpetuo
 2. Un ordine viene effettuato e abbinato dal motore di corrispondenza 6MM
-3. Una posizione viene liberata all'esecuzione
+3. All’esecuzione dell’ordine si apre una posizione
 4. Aggiornamento di margine e PnL in tempo reale
 5. Le commissioni di finanziamento vengono applicate a intervalli programmati
 6. La posizione viene chiusa manualmente o tramite TP/SL

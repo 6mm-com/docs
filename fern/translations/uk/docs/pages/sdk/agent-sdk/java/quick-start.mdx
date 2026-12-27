@@ -206,7 +206,7 @@ System.out.println(resp.isSimulatedUser);
 | Виняток | Сценарій | Рекомендоване поводження |
 | --- | --- | --- |
 | `AgentApiException` | HTTP статус не 2xx або відповідь агента `code != 0` | Прочитайте `getHttpStatus()`, `getCode()` і `getResponseBody()` і сприймайте це як бізнес/API помилку |
-| `AgentSdkException` | Помилка мережі, серіалізації, конфігурації або підписання | Зареєструйте його та розглядайте як системний виняток |
+| `AgentSdkException` | Помилка мережі, серіалізації, конфігурації або підписання | Запишіть у журнал фіксоване повідомлення про помилку без подробиць винятку й обробіть збій як системний виняток |
 
 приклад:
 
@@ -220,11 +220,11 @@ try {
     // Update the local order according to resp.orderStatus.
 } catch (AgentApiException e) {
     // Business rejection or HTTP error.
-    log.warn("6mm agent api rejected request, httpStatus={}, code={}, body={}",
-            e.getHttpStatus(), e.getCode(), e.getResponseBody());
+    log.warn("6mm agent api rejected request, httpStatus={}, code={}",
+            e.getHttpStatus(), e.getCode());
 } catch (AgentSdkException e) {
     // Local SDK error or network error.
-    log.error("6mm agent sdk request failed", e);
+    log.error("6mm agent sdk request failed");
 }
 ```
 

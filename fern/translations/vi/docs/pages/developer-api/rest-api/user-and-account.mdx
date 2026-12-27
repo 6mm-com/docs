@@ -1,6 +1,6 @@
 ---
 title: "Người dùng và Tài khoản"
-description: "Sử dụng 6MM điểm cuối người dùng và tài khoản để lấy hồ sơ, số dư, trạng thái tài khoản, quyền truy cập và thông tin tài khoản liên kết với đối tác."
+description: "Tra cứu các điểm cuối REST của 6MM về hồ sơ, số dư, lịch sử biến động tài khoản, khối lượng giao dịch, PnL và cách quản lý listenKey cùng các cặp yêu thích."
 slug: developer-api/rest-api/user-and-account
 canonical-url: https://docs.6mm.com/vi/developer-api/rest-api/user-and-account
 ---
@@ -60,6 +60,11 @@ Tạo khóa xác thực cho các luồng WebSocket riêng tư.
 
 ```http
 PUT /v1/private/user/listen-key
+Content-Type: application/json
+```
+
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
 Kéo dài hiệu lực listenKey .
@@ -70,13 +75,20 @@ Kéo dài hiệu lực listenKey .
 
 ```http
 DELETE /v1/private/user/listen-key
+Content-Type: application/json
+```
+
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
 Đóng listenKeyđược chỉ định.
 
+<span id="nhật-ký-thay-đổi-tài-khoản" data-sixmm-anchor-target="account-change-logs" aria-hidden="true"></span>
+
 <span id="account-change-logs" data-sixmm-canonical-anchor="account-change-logs" aria-hidden="true"></span>
 
-## Nhật ký thay đổi tài khoản
+## Lịch sử biến động số dư
 
 ```http
 GET /v1/private/user/account-change-log?assetType=USDT&page=1&pageSize=20
@@ -87,7 +99,7 @@ Tham số yêu cầu:
 | Tham số    | Loại   | Bắt buộc | Mô tả                  |
 | ------------ | ------ | -------- | ---------------------------- |
 | `assetType`  | string | Không       | Loại tài sản, chẳng hạn như `USDT`   |
-| `changeType` | string | Không       | Thay đổi loại                  |
+| `changeType` | string | Không       | Loại biến động tài khoản                  |
 | `startTime`  | int64  | Không       | Thời gian bắt đầu                   |
 | `endTime`    | int64  | Không       | Thời gian kết thúc                     |
 | `page`       | int32  | Không       | Số trang, `1` mặc định     |
@@ -103,8 +115,8 @@ Trường phản hồi:
 | `list[].walletBalanceAfter`  | string | Số dư ví sau khi thay đổi  |
 | `list[].frozenBalanceBefore` | string | Số dư bị đóng băng trước khi thay đổi |
 | `list[].frozenBalanceAfter`  | string | Số dư bị đóng băng sau khi thay đổi  |
-| `list[].changeType`          | string | Thay đổi loại                  |
-| `list[].referenceId`         | string | Mã doanh nghiệp liên quan          |
+| `list[].changeType`          | string | Loại biến động tài khoản                  |
+| `list[].referenceId`         | string | Mã nghiệp vụ liên quan          |
 | `list[].createdAt`           | int64  | Thời gian sáng tạo                |
 | `total`                      | int64  | Tổng số lượng                  |
 
@@ -123,9 +135,11 @@ Trường phản hồi:
 | `volume30d`   | string | Khối lượng giao dịch tích lũy trong 30 ngày qua |
 | `feeTotal30d` | string | Phí tích lũy trong 30 ngày qua           |
 
+<span id="lịch-sử-cân-bằng" data-sixmm-anchor-target="balance-history" aria-hidden="true"></span>
+
 <span id="balance-history" data-sixmm-canonical-anchor="balance-history" aria-hidden="true"></span>
 
-## Lịch sử cân bằng
+## Lịch sử số dư
 
 ```http
 GET /v1/private/user/balance-history?period=1D&limit=30
@@ -164,12 +178,12 @@ Trường phản hồi:
 
 | Lĩnh vực                | Loại   | Mô tả                                                          |
 | -------------------- | ------ | -------------------------------------------------------------------- |
-| `todayPnl`           | string | PnL hiện thực hiện hôm nay                                                 |
+| `todayPnl`           | string | PnL đã thực hiện hôm nay                                                 |
 | `todayVolume`        | string | Khối lượng giao dịch hợp đồng hôm nay                                      |
 | `totalVolume`        | string | Khối lượng giao dịch hợp đồng tích lũy                                   |
-| `totalPnl`           | string | PnL tích lũy                                              |
-| `maxDrawdown30d`     | string | Số tiền rút tối đa trong 30 ngày qua                        |
-| `maxDrawdown30dRate` | string | Tỷ lệ rút nước tối đa trong 30 ngày qua, từ `0` đến `1` |
+| `totalPnl`           | string | PnL đã thực hiện lũy kế                                              |
+| `maxDrawdown30d`     | string | Số tiền sụt giảm tối đa trong 30 ngày qua                        |
+| `maxDrawdown30dRate` | string | Tỷ lệ sụt giảm tối đa trong 30 ngày qua, biểu thị bằng số thập phân từ `0` đến `1` |
 | `transferIn`         | string | Số tiền chuyển vào tích lũy                                      |
 | `transferOut`        | string | Số tiền chuyển ra cộng dồn                                     |
 | `items[]`            | array  | Dữ liệu xu hướng tài sản                                                     |
@@ -203,9 +217,9 @@ Trường phản hồi:
 | Lĩnh vực                  | Loại   | Mô tả                     |
 | ---------------------- | ------ | ------------------------------- |
 | `items[].snapshotTime` | int64  | Thời gian chụp nhanh                   |
-| `items[].balance`      | string | Cán cân tài khoản vãng lai         |
+| `items[].balance`      | string | Số dư tài khoản hiện tại         |
 | `items[].pnl`          | string | PnL cho kỳ hiện tại      |
-| `items[].pnlRate`      | string | Lãi suất PnL cho kỳ hiện tại |
+| `items[].pnlRate`      | string | Tỷ lệ PnL trong kỳ hiện tại |
 | `items[].totalPnl`     | string | PnL tích lũy                  |
 
 <span id="favorite-symbols" data-sixmm-canonical-anchor="favorite-symbols" aria-hidden="true"></span>

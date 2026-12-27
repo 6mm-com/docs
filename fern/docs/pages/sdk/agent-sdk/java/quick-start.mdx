@@ -205,7 +205,7 @@ SDK exceptions are split into two categories:
 | Exception | Scenario | Suggested handling |
 | --- | --- | --- |
 | `AgentApiException` | HTTP status is not 2xx, or Agent response `code != 0` | Read `getHttpStatus()`, `getCode()`, and `getResponseBody()` and treat it as a business/API failure |
-| `AgentSdkException` | Network, serialization, configuration, or signing failure | Log it and treat it as a system exception |
+| `AgentSdkException` | Network, serialization, configuration, or signing failure | Log a fixed error message without exception details and handle the failure as a system exception |
 
 Example:
 
@@ -219,11 +219,11 @@ try {
     // Update the local order according to resp.orderStatus.
 } catch (AgentApiException e) {
     // Business rejection or HTTP error.
-    log.warn("6mm agent api rejected request, httpStatus={}, code={}, body={}",
-            e.getHttpStatus(), e.getCode(), e.getResponseBody());
+    log.warn("6mm agent api rejected request, httpStatus={}, code={}",
+            e.getHttpStatus(), e.getCode());
 } catch (AgentSdkException e) {
     // Local SDK error or network error.
-    log.error("6mm agent sdk request failed", e);
+    log.error("6mm agent sdk request failed");
 }
 ```
 

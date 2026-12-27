@@ -1,6 +1,6 @@
 ---
 title: "Пользователь и аккаунт"
-description: "Используйте 6MM пользовательских и аккаунтных конечных точек для получения профилей, балансов, состояния аккаунта, разрешений и информации о связанных с партнёрами аккаунтах."
+description: "Методы REST API 6MM для просмотра профиля, баланса, истории изменений счёта, объёма торгов и PnL, а также управления listenKey и избранными торговыми парами."
 slug: developer-api/rest-api/user-and-account
 canonical-url: https://docs.6mm.com/ru/developer-api/rest-api/user-and-account
 ---
@@ -41,7 +41,7 @@ GET /v1/private/user/asset
 | `userAsset.userId`        | string | Внешний идентификатор пользователя                |
 | `userAsset.assetType`     | string | Тип актива                      |
 | `userAsset.walletBalance` | string | Баланс кошелька                  |
-| `userAsset.frozenMargin`  | string | Маржа заморожена неожиданными ордерами |
+| `userAsset.frozenMargin`  | string | Маржа, заблокированная под ожидающие исполнения ордера |
 | `userAsset.usedMargin`    | string | Маржа по позициям        |
 
 <span id="create-listenkey" data-sixmm-canonical-anchor="create-listenkey" aria-hidden="true"></span>
@@ -54,12 +54,19 @@ POST /v1/private/user/listen-key
 
 Создаёт ключ аутентификации для приватных WebSocket потоков.
 
+<span id="обновить-listenkey" data-sixmm-anchor-target="renew-listenkey" aria-hidden="true"></span>
+
 <span id="renew-listenkey" data-sixmm-canonical-anchor="renew-listenkey" aria-hidden="true"></span>
 
-## Обновить listenKey
+## Продлить срок действия listenKey
 
 ```http
 PUT /v1/private/user/listen-key
+Content-Type: application/json
+```
+
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
 Расширяет listenKey валидность.
@@ -70,13 +77,20 @@ PUT /v1/private/user/listen-key
 
 ```http
 DELETE /v1/private/user/listen-key
+Content-Type: application/json
+```
+
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
 Закрывает указанный listenKey.
 
+<span id="журналы-изменений-аккаунта" data-sixmm-anchor-target="account-change-logs" aria-hidden="true"></span>
+
 <span id="account-change-logs" data-sixmm-canonical-anchor="account-change-logs" aria-hidden="true"></span>
 
-## Журналы изменений аккаунта
+## История движения средств
 
 ```http
 GET /v1/private/user/account-change-log?assetType=USDT&page=1&pageSize=20
@@ -136,7 +150,7 @@ GET /v1/private/user/balance-history?period=1D&limit=30
 | Параметр | Тип   | Обязательно | Описание                            |
 | --------- | ------ | -------- | -------------------------------------- |
 | `period`  | string | Да      | `1D` / `1W` / `1M`                     |
-| `limit`   | int    | Нет       | Количество возвращённых товаров, по умолчанию `30` |
+| `limit`   | int    | Нет       | Количество возвращаемых записей, по умолчанию `30` |
 
 Поля ответов:
 
@@ -170,8 +184,8 @@ GET /v1/private/user/trade-overview?type=1M
 | `totalPnl`           | string | Кумулятивный реализованный PnL                                              |
 | `maxDrawdown30d`     | string | Максимальная сумма понижения за последние 30 дней                        |
 | `maxDrawdown30dRate` | string | Максимальный темп снижения за последние 30 дней, десятичный от `0` до `1` |
-| `transferIn`         | string | Накопленные переводные средства                                      |
-| `transferOut`        | string | Кумулятивные переводные средства                                     |
+| `transferIn`         | string | Общая сумма входящих переводов                                      |
+| `transferOut`        | string | Общая сумма исходящих переводов                                     |
 | `items[]`            | array  | Данные о тенденциях активов                                                     |
 
 <span id="asset-overview-summary" data-sixmm-canonical-anchor="asset-overview-summary" aria-hidden="true"></span>
@@ -203,7 +217,7 @@ GET /v1/private/user/asset/overview/trend?type=1M
 | Поле                  | Тип   | Описание                     |
 | ---------------------- | ------ | ------------------------------- |
 | `items[].snapshotTime` | int64  | Время снимка                   |
-| `items[].balance`      | string | Баланс текущего счета         |
+| `items[].balance`      | string | Текущий баланс счёта         |
 | `items[].pnl`          | string | PnL за текущий период      |
 | `items[].pnlRate`      | string | Ставка PnL за текущий период |
 | `items[].totalPnl`     | string | Кумулятивный PnL                  |
@@ -241,7 +255,7 @@ GET /v1/private/user/favorite-symbols
 
 | Поле     | Тип      | Описание          |
 | --------- | --------- | -------------------- |
-| `symbols` | String\[] | Список любимых символов |
+| `symbols` | string\[] | Список любимых символов |
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 

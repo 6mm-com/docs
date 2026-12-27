@@ -23,14 +23,19 @@ var labelFilter = {
 };
 var editLinkSelector = 'a[href^="https://github.com/6mm-com/docs/blob/main/fern/"]';
 var eagerPrefetchSelector = 'a[data-astro-prefetch="viewport"], a[data-astro-prefetch="load"]';
+var linkSelector = editLinkSelector + ', ' + eagerPrefetchSelector;
+var discoverySelector = uiSelector + ', ' + linkSelector;
 var scheduled = false;
 var uiObserver;
+var waitingForAI;
 var dirtyRoots = new Set();
 var fullSyncRequested = false;
 var reactBindingKeys = new WeakMap();
 var pendingBindings = new Set();
-var readyBindings = new Set();
+var dirtyElements = new Set();
 var bindingRetry = 0;
+var bindingRound = 0;
+var headerBindingLimits = new WeakMap();
 var translatedAttributes = ['aria-label', 'title', 'placeholder'];
 var translatedSelector = '[' + translatedAttributes.join('], [') + ']';
 var observationOptions = {
@@ -38,36 +43,63 @@ var observationOptions = {
   attributeFilter: translatedAttributes.concat('data-fern-hydrated'),
 };
 function locale() {
-  var first = window.__sixmmDocsHost.firstPathSegment(window.location.pathname);
+  var host = window.__sixmmDocsHost;
+  var first = host.firstPathSegment(host.restoringPath || window.location.pathname);
   return (window.__sixmmDocsLocales || []).some(function (entry) { return entry.code === first && first; }) ? first : 'en';
 }
 function dictionary(lang) {
   return interfaceDictionaries[lang] || interfaceDictionaries[lang.split('-')[0]] || interfaceDictionaries.en;
 }
-function translate(value, selected) {
+function translate(value, selected, labelledElement) {
   var text = value.trim();
   if (!text) return value;
+  // Fern labels footer links as "Next: page title". Preserve the entire title,
+  // including further colons, when changing only the accessible direction.
+  if (labelledElement && labelledElement.tagName === 'A') {
+    var direction = labelledElement.classList.contains('fern-footer-prev') ? 'Previous' :
+      labelledElement.classList.contains('fern-footer-next') ? 'Next' : null;
+    if (direction) {
+      var separator = text.indexOf(': ');
+      var prefix = separator < 0 ? text : text.slice(0, separator);
+      return labelIndex().get(prefix) === direction && selected[direction] ? value.replace(prefix, selected[direction]) : value;
+    }
+  }
   var suffix = text.endsWith(':') ? ':' : '';
   var label = suffix ? text.slice(0, -1) : text;
   var key = labelIndex().get(label);
+  // Several languages share a label for the footer region and its Next link.
+  // On a later language switch the region still needs its own accessible name.
+  if (key === 'Next' && labelledElement && labelledElement.matches('nav.fern-footer-nav')) key = 'Up next';
   var replacement = key && selected[key];
   return replacement && replacement !== label ? value.replace(text, replacement + suffix) : value;
 }
-function retryPendingBindings() {
-  if (bindingRetry) return;
-  bindingRetry = window.setTimeout(function () {
-    bindingRetry = 0;
-    var pending = Array.from(pendingBindings);
-    pendingBindings.clear();
-    pending.forEach(function (element) {
-      if (element.isConnected && isHydrated(element)) readyBindings.add(element);
-    });
-    if (readyBindings.size) queueSync();
-  }, 50);
+function pauseBindingChecks() {
+  if (bindingRetry) window.clearTimeout(bindingRetry);
+  bindingRetry = 0;
+}
+function checkPendingBindings() {
+  bindingRetry = 0;
+  bindingRound++;
+  var pending = Array.from(pendingBindings);
+  pendingBindings.clear();
+  pending.forEach(function (element) {
+    if (element.isConnected && isHydrated(element)) dirtyElements.add(element);
+  });
+  if (dirtyElements.size) queueSync();
+}
+function pendingHeaderBranch(element, island, key) {
+  // React can bind a button before the surrounding Suspense branch has
+  // hydrated. A premature translation can replace the entire header.
+  var component = island.getAttribute('component-url') || '';
+  if (!/\/(?:CustomHeaderIsland|PageHeaderIsland)\./.test(component)) return;
+  var branch = element;
+  while (branch.parentElement && branch.parentElement !== island) branch = branch.parentElement;
+  if (!Object.prototype.hasOwnProperty.call(branch, key)) return branch;
 }
 function isHydrated(element) {
   var island = element.closest && element.closest('astro-island');
   var bindingKey = null;
+  var bindingIsland;
   var bindingRootFound = false;
   while (island) {
     if (!island.hasAttribute('data-fern-hydrated')) return false;
@@ -84,14 +116,26 @@ function isHydrated(element) {
       }
       if (key) {
         bindingRootFound = true;
-        if (element !== island) bindingKey = key;
+        if (element !== island) {
+          bindingKey = key;
+          bindingIsland = island;
+        }
       }
     }
     island = island.parentElement && island.parentElement.closest('astro-island');
   }
-  if (bindingKey && !Object.prototype.hasOwnProperty.call(element, bindingKey)) {
+  if (!bindingKey) return true;
+  var branch = pendingHeaderBranch(element, bindingIsland, bindingKey);
+  if (branch) {
+    // Bound checks per branch, not per button. Later lifecycle events can
+    // still translate a slow branch without polling a static wrapper forever.
+    var limit = headerBindingLimits.get(branch);
+    if (limit === undefined) headerBindingLimits.set(branch, bindingRound + 40);
+    else if (bindingRound >= limit) return false;
+  }
+  if (branch || !Object.prototype.hasOwnProperty.call(element, bindingKey)) {
     pendingBindings.add(element);
-    retryPendingBindings();
+    if (!bindingRetry && !document.hidden) bindingRetry = window.setTimeout(checkPendingBindings, 50);
     return false;
   }
   return true;
@@ -105,22 +149,31 @@ function eligible(element) {
 // renderer already uses the target locale; translating earlier causes #418.
 function syncLabels(lang, roots) {
   var selected = dictionary(lang);
+  var writes;
+  function updateLabel(node, attribute, value) {
+    if (roots) {
+      if (!writes) writes = [];
+      writes.push(node, attribute);
+    }
+    if (attribute) node.setAttribute(attribute, value);
+    else node.nodeValue = value;
+  }
   function syncAttributes(element) {
     var canWrite = false;
     for (var index = 0; index < translatedAttributes.length; index++) {
       var name = translatedAttributes[index];
       var value = element.getAttribute(name);
       if (value === null) continue;
-      var next = translate(value, selected);
+      var next = translate(value, selected, name === 'aria-label' ? element : null);
       if (next === value) continue;
       if (!canWrite && !eligible(element)) return;
       canWrite = true;
-      element.setAttribute(name, next);
+      updateLabel(element, name, next);
     }
   }
 
   var processedRoots = new WeakSet();
-  var observedRoots = roots ? null : new WeakSet();
+  var observedRoots = roots ? null : new Set();
   (roots || document.querySelectorAll(uiSelector)).forEach(function (root) {
     var alreadyObserved = false;
     var alreadyProcessed = false;
@@ -133,10 +186,7 @@ function syncLabels(lang, roots) {
     }
     // Full discovery returns roots in DOM order. A parent's subtree
     // observation already delivers the same records for nested controls.
-    if (observedRoots && !alreadyObserved) {
-      observedRoots.add(root);
-      uiObserver.observe(root, observationOptions);
-    }
+    if (observedRoots && !alreadyObserved) observedRoots.add(root);
     // Keep observing pending islands so they are synchronized when ready.
     if (root.closest(excludedSelector) || !isHydrated(root) || alreadyProcessed) return;
     processedRoots.add(root);
@@ -147,11 +197,24 @@ function syncLabels(lang, roots) {
     while ((node = walker.nextNode())) {
       var value = node.nodeValue;
       var next = translate(value, selected);
-      if (next !== value && eligible(node.parentElement)) node.nodeValue = next;
+      if (next !== value && eligible(node.parentElement)) updateLabel(node, null, next);
     }
     var elements = root.querySelectorAll(translatedSelector);
     syncAttributes(root);
     elements.forEach(syncAttributes);
+  });
+  // Incremental roots stay observed. Ignore only the exact sequence we
+  // wrote. A custom element may synchronously change other labels as well.
+  if (writes) {
+    var records = uiObserver.takeRecords();
+    if (records.length * 2 !== writes.length || records.some(function (record, index) {
+      return record.target !== writes[index * 2] || record.attributeName !== writes[index * 2 + 1];
+    })) collectLabelChanges(records);
+  }
+  // After full discovery, observe the same roots without queuing a second
+  // pass for the translations just written. Incremental updates stay observed.
+  if (observedRoots) observedRoots.forEach(function (root) {
+    uiObserver.observe(root, observationOptions);
   });
 }
 function syncEditLink(link, lang) {
@@ -165,13 +228,31 @@ function syncPrefetchLink(link) {
 }
 function sync() {
   scheduled = false;
+  if (document.readyState !== 'complete') return;
   var ai = document.getElementById('fern-ask-ai-button');
-  if (document.readyState !== 'complete' || (ai && ai.getAttribute('aria-disabled') === 'true')) return;
+  if (ai && ai.getAttribute('aria-disabled') === 'true') {
+    // This readiness flag can change after the last island event. Reuse the
+    // panel observer for the flag until a full discovery is safe again.
+    if (waitingForAI !== ai) {
+      waitingForAI = ai;
+      pauseBindingChecks();
+      pendingBindings.clear();
+      dirtyElements.clear();
+      dirtyRoots.clear();
+      uiObserver.disconnect();
+      uiObserver.observe(ai, { attributes: true, attributeFilter: ['aria-disabled'] });
+    }
+    return;
+  }
+  if (waitingForAI) {
+    waitingForAI = null;
+    fullSyncRequested = true;
+  }
   var lang = locale();
-  if (!fullSyncRequested && (dirtyRoots.size || readyBindings.size)) {
-    // React can attach bindings without any DOM mutation. Retry only those
-    // controls and links; a page or locale change still takes the full path.
-    readyBindings.forEach(function (element) {
+  if (!fullSyncRequested && (dirtyRoots.size || dirtyElements.size)) {
+    // Late links and deferred React bindings only need local updates.
+    // A page or locale change still takes the full path.
+    dirtyElements.forEach(function (element) {
       if (!element.isConnected) return;
       var root = element.closest(uiSelector);
       if (root) dirtyRoots.add(root);
@@ -180,17 +261,17 @@ function sync() {
     dirtyRoots.forEach(function (root) { if (root.isConnected) changed.push(root); });
     dirtyRoots.clear();
     syncLabels(lang, changed);
-    readyBindings.forEach(function (element) {
+    dirtyElements.forEach(function (element) {
       if (!element.isConnected) return;
       if (element.matches(editLinkSelector)) syncEditLink(element, lang);
       if (element.matches(eagerPrefetchSelector)) syncPrefetchLink(element);
     });
-    readyBindings.clear();
+    dirtyElements.clear();
     return;
   }
   fullSyncRequested = false;
   dirtyRoots.clear();
-  readyBindings.clear();
+  dirtyElements.clear();
   uiObserver.disconnect();
   syncLabels(lang);
   document.querySelectorAll(editLinkSelector).forEach(function (link) { syncEditLink(link, lang); });
@@ -208,8 +289,37 @@ function queueSync() {
   // Leave React's current render/paint turn before updating localized labels.
   window.requestAnimationFrame(function () { window.setTimeout(sync, 0); });
 }
-uiObserver = new MutationObserver(function (records) {
+function discoverAddedControls(record) {
+  var nodes = record.addedNodes;
+  if (!nodes.length) return false;
+  var parent = record.target && record.target.nodeType === 1 && record.target;
+  if (parent && parent.closest(excludedSelector)) return false;
+  var matches = window.__sixmmDocsHost.containsMatchingElement;
+  if (!matches(nodes, discoverySelector)) return false;
+  // Nested controls are already covered by the panel's subtree observer.
+  // Only a new, independent panel needs a fresh set of observation roots.
+  if (parent === document.body && nodes.length === 1 && nodes[0].nodeType === 1 &&
+      nodes[0].hasAttribute('data-radix-popper-content-wrapper')) {
+    // A tooltip or menu has its own root. Its later changes can use the
+    // same observer without rediscovering all page controls.
+    uiObserver.observe(nodes[0], observationOptions);
+    dirtyRoots.add(nodes[0]);
+  } else if ((!parent || !parent.closest(uiSelector)) && matches(nodes, uiSelector)) return true;
+  nodes.forEach(function (node) {
+    if (node.nodeType !== 1) return;
+    if (node.matches(linkSelector)) dirtyElements.add(node);
+    if (node.firstElementChild) node.querySelectorAll(linkSelector).forEach(function (link) {
+      dirtyElements.add(link);
+    });
+  });
+  return false;
+}
+function collectLabelChanges(records) {
   if (scheduled && fullSyncRequested) return;
+  if (waitingForAI) {
+    if (waitingForAI.getAttribute('aria-disabled') !== 'true') schedule();
+    return;
+  }
   var lastElement;
   records.forEach(function (record) {
     var element = record.target.nodeType === 1 ? record.target : record.target.parentElement;
@@ -221,19 +331,30 @@ uiObserver = new MutationObserver(function (records) {
     if (root) dirtyRoots.add(root);
   });
   if (dirtyRoots.size) queueSync();
-});
-// Discover new portals and controls only. Article text updates do not require
-// another whole-document text walk or repeated observers.
-new MutationObserver(function (records) {
-  if (scheduled && fullSyncRequested) return;
-  if (records.some(function (record) {
-    if (!record.addedNodes.length) return false;
-    if (record.target && record.target.nodeType === 1 && record.target.closest(excludedSelector)) return false;
-    return window.__sixmmDocsHost.containsMatchingElement(record.addedNodes, uiSelector);
-  })) schedule();
-}).observe(document.documentElement, { childList:true, subtree:true });
-window.addEventListener('load', schedule);
-window.addEventListener('pageshow', schedule);
-document.addEventListener('astro:page-load', schedule);
-document.addEventListener('fern:island-hydrated', schedule);
-schedule();
+}
+function startInterface() {
+  uiObserver = new MutationObserver(collectLabelChanges);
+  // Discover new portals and controls only. Article text updates do not require
+  // another whole-document text walk or repeated observers.
+  new MutationObserver(function (records) {
+    if (scheduled && fullSyncRequested) return;
+    if (waitingForAI) {
+      if (!waitingForAI.isConnected) schedule();
+      return;
+    }
+    if (records.some(discoverAddedControls)) schedule();
+    else if (dirtyRoots.size || dirtyElements.size) queueSync();
+  }).observe(document.documentElement, { childList:true, subtree:true });
+  window.addEventListener('load', schedule);
+  window.addEventListener('pageshow', schedule);
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) pauseBindingChecks();
+    else if (pendingBindings.size && !bindingRetry) checkPendingBindings();
+  });
+  document.addEventListener('astro:page-load', schedule);
+  document.addEventListener('fern:island-hydrated', schedule);
+  schedule();
+}
+
+if (window.__sixmmDocsHost) startInterface();
+else window.addEventListener('sixmm:host-ready', startInterface, { once: true });

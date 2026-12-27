@@ -5,9 +5,11 @@ slug: sdk/trading-widget/authentication
 canonical-url: https://docs.6mm.com/tr/sdk/trading-widget/authentication
 ---
 
+<span id="önerilen-mod-iş-ortağı-belirteci" data-sixmm-anchor-target="recommended-mode-partner-token" aria-hidden="true"></span>
+
 <span id="recommended-mode-partner-token" data-sixmm-canonical-anchor="recommended-mode-partner-token" aria-hidden="true"></span>
 
-## Önerilen mod: iş ortağı belirteci
+## Önerilen mod: partner-token
 
 partner-token, URL'lere kısa belirteçler koymaktan kaçınır ve apiSecret'yi iş ortağı arka ucunda tutar.
 
@@ -48,11 +50,11 @@ const widget = TradingWidget.create('#trading-widget', {
 ## Arka uç akışı
 
 ```text
-1. Partner frontend receives auth_request from the iframe.
-2. SDK calls tokenProvider.
-3. Partner frontend calls its own backend.
-4. Partner backend validates the partner session.
-5. Partner backend calls 6MM Agent API or Java SDK createEmbedToken.
+1. SDK calls tokenProvider. On initial load, this can precede auth_request.
+2. Partner frontend calls its own backend.
+3. Partner backend validates the partner session.
+4. Partner backend calls 6MM Agent API or Java SDK createEmbedToken.
+5. SDK waits for both auth_request from the iframe and the tokenProvider result.
 6. SDK sends embedToken to the iframe through postMessage.
 7. iframe exchanges embedToken for a 6MM access token.
 8. iframe continues initialization and emits ready.
@@ -65,8 +67,8 @@ const widget = TradingWidget.create('#trading-widget', {
 | Alan | Yön | Tanım |
 | --- | --- | --- |
 | channelId | SDK -> İş ortağı arka ucu | Benzersiz widget oturum tanımlayıcısı. Arka uç bunu createEmbedToken'a aktarmalıdır. |
-| sembol | SDK -> İş ortağı arka ucu | Entegrasyon bağlamı olarak aktarılan mevcut veya ilk ticaret sembolü; bu bir token alım satım çifti izni kısıtlaması değildir. |
-| sebep | SDK -> İş ortağı arka ucu | SDK neden ilk yükleme veya yenileme gibi bir belirteç istiyor? |
+| symbol | SDK -> İş ortağı arka ucu | Entegrasyon bağlamı olarak aktarılan mevcut veya ilk ticaret sembolü; bu bir token alım satım çifti izni kısıtlaması değildir. |
+| reason | SDK -> İş ortağı arka ucu | SDK neden ilk yükleme veya yenileme gibi bir belirteç istiyor? |
 | embedToken | İş ortağı arka ucu -> SDK | Agent SDK veya Temsilci API tarafından oluşturulan kısa ömürlü belirteç. |
 | expireAt | İş ortağı arka ucu -> SDK | Belirteç son kullanma tarihi zaman damgası 6MM tarafından döndürüldü. |
 
@@ -81,11 +83,13 @@ const widget = TradingWidget.create('#trading-widget', {
 | channelId uyumsuzluğu | İsteği reddedin ve widget örneğini yeniden oluşturun. |
 | Kullanıcının ticaret yapmasına izin verilmiyor | İş ortağı tarafından kontrol edilen bir hata döndürün ve yerleştirme jetonu oluşturmayın. |
 
+<span id="uyumluluk-modu-ajan-sso" data-sixmm-anchor-target="compatibility-mode-agent-sso" aria-hidden="true"></span>
+
 <span id="compatibility-mode-agent-sso" data-sixmm-canonical-anchor="compatibility-mode-agent-sso" aria-hidden="true"></span>
 
-## Uyumluluk modu: ajan-sso
+## Uyumluluk modu: agent-sso
 
-Agent-sso eski /agent-giriş bilet akışını korur. Yeni entegrasyonlar için partner token'ı tercih edin.
+agent-sso eski /agent-entry bilet akışını korur. Yeni entegrasyonlar için partner-token'ı tercih edin.
 
 ```js
 const widget = TradingWidget.create('#trading-widget', {
@@ -112,6 +116,6 @@ const widget = TradingWidget.create('#trading-widget', {
 
 Saniyelik sayfalar için, Widget'ta yapılandırılmış `page` ve `tradingMode` ile aynı `partner-token` kimlik doğrulamasını kullanın. Ayrı bir tahmin jetonu yoktur. Her tokenProvider çağrının arka uçtan yeni bir kerelik jeton alması gerekir.
 
-Unix saniyelerinde `embedToken`, `expireAt`'yi ve orijinal `channelId`'yi üst düzey bir nesne olarak döndürün. Agent SDK belirteç yanıtı `channelId` içermiyor; arka ucunuz mevcut Widget kanalını yansıtır. Uç noktanız yanıtları `data` içinde sarıyorsa, tokenProvider'dan dönmeden önce paketi açın.
+Üst düzey bir nesne içinde `embedToken`, `expireAt` (saniye cinsinden Unix zaman damgası) ve orijinal `channelId` değerlerini döndürün. Agent SDK belirteç yanıtı `channelId` içermiyor; arka ucunuz mevcut Widget kanalını yansıtır. Uç noktanız yanıtları `data` içinde sarıyorsa, tokenProvider'dan dönmeden önce paketi açın.
 
 [Tam saniye entegrasyonu](/tr/sdk/agent-sdk/java/seconds-trading) · [Fon ortamı kılavuzu](/tr/sdk/agent-sdk/java/environments)

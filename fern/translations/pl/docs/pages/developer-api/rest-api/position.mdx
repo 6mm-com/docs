@@ -7,7 +7,7 @@ canonical-url: https://docs.6mm.com/pl/developer-api/rest-api/position
 
 > **Uwaga**
 >
-> Punkty końcowe pozycji wymagają zgody na handel.
+> Punkty końcowe pozycji wymagają uprawnień do handlu.
 
 <span id="set-leverage" data-sixmm-canonical-anchor="set-leverage" aria-hidden="true"></span>
 
@@ -18,7 +18,7 @@ POST /v1/private/position/leverage
 Content-Type: application/json
 ```
 
-Główna część zgłoszenia:
+Treść żądania:
 
 ```json
 {
@@ -35,16 +35,18 @@ Pola odpowiedzi:
 | `leverage`  | int32  | Dźwignia    |
 | `timestamp` | int64  | Znacznik czasu   |
 
+<span id="tryb-ustaw-marginesu" data-sixmm-anchor-target="set-margin-mode" aria-hidden="true"></span>
+
 <span id="set-margin-mode" data-sixmm-canonical-anchor="set-margin-mode" aria-hidden="true"></span>
 
-## Tryb Ustaw Marginesu
+## Ustawianie trybu depozytu zabezpieczającego
 
 ```http
 POST /v1/private/position/margin-mode
 Content-Type: application/json
 ```
 
-Główna część zgłoszenia:
+Treść żądania:
 
 ```json
 {
@@ -53,7 +55,7 @@ Główna część zgłoszenia:
 }
 ```
 
-`marginMode`: `1` krzyż, `2` odizolowany.
+`marginMode`: `1` depozyt krzyżowy, `2` depozyt izolowany.
 
 <span id="position-settings" data-sixmm-canonical-anchor="position-settings" aria-hidden="true"></span>
 
@@ -68,12 +70,14 @@ Pola odpowiedzi:
 | Pole        | Typ   | Opis             |
 | ------------ | ------ | ----------------------- |
 | `symbol`     | string | Symbol                  |
-| `marginMode` | int32  | `1` krzyż, `2` odizolowany |
+| `marginMode` | int32  | `1` depozyt krzyżowy, `2` depozyt izolowany |
 | `leverage`   | int32  | Dźwignia                |
+
+<span id="obecne-stanowiska" data-sixmm-anchor-target="current-positions" aria-hidden="true"></span>
 
 <span id="current-positions" data-sixmm-canonical-anchor="current-positions" aria-hidden="true"></span>
 
-## Obecne stanowiska
+## Bieżące pozycje
 
 ```http
 GET /v1/private/position/positions?symbol=BTCUSDT
@@ -90,24 +94,26 @@ Pola odpowiedzi:
 | Pole                         | Typ   | Opis                |
 | ----------------------------- | ------ | -------------------------- |
 | `positions[].symbol`          | string | Symbol                     |
-| `positions[].marginMode`      | string | Tryb marginesowy                |
-| `positions[].positionSide`    | string | Strona pozycyjna              |
+| `positions[].marginMode`      | string | Tryb depozytu zabezpieczającego |
+| `positions[].positionSide`    | string | Kierunek pozycji              |
 | `positions[].leverage`        | int32  | Dźwignia                   |
-| `positions[].quantity`        | string | Ilość pozycji          |
-| `positions[].entryPrice`      | string | Cena wstępu                |
-| `positions[].breakEvenPrice`  | string | Cena rentowna           |
+| `positions[].quantity`        | string | Wielkość pozycji          |
+| `positions[].entryPrice`      | string | Cena otwarcia pozycji                |
+| `positions[].breakEvenPrice`  | string | Cena na progu rentowności           |
 | `positions[].liqPrice`        | string | Cena likwidacyjna          |
-| `positions[].marginRatio`     | string | Wskaźnik marży               |
+| `positions[].marginRatio`     | string | Wskaźnik depozytu zabezpieczającego |
 | `positions[].unrealizedPnl`   | string | Niezrealizowane PnL             |
 | `positions[].roe`             | string | Zwrot z kapitału własnego           |
-| `positions[].nextFundingFee`  | string | Szacowana opłata za kolejne dofinansowanie |
+| `positions[].nextFundingFee`  | string | Szacowana kolejna opłata za finansowanie |
 | `positions[].fundingFeeAccum` | string | Skumulowana opłata za finansowanie    |
-| `positions[].tpPrice`         | string | Cena z wykorzystaniem zysku          |
+| `positions[].tpPrice`         | string | Cena take profit          |
 | `positions[].slPrice`         | string | Cena stop-loss            |
+
+<span id="historia-stanowiska" data-sixmm-anchor-target="position-history" aria-hidden="true"></span>
 
 <span id="position-history" data-sixmm-canonical-anchor="position-history" aria-hidden="true"></span>
 
-## Historia stanowiska
+## Historia pozycji
 
 ```http
 GET /v1/private/position/history?symbol=BTCUSDT&page=1&pageSize=20
@@ -120,7 +126,7 @@ Parametry żądania:
 | `symbol`    | string | Nie       | Symbol                       |
 | `side`      | string | Nie       | `long` / `short`             |
 | `startTime` | int64  | Nie       | Czas rozpoczęcia                   |
-| `endTime`   | int64  | Nie       | Koniec czasu                     |
+| `endTime`   | int64  | Nie       | Czas zakończenia                     |
 | `page`      | int64  | Nie       | Numer strony, domyślny `1`     |
 | `pageSize`  | int64  | Nie       | Liczba elementów na stronę, domyślny `20` |
 
@@ -129,15 +135,15 @@ Pola odpowiedzi:
 | Pole                    | Typ   | Opis               |
 | ------------------------ | ------ | ------------------------- |
 | `list[].symbol`          | string | Symbol                    |
-| `list[].positionSide`    | string | Strona pozycyjna             |
+| `list[].positionSide`    | string | Kierunek pozycji             |
 | `list[].leverage`        | int32  | Dźwignia                  |
-| `list[].maxQuantity`     | string | Maksymalna ilość pozycji |
-| `list[].entryPrice`      | string | Cena wstępu               |
+| `list[].maxQuantity`     | string | Maksymalna wielkość pozycji |
+| `list[].entryPrice`      | string | Cena otwarcia pozycji               |
 | `list[].closePrice`      | string | Cena zamknięcia               |
 | `list[].pnl`             | string | Zrealizowane PnL              |
 | `list[].roe`             | string | Zwrot z kapitału własnego          |
-| `list[].marginMode`      | string | Tryb marginesowy               |
-| `list[].triggerMode`     | int32  | Tryb zamknięcia spustu        |
+| `list[].marginMode`      | string | Tryb depozytu zabezpieczającego |
+| `list[].triggerMode`     | int32  | Sposób wyzwalania zamknięcia pozycji        |
 | `list[].fundingFeeAccum` | string | Skumulowana opłata za finansowanie   |
 | `list[].openedAt`        | int64  | Czas otwarcia                 |
 | `list[].closedAt`        | int64  | Czas zamknięcia                |
@@ -147,7 +153,7 @@ Pola odpowiedzi:
 
 ## Powiązana dokumentacja
 
-- [Reguły marginesów](/pl/trading/margin-rules)
+- [Zasady dotyczące depozytu zabezpieczającego](/pl/trading/margin-rules)
 - [Mechanika dźwigni](/pl/trading/leverage-mechanics)
 - [Ryzyko i likwidacje](/pl/trading/risk-and-liquidations)
 - [Prywatny kanał użytkownika](/pl/developer-api/websocket/private-user-channel)

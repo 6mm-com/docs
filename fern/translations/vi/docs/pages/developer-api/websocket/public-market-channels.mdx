@@ -1,6 +1,6 @@
 ---
 title: "WebSocket Kênh Dữ Liệu Thị Trường Công"
-description: "Phát trực tuyến sổ lệnh, giao dịch, nến và dữ liệu chứng khoán 6MM qua các kênh WebSocket công khai với hướng dẫn đăng ký và kết nối lại."
+description: "Nhận dữ liệu sổ lệnh, giao dịch, nến và thông tin thị trường 6MM qua các kênh WebSocket công khai với hướng dẫn đăng ký và kết nối lại."
 slug: developer-api/websocket/public-market-channels
 canonical-url: https://docs.6mm.com/vi/developer-api/websocket/public-market-channels
 ---
@@ -25,11 +25,11 @@ WebSocket công khai không yêu cầu xác thực.
 
 | Kênh                            | Mô tả                                                        |
 | ---------------------------------- | ------------------------------------------------------------------ |
-| `market.depth.{symbol}`            | Độ sâu sách đặt hàng. Gửi snapshot trước, sau đó cập nhật từng phần |
+| `market.depth.{symbol}`            | Độ sâu sổ lệnh. Gửi snapshot trước, sau đó gửi các bản cập nhật gia tăng |
 | `market.trade.{symbol}`            | Giao dịch mới nhất                                                      |
 | `market.kline.{symbol}.{interval}` | Klines                                                             |
-| `market.ticker.{symbol}`           | Tóm tắt mã chứng khoán đơn                                       |
-| `market.tickers`                   | Tóm tắt mã chứng khoán toàn bộ ký hiệu                                          |
+| `market.ticker.{symbol}`           | Tóm tắt thị trường cho một cặp giao dịch                                       |
+| `market.tickers`                   | Tóm tắt thị trường cho tất cả các cặp giao dịch                                          |
 
 <span id="choose-a-channel" data-sixmm-canonical-anchor="choose-a-channel" aria-hidden="true"></span>
 
@@ -37,7 +37,7 @@ WebSocket công khai không yêu cầu xác thực.
 
 | Nhu cầu ứng dụng | Kênh |
 | --- | --- |
-| Xây dựng hoặc duy trì sổ đơn hàng | `market.depth.{symbol}` |
+| Xây dựng hoặc duy trì sổ lệnh | `market.depth.{symbol}` |
 | Hiển thị nguồn cấp giao dịch trực tiếp | `market.trade.{symbol}` |
 | Vẽ biểu đồ nến | `market.kline.{symbol}.{interval}` |
 | Hiển thị một tóm tắt thị trường | `market.ticker.{symbol}` |
@@ -64,20 +64,24 @@ WebSocket công khai không yêu cầu xác thực.
 }
 ```
 
-Sử dụng `topic` để định tuyến mỗi tin nhắn đến đúng người xử lý và `ts` để quan sát thời gian gửi. Đối tượng `data` chứa payload cho kênh đã đăng ký.
+Sử dụng `topic` để chuyển từng thông điệp đến đúng trình xử lý và `ts` để theo dõi thời gian truyền. Đối tượng `data` chứa dữ liệu của kênh đã đăng ký.
+
+<span id="xử-lý-sổ-đặt-hàng" data-sixmm-anchor-target="order-book-handling" aria-hidden="true"></span>
 
 <span id="order-book-handling" data-sixmm-canonical-anchor="order-book-handling" aria-hidden="true"></span>
 
-## Xử lý sổ đặt hàng
+## Xử lý sổ lệnh
 
-Kênh chiều sâu gửi ảnh chụp trước rồi mới cập nhật từng bước. Khởi tạo sổ cục bộ từ snapshot trước khi áp dụng cập nhật. Sau khi kết nối lại, tạo phiên mới, đăng ký lại và xây dựng lại cuốn sách cục bộ từ snapshot tiếp theo thay vì tiếp tục từ trạng thái cũ trong bộ nhớ.
+Kênh độ sâu gửi snapshot trước, sau đó gửi các bản cập nhật gia tăng. Hãy khởi tạo sổ lệnh cục bộ từ snapshot trước khi áp dụng các bản cập nhật. Sau khi kết nối lại, hãy tạo phiên mới, đăng ký lại và dựng lại sổ lệnh cục bộ từ snapshot tiếp theo thay vì tiếp tục dùng trạng thái cũ trong bộ nhớ.
+
+<span id="khuyến-nghị-sản-xuất" data-sixmm-anchor-target="production-recommendations" aria-hidden="true"></span>
 
 <span id="production-recommendations" data-sixmm-canonical-anchor="production-recommendations" aria-hidden="true"></span>
 
-## Khuyến nghị sản xuất
+## Khuyến nghị cho môi trường vận hành thực tế
 
 - Tạo một `id` duy nhất cho mỗi yêu cầu đăng ký, hủy đăng ký và ping.
-- Xác nhận xác nhận đăng ký trước khi coi kênh là đang hoạt động.
+- Kiểm tra xem đã nhận được xác nhận đăng ký chưa trước khi coi kênh là đang hoạt động.
 - Đăng ký lại mọi chủ đề bắt buộc sau khi kết nối lại.
 - Giữ các lần đọc mạng tách biệt với xử lý cơ sở dữ liệu hoặc giao diện người dùng chậm hơn.
 - Giám sát tần suất ngắt kết nối, độ trễ xử lý tin nhắn và các tải trọng bị lỗi.

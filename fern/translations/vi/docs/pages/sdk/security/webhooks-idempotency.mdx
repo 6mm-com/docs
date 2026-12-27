@@ -1,5 +1,5 @@
 ---
-title: "Webhook Xác minh chữ ký & quyền sở hữu"
+title: "Xác minh chữ ký Webhook và tính lũy đẳng"
 subtitle: "Xác minh nội dung Webhook thô, xác nhận bằng cách sử dụng mã trạng thái HTTP, đồng thời xử lý các lần thử lại và trùng lặp một cách đáng tin cậy."
 slug: sdk/security/webhooks-idempotency
 canonical-url: https://docs.6mm.com/vi/sdk/security/webhooks-idempotency
@@ -16,18 +16,20 @@ Tất cả bốn loại sự kiện đều sử dụng một lệnh gọi lại 
 | tiêu đề | Sự miêu tả |
 | --- | --- |
 | `X-Agent-Timestamp` | Dấu thời gian Unix tính bằng giây. |
-| `X-Agent-Nonce` | Không. |
+| `X-Agent-Nonce` | Chuỗi ký tự ngẫu nhiên (nonce). |
 | `X-Agent-Signature` | HMAC-SHA256 chữ ký thập lục phân. |
 
 ```text
 timestamp + nonce + rawBody
 ```
 
+<span id="sự-kiện-bình-thường" data-sixmm-anchor-target="order-idempotency" aria-hidden="true"></span>
+
 <span id="order-idempotency" data-sixmm-canonical-anchor="order-idempotency" aria-hidden="true"></span>
 
-## sự kiện bình thường
+## Tính lũy đẳng của sự kiện
 
-Liên tục loại bỏ trùng lặp trong phạm vi người bán và `environment`, một cách nguyên tử với quá trình xử lý kinh doanh. Các giá trị `notificationId` khác nhau xác định các thông báo `FIRST` / `UPGRADE` / `REMINDER` độc lập; không loại bỏ thông báo bằng cách nhóm theo người dùng, tập hoặc `eventType`. Không thể sử dụng khóa tạm thời trống để loại bỏ trùng lặp. SDK chỉ trả về khóa trợ giúp; nó không tồn tại hoặc xử lý dữ liệu kinh doanh. Ghi nhận cùng một danh tính với một cơ thể khác là xung đột; không ghi đè lên phần thân đã được xử lý.
+Lưu bền vững bản ghi chống trùng lặp theo từng cặp bên bán và `environment`, đồng thời ghi nhận kết quả xử lý nghiệp vụ trong cùng một giao dịch nguyên tử. Các giá trị `notificationId` khác nhau xác định các thông báo `FIRST` / `UPGRADE` / `REMINDER` độc lập. Không bỏ thông báo bằng cách nhóm theo người dùng, đợt cảnh báo hoặc `eventType`. Không dùng khóa lũy đẳng trống để chống trùng lặp. SDK chỉ trả về khóa hỗ trợ, không lưu trữ hay xử lý dữ liệu nghiệp vụ. Nếu cùng khóa nhưng khác nội dung, hãy ghi nhận xung đột và không ghi đè nội dung đã xử lý.
 
 <span id="verification-flow" data-sixmm-canonical-anchor="verification-flow" aria-hidden="true"></span>
 
@@ -35,9 +37,9 @@ Liên tục loại bỏ trùng lặp trong phạm vi người bán và `environm
 
 Sử dụng bí mật thương mại API để tính toán HMAC-SHA256 chữ ký thập lục phân của `timestamp + nonce + rawBody`. Xác minh các byte nhận được ban đầu; trước tiên không định dạng JSON, đổi tên các trường hoặc sắp xếp lại phần nội dung.
 
-Trước tiên, hãy xác minh chữ ký, sau đó kiểm tra khoảng thời gian (khuyến nghị ±300 giây), người bán và môi trường. Tiếp theo, trích xuất danh tính bình thường và xử lý thông báo một cách đáng tin cậy. Bảo toàn các giá trị sự kiện chưa biết để chẩn đoán; không bao giờ hiểu chúng là sự thành công của quỹ. Trình trợ giúp xác minh không thực hiện kiểm tra thời gian, quyền sở hữu hoặc kiểm tra loại bỏ trùng lặp liên tục.
+Trước tiên, hãy xác minh chữ ký, sau đó kiểm tra khoảng thời gian (khuyến nghị ±300 giây), bên bán và môi trường. Tiếp theo, trích xuất khóa lũy đẳng và xử lý thông báo một cách đáng tin cậy. Giữ nguyên các giá trị sự kiện chưa biết để chẩn đoán. Không bao giờ coi các giá trị đó là dấu hiệu giao dịch tiền thành công. Hàm hỗ trợ xác minh không kiểm tra khoảng thời gian, quyền sở hữu hoặc thông báo trùng lặp dựa trên bản ghi được lưu bền vững.
 
-Trả về HTTP 2xx sau khi hoàn tất xử lý hoặc xác nhận một bản sao giống hệt nhau; trả về không phải 2xx khi thất bại. Người gửi cảnh báo có thời gian chờ HTTP là 5 giây và có tối đa 8 lần thử. Thử lại giữ lại cơ thể đông lạnh; chỉ có dấu thời gian chữ ký và thay đổi nonce. Trả lời kịp thời sau khi chấp nhận đáng tin cậy; công việc kinh doanh lâu dài có thể sử dụng các nhiệm vụ thường xuyên của chính thương gia.
+Trả về HTTP 2xx sau khi xử lý xong hoặc xác nhận đây là thông báo trùng lặp có cùng nội dung. Nếu xử lý thất bại, hãy trả về mã trạng thái ngoài nhóm 2xx. Bên gửi cảnh báo đặt thời gian chờ HTTP là 5 giây và thực hiện tối đa 8 lần gửi. Mỗi lần thử lại, nội dung yêu cầu được giữ nguyên. Chỉ dấu thời gian của chữ ký và nonce thay đổi. Hãy phản hồi ngay sau khi đã bảo đảm tiếp nhận thông báo một cách đáng tin cậy. Bên bán có thể xử lý bất đồng bộ các công việc tốn thời gian bằng các tác vụ được lưu bền vững của mình.
 
 Thông báo của người bán không phụ thuộc vào trạng thái trực tuyến của người dùng. Các lần đẩy của người dùng nền tảng chỉ được thực hiện trực tuyến với nỗ lực tốt nhất, không có tính năng phát lại ngoại tuyến; giai đoạn một không có hộp thư thông báo.
 
@@ -49,7 +51,7 @@ Lệnh gọi lại và cảnh báo thanh lý quỹ sử dụng **chỉ mã trạ
 
 | Phản hồi của người bán | Hành vi nền tảng |
 | --- | --- |
-| HTTP 200–299, bao gồm 200, 202 và 204 | Giao hàng thành công; tự động dừng gửi lại sau khi trạng thái thành công được duy trì. |
+| HTTP 200–299, bao gồm 200, 202 và 204 | Gửi thông báo thành công. Hệ thống ngừng tự động gửi lại sau khi trạng thái thành công được lưu bền vững. |
 | Phản hồi cuối cùng không phải 2xx, bao gồm 400, 401, 403, 409, 429, 500 và 503 | Việc phân phối không thành công và việc thử lại tuân theo chính sách chờ đợi hiện có; sau giới hạn lần thử, nó được đánh dấu `DEAD`. 4xx không tự động xác nhận thông báo. |
 | Lỗi kết nối hoặc hết thời gian phản hồi mà không có phản hồi có thể sử dụng được | Kết quả không được xác nhận và thử lại theo chính sách thất bại. |
 
@@ -122,9 +124,9 @@ Nếu khung hoặc trình xử lý ngoại lệ chung bao gồm các lỗi kinh 
 
 ### Xác nhận đáng tin cậy và phân phối trùng lặp
 
-Lệnh đề xuất: xác minh chữ ký và kiểm tra thời gian/người bán/môi trường → trích xuất danh tính bình thường → xử lý dữ liệu kinh doanh và bản ghi chống trùng lặp thành công trong giao dịch hoặc lưu một cách đáng tin cậy một nhiệm vụ đang chờ xử lý → trả về 200/204 sau khi cam kết thành công. Không trả về 2xx hoặc đánh dấu thông báo đã xử lý trước khi ghi cơ sở dữ liệu thành công.
+Trình tự đề xuất: xác minh chữ ký và kiểm tra thời gian, bên bán, môi trường → trích xuất khóa lũy đẳng → xử lý dữ liệu nghiệp vụ và ghi lại kết quả thành công để chống trùng lặp trong cùng một giao dịch hoặc lưu tác vụ đang chờ xử lý một cách đáng tin cậy → trả về 200/204 sau khi giao dịch được xác nhận thành công. Không trả về 2xx hoặc đánh dấu thông báo là đã xử lý trước khi ghi thành công vào cơ sở dữ liệu.
 
-Việc phân phối trùng lặp vẫn có thể xảy ra sau khi quá trình xử lý của người bán thành công: phản hồi có thể bị mất hoặc nền tảng có thể nhận được 2xx nhưng không tồn tại được `SUCCESS`. Lệnh gọi lại HTTP không đảm bảo giao hàng một lần. Liên tục loại bỏ trùng lặp trong phạm vi người bán và `environment`. Quỹ sử dụng `orderType:orderId:targetStatus`; cảnh báo sử dụng `liquidation.warning:notificationId`. Đối với nội dung giống hệt đã được xử lý, hãy trả lại 2xx mà không ghi có tiền hoặc đưa ra lời nhắc lại. Đối với cùng một danh tính với một nội dung khác, hãy ghi lại xung đột và trả về không phải 2xx; không ghi đè lên bản ghi gốc.
+Ngay cả khi bên bán đã xử lý thông báo thành công, thông báo đó vẫn có thể được gửi lại. Phản hồi có thể bị mất hoặc nền tảng có thể nhận được 2xx nhưng không lưu được trạng thái `SUCCESS` một cách bền vững. Callback HTTP không đảm bảo mỗi thông báo chỉ được gửi một lần. Hãy lưu bền vững bản ghi chống trùng lặp theo từng cặp bên bán và `environment`. Dùng khóa `orderType:orderId:targetStatus` cho giao dịch tiền và `liquidation.warning:notificationId` cho cảnh báo. Nếu nội dung thông báo trùng khớp với nội dung đã xử lý, hãy trả về 2xx mà không ghi có thêm lần nữa hoặc gửi lại lời nhắc. Nếu cùng khóa nhưng khác nội dung, hãy ghi nhận xung đột và trả về mã trạng thái ngoài nhóm 2xx. Không ghi đè bản ghi gốc.
 
 Xác nhận thành công có nghĩa là người bán đã nhận được/xử lý thông báo chứ không phải hoạt động nạp tiền đã thành công. Sau khi ghi lại thông báo về số tiền hợp lệ bằng `targetStatus=FAILED`, đồng thời trả về 2xx; lỗi đơn hàng không phải là lý do để từ chối xác nhận thông báo.
 

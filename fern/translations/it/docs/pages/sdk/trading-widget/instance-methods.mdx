@@ -11,23 +11,25 @@ canonical-url: https://docs.6mm.com/it/sdk/trading-widget/instance-methods
 
 | Metodo | Scopo |
 | --- | --- |
-| distruggere() | Rimuovi l'iframe e rilascia i listener di eventi. |
+| destroy() | Rimuovi l'iframe e rilascia i listener di eventi. |
 | getState() | Leggi lo stato attuale del ciclo di vita SDK |
 | whenReady() | Attendi fino al completamento dell'inizializzazione dell'iframe. |
-| setSymbol(simbolo) | Cambia la coppia di trading all'interno dell'iframe. |
-| setTheme(tema) | Aggiorna il parametro del tema iframe. |
+| setSymbol(symbol) | Cambia la coppia di trading all'interno dell'iframe. |
+| setTheme(theme) | Aggiorna il parametro del tema iframe. |
 | setLocale(locale) | Cambia la lingua dell'iframe. |
-| setSize(larghezza, altezza) | Aggiorna le dimensioni dell'iframe. |
-| ricaricare() | Ricarica l'iframe corrente. |
-| refreshAuth(motivo) | Attiva il flusso di aggiornamento dell'autenticazione del widget. |
-| setTokenProvider(fornitore) | Sostituisci il provider utilizzato dalla modalità token partner. |
-| on(evento, gestore) | Iscriviti agli eventi runtime e ricevi una funzione di annullamento dell'iscrizione. |
+| setSize(width, height) | Aggiorna le dimensioni dell'iframe. |
+| reload() | Ricarica l'iframe corrente. |
+| refreshAuth(reason) | Attiva il flusso di aggiornamento dell'autenticazione del widget. |
+| setTokenProvider(provider) | Sostituisci il provider utilizzato dalla modalità token partner. |
+| on(event, handler) | Iscriviti agli eventi runtime e ricevi una funzione di annullamento dell'iscrizione. |
 
-<span id="destroy" data-sixmm-canonical-anchor="destroy" aria-hidden="true"></span>
+<span id="distruggere" data-sixmm-anchor-target="destroy" aria-hidden="true"></span>
 
-## distruggere()
+<span data-sixmm-canonical-anchor="destroy" aria-hidden="true"></span>
 
-Rimuovi l'iframe, cancella i listener ed emetti distrutti una volta per l'istanza corrente.
+## destroy()
+
+Rimuove l'iframe, cancella i listener ed emette l'evento destroyed una sola volta per l'istanza corrente.
 
 ```js
 widget.destroy()
@@ -43,7 +45,7 @@ Leggere lo stato corrente del ciclo di vita dell'istanza del widget.
 const state = widget.getState()
 ```
 
-I valori restituiti includono caricamento, autenticazione, pronto, errore e distrutto.
+I valori restituiti includono loading, authenticating, ready, error e destroyed.
 
 <span data-sixmm-canonical-anchor="whenready" aria-hidden="true"></span>
 
@@ -55,9 +57,11 @@ Attendi che l'iframe termini l'inizializzazione prima di eseguire la logica dell
 await widget.whenReady()
 ```
 
+<span id="setsymbolsimbolo" data-sixmm-anchor-target="setsymbol-symbol" aria-hidden="true"></span>
+
 <span id="setsymbol-symbol" data-sixmm-canonical-anchor="setsymbol-symbol" aria-hidden="true"></span>
 
-## setSymbol(simbolo)
+## setSymbol(symbol)
 
 Cambia la coppia di trading all'interno dell'iframe. Se l'iframe è ancora in fase di inizializzazione, SDK mette in coda il comando e lo invia dopo essere pronto.
 
@@ -65,9 +69,11 @@ Cambia la coppia di trading all'interno dell'iframe. Se l'iframe è ancora in fa
 widget.setSymbol('ETHUSDT')
 ```
 
+<span id="setthemetema" data-sixmm-anchor-target="settheme-theme" aria-hidden="true"></span>
+
 <span id="settheme-theme" data-sixmm-canonical-anchor="settheme-theme" aria-hidden="true"></span>
 
-## setTheme(tema)
+## setTheme(theme)
 
 Aggiorna il parametro del tema utilizzato dall'iframe di trading incorporato.
 
@@ -88,9 +94,11 @@ widget.setLocale('en-US')
 widget.setLocale('zh-CN')
 ```
 
+<span id="setsizelarghezza-altezza" data-sixmm-anchor-target="setsize-width-height" aria-hidden="true"></span>
+
 <span id="setsize-width-height" data-sixmm-canonical-anchor="setsize-width-height" aria-hidden="true"></span>
 
-## setSize(larghezza, altezza)
+## setSize(width, height)
 
 Aggiorna la dimensione dell'iframe DOM e notifica all'iframe la nuova dimensione esterna. I valori numerici vengono convertiti in px.
 
@@ -98,29 +106,36 @@ Aggiorna la dimensione dell'iframe DOM e notifica all'iframe la nuova dimensione
 widget.setSize('100%', 720)
 ```
 
-<span id="reload" data-sixmm-canonical-anchor="reload" aria-hidden="true"></span>
+<span id="ricaricare" data-sixmm-anchor-target="reload" aria-hidden="true"></span>
 
-## ricaricare()
+<span data-sixmm-canonical-anchor="reload" aria-hidden="true"></span>
+
+## reload()
 
 Ricarica l'iframe corrente e attendi che venga inizializzato nuovamente.
 
 ```js
 widget.reload()
+await widget.whenReady()
 ```
+
+<span id="refreshauthmotivo" data-sixmm-anchor-target="refreshauth-reason" aria-hidden="true"></span>
 
 <span id="refreshauth-reason" data-sixmm-canonical-anchor="refreshauth-reason" aria-hidden="true"></span>
 
-## refreshAuth(motivo)
+## refreshAuth(reason)
 
-Chiedi all'iframe di aggiornare il flusso di autenticazione corrente. Il valore del motivo facoltativo viene inoltrato per la registrazione e il controllo del flusso.
+Questo metodo è disponibile solo in modalità `partner-token`. Chiedi all'iframe di aggiornare il flusso di autenticazione corrente. Il valore del motivo facoltativo viene inoltrato per la registrazione e il controllo del flusso.
 
 ```js
 widget.refreshAuth('manual')
 ```
 
+<span id="settokenproviderfornitore" data-sixmm-anchor-target="settokenprovider-provider" aria-hidden="true"></span>
+
 <span id="settokenprovider-provider" data-sixmm-canonical-anchor="settokenprovider-provider" aria-hidden="true"></span>
 
-## setTokenProvider(fornitore)
+## setTokenProvider(provider)
 
 Sostituisci il tokenProvider utilizzato dalla modalità partner-token. Il SDK chiama il provider quando l'iframe richiede un nuovo token di incorporamento.
 
@@ -137,9 +152,11 @@ widget.setTokenProvider(async ({ channelId, symbol, reason }) => {
 })
 ```
 
+<span id="onevento-gestore" data-sixmm-anchor-target="on-event-handler" aria-hidden="true"></span>
+
 <span id="on-event-handler" data-sixmm-canonical-anchor="on-event-handler" aria-hidden="true"></span>
 
-## on(evento, gestore)
+## on(event, handler)
 
 Sottoscrivere un evento di runtime. La funzione restituita rimuove il listener.
 

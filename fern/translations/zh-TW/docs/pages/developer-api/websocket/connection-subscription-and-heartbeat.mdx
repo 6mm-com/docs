@@ -52,11 +52,13 @@ wss://ws.6mm.com/ws
 { "id": "1772007814668", "op": "ping", "args": [] }
 ```
 
+<span id="訊息信封" data-sixmm-anchor-target="message-envelope" aria-hidden="true"></span>
+
 <span id="message-envelope" data-sixmm-canonical-anchor="message-envelope" aria-hidden="true"></span>
 
-## 訊息信封
+## 訊息外層格式
 
-公開推送使用一致的信封：
+公開頻道的推送訊息使用統一的外層格式：
 
 ```json
 {
@@ -72,41 +74,45 @@ wss://ws.6mm.com/ws
 ## 營運建議
 
 - 為每個訂閱、取消訂閱及 ping 請求產生唯一的客戶端 `id` 。
-- 將 reconnect 視為新會議，並重新訂閱必要的主題。
+- 每次重新連線後，請將連線視為新的工作階段，並手動重新訂閱必要的公開行情主題。
 - 驗證回傳的 `topic` 是否符合您的服務所期望的通道。
-- 在涉及私人訂單或帳戶事件時，保持訊息處理冪分。
+- 處理私有訂單或帳戶事件時，確保訊息處理具備冪等性。
 - 記錄連線狀態變更、訂閱確認及異常斷線。
+
+<span id="reconnect-工作流程" data-sixmm-anchor-target="reconnect-workflow" aria-hidden="true"></span>
 
 <span id="reconnect-workflow" data-sixmm-canonical-anchor="reconnect-workflow" aria-hidden="true"></span>
 
-## Reconnect 工作流程
+## 重新連線流程
 
-1. 關閉或丟棄先前的插座並建立新的連線。
+1. 關閉或捨棄舊的通訊端，然後建立新連線。
 2. 使用有效的 listenKey 或存取權杖重新認證私有串流。
-3. 重新訂閱所有必修主題，並等待成功確認。
+3. 手動重新訂閱所有必要的公開行情主題，並等待各項訂閱的成功確認訊息。
 4. 在套用增量更新前，先以新的快照取代本地訂單簿狀態。
-5. 若私人事件未被遺漏，應透過 REST 調和未決訂單、立場及平衡。
+5. 若可能漏接私有事件，請透過 REST 核對未完成的訂單、倉位及餘額。
 
-用有界指數退回搭配抖動來嘗試重連。持續重新連線的客戶端應該會提醒接線員，而不是無限期重試且無法看到。
+重新連線時，請採用設有上限的指數退避，並加入隨機抖動。若用戶端持續反覆重連，應通知維運人員，避免在無人知情的情況下無限重試。
+
+<span id="心跳與陳舊連結" data-sixmm-anchor-target="heartbeat-and-stale-connections" aria-hidden="true"></span>
 
 <span id="heartbeat-and-stale-connections" data-sixmm-canonical-anchor="heartbeat-and-stale-connections" aria-hidden="true"></span>
 
-## 心跳與陳舊連結
+## 心跳與失效連線
 
-- 追蹤最近的入站訊息及成功回應 ping。
+- 記錄最近一次收到訊息及最近一次收到成功 ping 回執的時間。
 - 使用生產環境核准的心跳間隔與空閒閾值。
-- 當設定的閾值超過時，即使 TCP socket 仍然顯示開啟，仍將連線視為過時。
-- 不要重複使用舊套接字的訂閱;每次重新連線後都要明確重新訂閱。
+- 超過設定的閾值時，即使 TCP 通訊端看似仍開啟，也應將連線視為失效。
+- 請勿沿用舊連線的訂閱狀態。認證成功後，伺服器會自動為此連線訂閱目前使用者的私有頻道，無需手動訂閱該頻道。
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 
 ## 相關文件
 
-- [公開市場通道]（/developer-api/websocket/public-market-channels）：主題、訂單簿連續性、交易、蠟燭及股票行情。
-- [私人用戶通道]（/developer-api/websocket/private-user-channel）： listenKey 生命週期與認證事件。
-- [整合建議]（/developer-api/integration-recommendations）：重試、冪等性、監控及發射測試。
+- [公開行情頻道](/zh-TW/developer-api/websocket/public-market-channels)：主題、訂單簿連續性、成交、K 線及行情摘要。
+- [私人用戶通道](/zh-TW/developer-api/websocket/private-user-channel)：listenKey 生命週期與驗證後的事件。
+- [整合建議](/zh-TW/developer-api/integration-recommendations)：重試、冪等性、監控及上線測試。
 {/* sixmm-localized-link-repair:start */}
-<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" aria-hidden="true"></span>
+<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" data-sixmm-related-locales="zh-TW ar" data-sixmm-related-fallback="related-documentation" aria-hidden="true"></span>
 
 ## 相關頁面
 

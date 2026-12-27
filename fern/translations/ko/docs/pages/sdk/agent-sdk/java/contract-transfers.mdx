@@ -68,8 +68,7 @@ TransferResponse resp = client.transfer(TransferRequest.fixedByPlatformUserId(
 
 ### 두 ID 모두 제공
 
-두 ID가 모두 제공되면 서비스는 두 ID가 동일한 ID를 가리키는지 확인합니다.
-바인딩된 사용자.
+두 ID를 모두 지정하면 서비스는 두 ID가 동일한 사용자에게 연결되어 있는지 확인합니다.
 
 ```java
 TransferRequest req = TransferRequest
@@ -149,13 +148,13 @@ TransferAllOutResponse resp = client.transferAllOut(
 응답의 `amount`은 실제 전송된 금액입니다.
 
 
+<span id="역순" data-sixmm-anchor-target="reverse-order" aria-hidden="true"></span>
+
 <span id="reverse-order" data-sixmm-canonical-anchor="reverse-order" aria-hidden="true"></span>
 
-## 역순
+## 이체 역처리 주문
 
-Reverse는 백엔드가 성공할 때 성공적인 전송 주문을 보상하는 데 사용됩니다.
-역방향 흐름을 지원합니다. 일반적인 사례에는 파트너 현지 주문 예외가 포함됩니다.
-또는 수동 조정 롤백.
+백엔드에서 이체 역처리를 지원하는 경우 성공한 이체 주문을 역처리할 수 있습니다. 예를 들어 파트너 측의 주문 처리 중 오류가 발생하거나 수동 대사 과정에서 이체를 되돌려야 할 때 사용합니다.
 
 ```java
 import com.sixmm.agent.model.ReverseOrderRequest;
@@ -173,16 +172,15 @@ System.out.println(resp.orderStatus);
 
 | 필드 | 유형 | 필수의 | 설명 |
 | --- | --- | --- | --- |
-| `origOrderNo` | string | 예 | 원본 이전 주문 번호 |
-| `reverseOrderNo` | string | 예 | 전역적으로 고유한 역순 번호 |
-| `reverseReason` | string | 예 | 반대 이유 |
+| `origOrderNo` | string | 예 | 원래 이체 주문 번호 |
+| `reverseOrderNo` | string | 예 | 전체 시스템에서 고유해야 하는 이체 역처리 주문 번호 |
+| `reverseReason` | string | 예 | 이체 역처리 사유 |
 
 참고:
 
-- 역방향은 일반적인 취소 작업이 아닙니다.
-- 역순 주문도 주문 번호별로 멱등성이 있어야 합니다.
-- 원래 주문이 취소된 후 webhook는 원래 주문의
-`REVERSED` 최종 상태입니다.
+- 이체 역처리는 일반적인 주문 취소와 다릅니다.
+- 이체 역처리 주문도 주문 번호를 기준으로 멱등성을 보장해야 합니다.
+- 역처리 후 원래 주문의 최종 상태인 `REVERSED`가 Webhook으로 전달될 수 있습니다.
 
 
 <span id="query-order" data-sixmm-canonical-anchor="query-order" aria-hidden="true"></span>
@@ -263,7 +261,7 @@ resp.orders.forEach(order -> System.out.println(order.orderNo));
 
 ## 자금 이벤트 콜백
 
-`transfer.completed`는 `SUCCESS`, `FAILED` 또는 `REVERSED`의 원래 주문 업데이트를 전달할 수 있습니다. `reverse.completed`는 역주문 터미널 이벤트입니다. `transfer.dead`는 확인된 실패가 아니라 재시도 후에도 최종 상태가 확인되지 않은 상태로 남아 있으며 수동 조정이 필요함을 의미합니다. 이벤트 이름만으로는 자금이 적립되었음을 증명할 수 없습니다.
+`transfer.completed`는 `SUCCESS`, `FAILED` 또는 원래 주문의 상태가 `REVERSED`로 변경되었다는 정보를 전달할 수 있습니다. `reverse.completed`는 이체 역처리 주문의 최종 상태를 알리는 이벤트입니다. `transfer.dead`는 재시도 후에도 최종 상태를 확인할 수 없어 수동 대조가 필요하다는 뜻입니다. 실패가 확정된 것은 아닙니다. 이벤트 이름만으로는 자금이 입금되었다고 판단할 수 없습니다.
 
 성공적인 승인은 성공적인 자금 이동과 다릅니다. 유효한 `targetStatus=FAILED` 알림을 기록한 후 HTTP 2xx도 반환합니다. 판매자 및 `environment` 범위 내에서 `orderType:orderId:targetStatus`에 의한 자금 이벤트 중복 제거를 지속합니다.
 

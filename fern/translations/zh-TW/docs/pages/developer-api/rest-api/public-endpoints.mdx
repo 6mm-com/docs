@@ -1,6 +1,6 @@
 ---
 title: "公共端點"
-description: "存取工具、行情行情、訂單簿、交易及其他未經認證的市場資訊的公開 6MM API 端點。"
+description: "查閱 6MM 公開 REST 端點，瞭解如何查詢服務版本、伺服器時間與損益排行榜，以及如何登入、更新權杖與整合代理商單一登入。"
 slug: developer-api/rest-api/public-endpoints
 canonical-url: https://docs.6mm.com/zh-TW/developer-api/rest-api/public-endpoints
 ---
@@ -13,9 +13,11 @@ canonical-url: https://docs.6mm.com/zh-TW/developer-api/rest-api/public-endpoint
 https://api.6mm.com
 ```
 
+<span id="服役版本" data-sixmm-anchor-target="service-version" aria-hidden="true"></span>
+
 <span id="service-version" data-sixmm-canonical-anchor="service-version" aria-hidden="true"></span>
 
-## 服役版本
+## 服務版本
 
 ```http
 GET /v1/version
@@ -31,7 +33,7 @@ GET /v1/version
 GET /v1/time
 ```
 
-多累積服務時間。此端點可用於校準用戶端簽署前 API Key 時間。
+取得伺服器時間。使用 API Key 簽署請求前，可透過此端點校準用戶端時間。
 
 <span id="user-login" data-sixmm-canonical-anchor="user-login" aria-hidden="true"></span>
 
@@ -43,12 +45,12 @@ POST /v1/public/user/login
 
 請求參數：
 
-| 參數    | 類型   | 必修 | 描述                             |
+| 參數 | 類型 | 必填 | 描述 |
 | ------------ | ------ | -------- | --------------------------------------- |
-| `username`   | string | 是的      | 用戶名，長度 3 - 32                 |
-| `password`   | string | 是的      | 密碼，長度 1 - 64                 |
-| `deviceId`   | string | 不       | 裝置指紋，最多可輸入 64 個字元 |
-| `deviceName` | string | 不       | 裝置名稱，最多 128 字元       |
+| `username`   | string | 是      | 用戶名，長度 3 - 32                 |
+| `password`   | string | 是      | 密碼，長度 1 - 64                 |
+| `deviceId`   | string | 否       | 裝置指紋，最多可輸入 64 個字元 |
+| `deviceName` | string | 否       | 裝置名稱，最多 128 字元       |
 
 請求範例：
 
@@ -89,18 +91,22 @@ POST /v1/public/user/refresh-token
 
 回應欄位：
 
-| 場地          | 類型   | 描述              |
+| 欄位 | 類型 | 描述 |
 | -------------- | ------ | ------------------------ |
 | `accessToken`  | string | 新存取令牌         |
 | `accessExpire` | int64  | 存取權杖的有效期限 |
 
+<span id="特工-sso" data-sixmm-anchor-target="agent-sso" aria-hidden="true"></span>
+
 <span id="agent-sso" data-sixmm-canonical-anchor="agent-sso" aria-hidden="true"></span>
 
-## 特工 SSO
+## 代理商單一登入（SSO）
+
+<span id="換票" data-sixmm-anchor-target="ticket-exchange" aria-hidden="true"></span>
 
 <span id="ticket-exchange" data-sixmm-canonical-anchor="ticket-exchange" aria-hidden="true"></span>
 
-## 換票
+## 兌換票證
 
 ```http
 POST /v1/public/agent-sso/exchange-ticket
@@ -108,22 +114,24 @@ POST /v1/public/agent-sso/exchange-ticket
 
 請求參數：
 
-| 參數  | 類型   | 必修 | 描述                                 |
+| 參數 | 類型 | 必填 | 描述 |
 | ---------- | ------ | -------- | ------------------------------------------- |
-| `ticket`   | string | 是的      | 由代理服務開具的一次性票券 |
-| `deviceId` | string | 不       | 裝置指紋，最多可輸入 64 個字元     |
+| `ticket`   | string | 是      | 由代理服務開具的一次性票券 |
+| `deviceId` | string | 否       | 裝置指紋，最多可輸入 64 個字元     |
 
 回應欄位：
 
-| 場地          | 類型   | 描述              |
+| 欄位 | 類型 | 描述 |
 | -------------- | ------ | ------------------------ |
 | `accessToken`  | string | 存取令牌             |
 | `accessExpire` | int64  | 存取權杖的有效期限 |
 | `redirectPath` | string | 建議重定向路徑  |
 
+<span id="embed-代幣交易所" data-sixmm-anchor-target="embed-token-exchange" aria-hidden="true"></span>
+
 <span id="embed-token-exchange" data-sixmm-canonical-anchor="embed-token-exchange" aria-hidden="true"></span>
 
-## Embed 代幣交易所
+## 兌換嵌入式交易權杖
 
 ```http
 POST /v1/public/agent-sso/exchange-embed-token
@@ -131,15 +139,15 @@ POST /v1/public/agent-sso/exchange-embed-token
 
 請求參數：
 
-| 參數    | 類型   | 必修 | 描述                                                    |
+| 參數 | 類型 | 必填 | 描述 |
 | ------------ | ------ | -------- | -------------------------------------------------------------- |
-| `embedToken` | string | 是的      | 由代理服務發行的短命嵌入式交易代幣 |
-| `channelId`  | string | 是的      | 嵌入 iframe 通道 ID，最多 128 個字元               |
-| `deviceId`   | string | 不       | 裝置指紋，最多可輸入 64 個字元                        |
+| `embedToken` | string | 是 | 由代理商服務簽發的短效嵌入式交易權杖 |
+| `channelId`  | string | 是      | 嵌入 iframe 通道 ID，最多 128 個字元               |
+| `deviceId`   | string | 否       | 裝置指紋，最多可輸入 64 個字元                        |
 
 回應欄位：
 
-| 場地          | 類型   | 描述              |
+| 欄位 | 類型 | 描述 |
 | -------------- | ------ | ------------------------ |
 | `accessToken`  | string | 存取令牌             |
 | `accessExpire` | int64  | 存取權杖的有效期限 |
@@ -154,31 +162,31 @@ GET /v1/public/leaderboard/pnl?period=30d
 
 請求參數：
 
-| 參數 | 類型   | 必修 | 描述          |
+| 參數 | 類型 | 必填 | 描述 |
 | --------- | ------ | -------- | -------------------- |
-| `period`  | string | 是的      | `7d` / `30d` / `90d` |
+| `period`  | string | 是      | `7d` / `30d` / `90d` |
 
 回應欄位：
 
-| 場地              | 類型   | 描述                                                       |
+| 欄位 | 類型 | 描述 |
 | ------------------ | ------ | ----------------------------------------------------------------- |
-| `list[].rank`      | int32  | 軍階                                                              |
+| `list[].rank` | int32 | 排名 |
 | `list[].userId`    | string | 外部使用者識別碼                                                  |
-| `list[].trader`    | string | 蒙面商人名稱                                                |
+| `list[].trader` | string | 已遮蔽部分資訊的交易者名稱 |
 | `list[].volume`    | string | 窗口內的交易量                                      |
-| `list[].pnlAmount` | string | 視窗中實現的PnL                                        |
+| `list[].pnlAmount` | string | 統計期間內的已實現損益 |
 | `list[].pnlPct`    | string | PnL 比率，從 `0` 到 `1`                                |
-| `myRank`           | int32  | 目前使用者的等級。若未認證或未排名，退貨`0` |
+| `myRank` | int32 | 目前使用者的排名。未登入或未上榜時回傳 `0` |
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 
 ## 相關文件
 
-- [市場數據]（/developer-api/rest-api/market-data）
-- [公共 WebSocket 頻道]（/developer-api/websocket/public-market-channels）
-- [環境與常見慣例]（/developer-api/environments-and-common-conventions）
+- [市場數據](/zh-TW/developer-api/rest-api/market-data)
+- [公共 WebSocket 頻道](/zh-TW/developer-api/websocket/public-market-channels)
+- [環境與常見慣例](/zh-TW/developer-api/environments-and-common-conventions)
 {/* sixmm-localized-link-repair:start */}
-<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" aria-hidden="true"></span>
+<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" data-sixmm-related-locales="fr zh-TW pt-PT ar" data-sixmm-related-fallback="related-documentation" aria-hidden="true"></span>
 
 ## 相關頁面
 

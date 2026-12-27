@@ -1,15 +1,17 @@
 ---
 title: "Trading Widget المصادقة"
-subtitle: "استخدم رمز الشريك لتكاملات التداول المضمنة الجديدة SSO."
+subtitle: "استخدم partner-token لتكاملات التداول المضمنة الجديدة SSO."
 slug: sdk/trading-widget/authentication
 canonical-url: https://docs.6mm.com/ar/sdk/trading-widget/authentication
 ---
 
+<span id="الوضع-الموصى-به-رمز-الشريك" data-sixmm-anchor-target="recommended-mode-partner-token" aria-hidden="true"></span>
+
 <span id="recommended-mode-partner-token" data-sixmm-canonical-anchor="recommended-mode-partner-token" aria-hidden="true"></span>
 
-## الوضع الموصى به: رمز الشريك
+## الوضع الموصى به: partner-token
 
-يتجنب رمز الشريك وضع الرموز المميزة القصيرة في عناوين URL ويحتفظ بـ apiSecret على الواجهة الخلفية للشريك.
+يتجنب partner-token وضع الرموز المميزة القصيرة في عناوين URL ويحتفظ بـ apiSecret على الواجهة الخلفية للشريك.
 
 ```js
 const widget = TradingWidget.create('#trading-widget', {
@@ -48,11 +50,11 @@ const widget = TradingWidget.create('#trading-widget', {
 ## تدفق الخلفية
 
 ```text
-1. Partner frontend receives auth_request from the iframe.
-2. SDK calls tokenProvider.
-3. Partner frontend calls its own backend.
-4. Partner backend validates the partner session.
-5. Partner backend calls 6MM Agent API or Java SDK createEmbedToken.
+1. SDK calls tokenProvider. On initial load, this can precede auth_request.
+2. Partner frontend calls its own backend.
+3. Partner backend validates the partner session.
+4. Partner backend calls 6MM Agent API or Java SDK createEmbedToken.
+5. SDK waits for both auth_request from the iframe and the tokenProvider result.
 6. SDK sends embedToken to the iframe through postMessage.
 7. iframe exchanges embedToken for a 6MM access token.
 8. iframe continues initialization and emits ready.
@@ -62,11 +64,11 @@ const widget = TradingWidget.create('#trading-widget', {
 
 ## tokenProvider العقد
 
-| مجال | اتجاه | وصف |
+| الحقل | الاتجاه | الوصف |
 | --- | --- | --- |
 | channelId | SDK -> الواجهة الخلفية للشريك | معرف جلسة القطعة الفريدة. يجب أن تمررها الواجهة الخلفية إلى createEmbedToken. |
-| رمز | SDK -> الواجهة الخلفية للشريك | تم تمرير رمز التداول الحالي أو الأولي كسياق تكامل؛ إنه ليس قيدًا على إذن تداول الزوج المميز. |
-| سبب | SDK -> الواجهة الخلفية للشريك | لماذا يطلب SDK رمزًا مميزًا، مثل التحميل الأولي أو التحديث. |
+| symbol | SDK -> الواجهة الخلفية للشريك | تم تمرير رمز التداول الحالي أو الأولي كسياق تكامل؛ إنه ليس قيدًا على إذن تداول الزوج المميز. |
+| reason | SDK -> الواجهة الخلفية للشريك | لماذا يطلب SDK رمزًا مميزًا، مثل التحميل الأولي أو التحديث. |
 | embedToken | الواجهة الخلفية للشريك -> SDK | رمز مميز قصير الأمد تم إنشاؤه بواسطة Agent SDK أو الوكيل API. |
 | expireAt | الواجهة الخلفية للشريك -> SDK | تم إرجاع الطابع الزمني لانتهاء الرمز المميز بواسطة 6MM. |
 
@@ -83,9 +85,9 @@ const widget = TradingWidget.create('#trading-widget', {
 
 <span id="compatibility-mode-agent-sso" data-sixmm-canonical-anchor="compatibility-mode-agent-sso" aria-hidden="true"></span>
 
-## وضع التوافق: Agent-SSO
+## وضع التوافق: agent-sso
 
-يحتفظ Agent-SSO بتدفق تذكرة الدخول الأقدم/الوكيل. تفضيل رمز الشريك لعمليات التكامل الجديدة.
+يحتفظ agent-sso بتدفق التذاكر القديم عبر /agent-entry. يُفضّل استخدام partner-token لعمليات التكامل الجديدة.
 
 ```js
 const widget = TradingWidget.create('#trading-widget', {

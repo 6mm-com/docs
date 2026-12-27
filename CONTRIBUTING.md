@@ -48,6 +48,12 @@ For example, a translated guide may split a single setup section into parts.
 ### 准备工作
 ```
 
+When renaming a translated heading, preserve its previous bookmark immediately
+before the shared marker. For example, use
+`<span id="旧标题" data-sixmm-anchor-target="setup" aria-hidden="true"></span>`
+above the marker for `setup`. Regeneration keeps these aliases with their shared
+sections. Review the mapping manually if the English section is removed.
+
 Run `node scripts/stabilize-heading-anchors.mjs` to rebuild aliases after
 editing headings, then `npm run anchors:check`. Review the actual chapter
 mapping when combining or splitting sections. The check can detect missing
@@ -66,13 +72,30 @@ sources in `fern/asset-source/js/`, and the customer-support sources in
 and synchronization logic live in `fern/asset-source/interface/`. Keep the
 locale and label order in `labels.json` to preserve reverse lookup precedence.
 Language codes, display names, and widget aliases are defined in
-`scripts/locale-config.mjs`.
+`scripts/locale-config.mjs`. The language menu, support fallback and
+structured data use the same URL locale matcher in `fern/asset-source/shared/`.
 
-Run `npm run assets:build` and include the resulting changes to `fern/styles.css`,
-`fern/language-modal.js`, `fern/support-widget.js`, and `fern/docs-interface.js`.
-Do not edit those generated files directly.
+Structured data comes from `fern/asset-source/seo/` and the localized tab names
+in each `docs.yml`. Edit the card effects, language direction and Safari
+recovery scripts in `fern/asset-source/standalone/`.
+Run `npm run assets:build` and include the resulting changes to `fern/styles.css`
+and the seven top-level scripts in `fern/`. Do not edit these files directly.
+The build uses Terser to shorten local names and remove formatting. It preserves
+named functions, public properties, script boundaries and load order.
 `npm run check` verifies that the artifacts match their
 sources, and `npm run fern:dev` rebuilds them before starting the preview.
+
+Run `npm run assets:build` after changing English titles, descriptions, slugs
+or navigation. It also generates `fern/llms.txt` in navigation order. The root
+index links directly to each Markdown document and to the translated indexes.
+Keep the homepage links in the form `/index.md` and `/ja.md` for English and
+Japanese respectively. The generated form `/.md` can return a missing-page
+message even with HTTP 200. Check the Markdown heading when testing these links.
+
+Tabs use `skip-slug`, so their sections share the same `/<section>/llms.txt`
+paths. Give a repeated section name a unique `slug` in the English navigation.
+Keep article URLs in page frontmatter and check that legacy wildcard redirects
+leave the section indexes reachable. `npm run assets:check` checks for conflicts.
 
 CSS files are concatenated in numeric order to preserve the existing cascade.
 The build groups interface labels by their ordered keys. The browser loads the

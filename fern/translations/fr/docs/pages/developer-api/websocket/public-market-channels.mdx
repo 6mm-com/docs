@@ -1,6 +1,6 @@
 ---
 title: "WebSocket Canaux de données de marché public"
-description: "Diffusez 6MM les carnets de commandes, les transactions, les chandeliers et les données des bourses via des canaux publics WebSocket avec des conseils d’abonnement et de reconnexion."
+description: "Recevez les carnets d’ordres, transactions, chandeliers et données de ticker de 6MM via les canaux WebSocket publics avec un guide d’abonnement et de reconnexion."
 slug: developer-api/websocket/public-market-channels
 canonical-url: https://docs.6mm.com/fr/developer-api/websocket/public-market-channels
 ---
@@ -25,7 +25,7 @@ Pour le cycle de vie de la connexion, désabonnement, ping et reconnexion, voir 
 
 | Chaîne                            | Description                                                        |
 | ---------------------------------- | ------------------------------------------------------------------ |
-| `market.depth.{symbol}`            | Profondeur du carnet de commandes. Envoie d’abord un instantané, puis des mises à jour progressives |
+| `market.depth.{symbol}`            | Profondeur du carnet d’ordres. Un instantané est envoyé en premier, puis des mises à jour incrémentales |
 | `market.trade.{symbol}`            | Dernières transactions                                                      |
 | `market.kline.{symbol}.{interval}` | Klines                                                             |
 | `market.ticker.{symbol}`           | Résumé du ticker à symbole unique                                       |
@@ -37,10 +37,10 @@ Pour le cycle de vie de la connexion, désabonnement, ping et reconnexion, voir 
 
 | Besoin d’application | Chaîne |
 | --- | --- |
-| Construisez ou maintenez un carnet des commandes | `market.depth.{symbol}` |
-| Affichez un flux commercial en direct | `market.trade.{symbol}` |
+| Construisez ou maintenez un carnet d’ordres | `market.depth.{symbol}` |
+| Affichez les transactions en temps réel | `market.trade.{symbol}` |
 | Dessinez un diagramme de chandelier | `market.kline.{symbol}.{interval}` |
-| Résumé du marché Display one | `market.ticker.{symbol}` |
+| Affichez le résumé d’un marché | `market.ticker.{symbol}` |
 | Maintenir une vue d’ensemble du marché | `market.tickers` |
 
 <span id="subscription-example" data-sixmm-canonical-anchor="subscription-example" aria-hidden="true"></span>
@@ -66,9 +66,11 @@ Pour le cycle de vie de la connexion, désabonnement, ping et reconnexion, voir 
 
 Utilisez `topic` pour acheminer chaque message vers le bon gestionnaire et `ts` pour observer le moment de livraison. L’objet `data` contient la charge utile du canal abonné.
 
+<span id="gestion-du-carnet-de-commandes" data-sixmm-anchor-target="order-book-handling" aria-hidden="true"></span>
+
 <span id="order-book-handling" data-sixmm-canonical-anchor="order-book-handling" aria-hidden="true"></span>
 
-## Gestion du carnet de commandes
+## Gestion du carnet d’ordres
 
 Le canal de profondeur envoie d’abord un instantané puis des mises à jour incrémentales. Initialiser le livre local à partir de l’instantané avant d’appliquer les mises à jour. Après la reconnexion, créer une nouvelle session, s’abonner à nouveau, et reconstruire le livre local à partir du snapshot suivant au lieu de continuer depuis un état obsolète en mémoire.
 
@@ -80,7 +82,7 @@ Le canal de profondeur envoie d’abord un instantané puis des mises à jour in
 - Confirmer les accusés de réception avant de considérer un canal comme actif.
 - Réabonnez-vous à tous les sujets requis après la reconnexion.
 - Garder les lectures réseau séparées du traitement plus lent de la base de données ou de l’interface utilisateur.
-- Fréquence de déconnexion du monitor, délai de traitement des messages et charges utiles mal formées.
+- Surveiller la fréquence des déconnexions, le retard de traitement des messages et les charges utiles mal formées.
 - Utiliser [Canal utilisateur privé](/fr/developer-api/websocket/private-user-channel) pour les mises à jour authentifiées des comptes et des commandes.
 
 <span id="related-api-docs" data-sixmm-canonical-anchor="related-api-docs" aria-hidden="true"></span>

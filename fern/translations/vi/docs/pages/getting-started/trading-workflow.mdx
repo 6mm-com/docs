@@ -44,9 +44,9 @@ Lệnh thị trường tìm cách thực hiện dựa trên thanh khoản sẵn 
 
 ## lệnh giới hạn
 
-* Chỉ thực hiện ở mức giá đã chỉ định hoặc tốt hơn
-* Cung cấp kiểm soát giá cả
-* Có thể mở cho đến khi được lấp đầy hoặc hủy
+* Chỉ khớp ở mức giá đã chỉ định hoặc mức giá có lợi hơn
+* Cho phép kiểm soát giá
+* Có thể duy trì trạng thái mở cho đến khi khớp hoặc bị hủy
 
 <span id="stop-order" data-sixmm-canonical-anchor="stop-order" aria-hidden="true"></span>
 
@@ -59,7 +59,7 @@ Lệnh thị trường tìm cách thực hiện dựa trên thanh khoản sẵn 
 
 ***
 
-Đệ trình có nghĩa là một yêu cầu đặt hàng đã được gửi; chấp nhận, kích hoạt và thực thi là các trạng thái riêng biệt. Lệnh thị trường được kích hoạt phụ thuộc vào tính thanh khoản sẵn có. Lệnh giới hạn được kích hoạt cũng phải đáp ứng mức giá giới hạn của nó và có thể vẫn chưa được thực hiện.
+Gửi lệnh có nghĩa là yêu cầu đặt lệnh đã được gửi đi. Chấp nhận lệnh, kích hoạt lệnh và khớp lệnh là các trạng thái riêng biệt. Sau khi kích hoạt, việc khớp lệnh thị trường phụ thuộc vào thanh khoản hiện có. Lệnh giới hạn sau khi kích hoạt còn phải đáp ứng điều kiện về giá giới hạn và có thể vẫn chưa khớp.
 
 <span id="leverage-and-margin" data-sixmm-canonical-anchor="leverage-and-margin" aria-hidden="true"></span>
 
@@ -69,7 +69,7 @@ Lệnh thị trường tìm cách thực hiện dựa trên thanh khoản sẵn 
 * Ký quỹ được tính dựa trên:
   * Kích thước vị trí
   * Mức đòn bẩy
-  * Giá niêm yết
+  * Giá đánh dấu
 
 Đòn bẩy cao hơn làm tăng lợi nhuận tiềm năng nhưng cũng làm tăng rủi ro thanh lý.
 
@@ -83,17 +83,19 @@ Hợp đồng vĩnh cửu sử dụng cơ chế tỷ lệ huy động vốn đ�
 
 * Các khoản thanh toán tài trợ diễn ra theo lịch trình
 * Nếu tỷ lệ tài trợ là dương:
-  * Vị thế mua trả tiền bán khống
+  * Người giữ vị thế mua trả phí tài trợ cho người giữ vị thế bán
 * Nếu tỷ lệ tài trợ âm:
-  * Vị thế bán sẽ trả tiền mua
+  * Người giữ vị thế bán trả phí tài trợ cho người giữ vị thế mua
 
 6MM không tính phí cấp vốn. Các khoản thanh toán tài trợ được giải quyết theo các quy tắc hợp đồng và được ghi nhận riêng biệt với phí giao dịch. Kiểm tra phương hướng, số tiền và kết quả quyết toán đối với hồ sơ thanh toán cấp vốn tài khoản và giao dịch số dư liên kết.
 
 ***
 
+<span id="phí-và-trượt-phí" data-sixmm-anchor-target="fees-and-slippage" aria-hidden="true"></span>
+
 <span id="fees-and-slippage" data-sixmm-canonical-anchor="fees-and-slippage" aria-hidden="true"></span>
 
-## Phí và Trượt Phí
+## Phí và trượt giá
 
 <span id="trading-fees" data-sixmm-canonical-anchor="trading-fees" aria-hidden="true"></span>
 
@@ -101,10 +103,10 @@ Hợp đồng vĩnh cửu sử dụng cơ chế tỷ lệ huy động vốn đ�
 
 * Phí sẽ được tính khi lệnh được thực hiện
 * Phí có thể khác nhau cho:
-  * Đơn hàng nhà sản xuất
-  * Đơn đặt hàng của người nhận
+  * Lệnh Maker
+  * Lệnh Taker
 
-Tỷ giá Maker/Taker hiện hành tuân theo các quy tắc của đối tác hoặc nền tảng nhãn trắng và có thể thay đổi tùy theo cặp giao dịch và cấu hình.
+Mức phí Maker/Taker áp dụng theo quy định của đối tác hoặc nền tảng nhãn trắng và có thể thay đổi tùy theo cặp giao dịch và cấu hình.
 
 <span id="slippage" data-sixmm-canonical-anchor="slippage" aria-hidden="true"></span>
 
@@ -117,17 +119,19 @@ Người dùng có thể giảm trượt lệnh bằng cách sử dụng lệnh 
 
 ***
 
+<span id="vòng-đời-vị-trí" data-sixmm-anchor-target="position-lifecycle" aria-hidden="true"></span>
+
 <span id="position-lifecycle" data-sixmm-canonical-anchor="position-lifecycle" aria-hidden="true"></span>
 
-## Vòng đời vị trí
+## Vòng đời vị thế
 
-1. Tiền được phân bổ vào Tài khoản Vĩnh viễn
-2. Một đơn hàng được đặt và đối chiếu với 6MM xe phù hợp
-3. Một vị trí được mở khi thực hiện
-4. Cập nhật biên lợi nhuận và PnL theo thời gian thực
+1. Tiền được phân bổ vào tài khoản hợp đồng vĩnh cửu
+2. Lệnh được gửi và được hệ thống khớp lệnh của 6MM xử lý
+3. Khi lệnh được khớp, một vị thế được mở
+4. Tiền ký quỹ và PnL được cập nhật theo thời gian thực
 5. Phí tài trợ được áp dụng theo lịch trình
-6. Vị trí được đóng thủ công hoặc qua TP/SL
-7. PnL cuối cùng được thanh toán vào Tài khoản Vĩnh viễn
+6. Vị thế được đóng thủ công hoặc thông qua TP/SL
+7. PnL cuối cùng được quyết toán vào tài khoản hợp đồng vĩnh cửu
 
 ***
 

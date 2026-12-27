@@ -1,6 +1,6 @@
 ---
 title: "사용자 및 계정"
-description: "사용자 및 계정 엔드포인트 6MM 사용해 프로필, 잔액, 계정 상태, 권한, 파트너 연동 계정 정보를 조회하세요."
+description: "6MM REST API로 사용자 정보, 잔액, 계정 변동 내역, 거래량과 손익을 조회하고 listenKey 및 관심 거래쌍을 관리하는 방법을 확인하세요."
 slug: developer-api/rest-api/user-and-account
 canonical-url: https://docs.6mm.com/ko/developer-api/rest-api/user-and-account
 ---
@@ -41,8 +41,8 @@ GET /v1/private/user/asset
 | `userAsset.userId`        | string | 외부 사용자 ID                |
 | `userAsset.assetType`     | string | 자산 유형                      |
 | `userAsset.walletBalance` | string | 지갑 잔액                  |
-| `userAsset.frozenMargin`  | string | 대기 명령으로 인한 마진이 동결되었습니다 |
-| `userAsset.usedMargin`    | string | 포지션별 마진(margin)        |
+| `userAsset.frozenMargin`  | string | 미체결 주문으로 동결된 마진 |
+| `userAsset.usedMargin`    | string | 포지션에 사용 중인 마진        |
 
 <span id="create-listenkey" data-sixmm-canonical-anchor="create-listenkey" aria-hidden="true"></span>
 
@@ -54,29 +54,45 @@ POST /v1/private/user/listen-key
 
 프라이빗 WebSocket 스트림에 대한 인증 키를 생성합니다.
 
+<span id="갱신-listenkey" data-sixmm-anchor-target="renew-listenkey" aria-hidden="true"></span>
+
 <span id="renew-listenkey" data-sixmm-canonical-anchor="renew-listenkey" aria-hidden="true"></span>
 
-## 갱신 listenKey
+## listenKey 유효 기간 연장
 
 ```http
 PUT /v1/private/user/listen-key
+Content-Type: application/json
+```
+
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
 listenKey 유효성을 확장합니다.
 
+<span id="클로즈-listenkey" data-sixmm-anchor-target="close-listenkey" aria-hidden="true"></span>
+
 <span id="close-listenkey" data-sixmm-canonical-anchor="close-listenkey" aria-hidden="true"></span>
 
-## 클로즈 listenKey
+## listenKey 닫기
 
 ```http
 DELETE /v1/private/user/listen-key
+Content-Type: application/json
+```
+
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
 지정된 listenKey를 닫습니다.
 
+<span id="계정-변경-기록" data-sixmm-anchor-target="account-change-logs" aria-hidden="true"></span>
+
 <span id="account-change-logs" data-sixmm-canonical-anchor="account-change-logs" aria-hidden="true"></span>
 
-## 계정 변경 기록
+## 자금 변동 내역
 
 ```http
 GET /v1/private/user/account-change-log?assetType=USDT&page=1&pageSize=20
@@ -87,9 +103,9 @@ GET /v1/private/user/account-change-log?assetType=USDT&page=1&pageSize=20
 | 매개변수    | 유형   | 필수 | 설명                  |
 | ------------ | ------ | -------- | ---------------------------- |
 | `assetType`  | string | 아니       | 자산 유형, 예를 들어 `USDT`   |
-| `changeType` | string | 아니       | 유형 변경                  |
+| `changeType` | string | 아니       | 변동 유형                  |
 | `startTime`  | int64  | 아니       | 시작 시간                   |
-| `endTime`    | int64  | 아니       | 종말                     |
+| `endTime`    | int64  | 아니       | 종료 시간                     |
 | `page`       | int32  | 아니       | 페이지 번호, 기본 `1`     |
 | `pageSize`   | int32  | 아니       | 페이지당 항목 수, 기본 `20` |
 
@@ -99,18 +115,20 @@ GET /v1/private/user/account-change-log?assetType=USDT&page=1&pageSize=20
 | ---------------------------- | ------ | ---------------------------- |
 | `list[].assetType`           | string | 자산 유형                   |
 | `list[].amount`              | string | 변경된 금액               |
-| `list[].walletBalanceBefore` | string | 잔돈 전 지갑 잔액 |
+| `list[].walletBalanceBefore` | string | 변동 전 지갑 잔액 |
 | `list[].walletBalanceAfter`  | string | 변경 후 지갑 잔액  |
 | `list[].frozenBalanceBefore` | string | 변화 전 동결 잔액 |
 | `list[].frozenBalanceAfter`  | string | 변동 후 동결 잔액  |
-| `list[].changeType`          | string | 유형 변경                  |
-| `list[].referenceId`         | string | 관련 사업자 ID          |
+| `list[].changeType`          | string | 변동 유형                  |
+| `list[].referenceId`         | string | 관련 업무 ID          |
 | `list[].createdAt`           | int64  | 생성 시간                |
-| `total`                      | int64  | 총 집단                  |
+| `total`                      | int64  | 전체 건수                  |
+
+<span id="30일-볼륨-통계" data-sixmm-anchor-target="30-day-volume-statistics" aria-hidden="true"></span>
 
 <span id="30-day-volume-statistics" data-sixmm-canonical-anchor="30-day-volume-statistics" aria-hidden="true"></span>
 
-## 30일 볼륨 통계
+## 30일 거래량 통계
 
 ```http
 GET /v1/private/user/volume-stats
@@ -123,9 +141,11 @@ GET /v1/private/user/volume-stats
 | `volume30d`   | string | 지난 30일간의 누적 거래량 |
 | `feeTotal30d` | string | 지난 30일간의 누적 수수료           |
 
+<span id="밸런스-이력" data-sixmm-anchor-target="balance-history" aria-hidden="true"></span>
+
 <span id="balance-history" data-sixmm-canonical-anchor="balance-history" aria-hidden="true"></span>
 
-## 밸런스 이력
+## 잔액 내역
 
 ```http
 GET /v1/private/user/balance-history?period=1D&limit=30
@@ -136,7 +156,7 @@ GET /v1/private/user/balance-history?period=1D&limit=30
 | 매개변수 | 유형   | 필수 | 설명                            |
 | --------- | ------ | -------- | -------------------------------------- |
 | `period`  | string | 네      | `1D` / `1W` / `1M`                     |
-| `limit`   | 지능    | 아니       | 반품된 항목 수, 기본 `30` |
+| `limit`   | int    | 아니       | 반환할 항목 수. 기본값은 `30`입니다. |
 
 응답 필드:
 
@@ -146,9 +166,11 @@ GET /v1/private/user/balance-history?period=1D&limit=30
 | `items[].balance` | string | 지갑 잔액              |
 | `items[].pnl`     | string | 당시 실현된 PnL |
 
+<span id="무역-개요" data-sixmm-anchor-target="trade-overview" aria-hidden="true"></span>
+
 <span id="trade-overview" data-sixmm-canonical-anchor="trade-overview" aria-hidden="true"></span>
 
-## 무역 개요
+## 거래 개요
 
 ```http
 GET /v1/private/user/trade-overview?type=1M
@@ -168,10 +190,10 @@ GET /v1/private/user/trade-overview?type=1M
 | `todayVolume`        | string | 오늘의 계약 거래량                                      |
 | `totalVolume`        | string | 누적 계약 거래량                                   |
 | `totalPnl`           | string | 누적 실현 PnL                                              |
-| `maxDrawdown30d`     | string | 지난 30일간의 최대 인출 금액                        |
-| `maxDrawdown30dRate` | string | 지난 30일간의 최대 인출 속도, 소수점 순서로 `0` 부터 `1` |
-| `transferIn`         | string | 누적 이체 자금                                      |
-| `transferOut`        | string | 누적 이체 자금                                     |
+| `maxDrawdown30d`     | string | 최근 30일간 최대 낙폭 금액                        |
+| `maxDrawdown30dRate` | string | 최근 30일간 최대 낙폭 비율(`0`에서 `1` 사이의 소수) |
+| `transferIn`         | string | 이체로 들어온 자금의 누적액                                      |
+| `transferOut`        | string | 이체로 나간 자금의 누적액                                     |
 | `items[]`            | array  | 자산 추세 데이터                                                     |
 
 <span id="asset-overview-summary" data-sixmm-canonical-anchor="asset-overview-summary" aria-hidden="true"></span>
@@ -203,7 +225,7 @@ GET /v1/private/user/asset/overview/trend?type=1M
 | 필드                  | 유형   | 설명                     |
 | ---------------------- | ------ | ------------------------------- |
 | `items[].snapshotTime` | int64  | 스냅샷 시간                   |
-| `items[].balance`      | string | 경상수지 잔액         |
+| `items[].balance`      | string | 현재 계정 잔액         |
 | `items[].pnl`          | string | 현재 시기의 PnL      |
 | `items[].pnlRate`      | string | 현재 기간의 PnL 율 |
 | `items[].totalPnl`     | string | 누적 PnL                  |
@@ -241,7 +263,7 @@ GET /v1/private/user/favorite-symbols
 
 | 필드     | 유형      | 설명          |
 | --------- | --------- | -------------------- |
-| `symbols` | 끈\[] | 좋아하는 심볼 목록 |
+| `symbols` | string\[] | 좋아하는 심볼 목록 |
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 

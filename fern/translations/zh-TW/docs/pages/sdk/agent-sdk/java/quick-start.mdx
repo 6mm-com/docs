@@ -51,7 +51,7 @@ mvn install
 例如 Nexus、Artifactory、GitHub Packages、Maven Central，或使用 GitHub
 基於構建服務，例如 JitPack。
 
-對於現有集成，請參閱 [SDK升級指南](https://github.com/6mm-com/agent-java-sdk/blob/v0.3.0/docs/merchant-integration.md#8-舊-sdk-升級)。使用穩定的 `v0.3.0` 源標籤安裝 SDK 並閱讀其匹配的集成文檔。
+對於現有集成，請參閱 [SDK升級指南](https://github.com/6mm-com/agent-java-sdk/blob/v0.3.0/docs/merchant-integration.md#8-旧-sdk-升级)。使用穩定的 `v0.3.0` 源標籤安裝 SDK 並閱讀其匹配的集成文檔。
 
 
 <span id="client-initialization" data-sixmm-canonical-anchor="client-initialization" aria-hidden="true"></span>
@@ -206,7 +206,7 @@ SDK 例外分為兩類：
 | 例外 | 設想 | 建議處理 |
 | --- | --- | --- |
 | `AgentApiException` | HTTP 狀態不是 2xx，或代理響應 `code != 0` | 讀取`getHttpStatus()`、`getCode()`和`getResponseBody()`並將其視為業務/API失敗 |
-| `AgentSdkException` | 網絡、序列化、配置或簽名失敗 | 記錄下來並將其視為系統異常 |
+| `AgentSdkException` | 網絡、序列化、配置或簽名失敗 | 記錄固定的錯誤訊息，不記錄例外詳細資訊，並依系統例外處理 |
 
 例子：
 
@@ -220,11 +220,11 @@ try {
     // Update the local order according to resp.orderStatus.
 } catch (AgentApiException e) {
     // Business rejection or HTTP error.
-    log.warn("6mm agent api rejected request, httpStatus={}, code={}, body={}",
-            e.getHttpStatus(), e.getCode(), e.getResponseBody());
+    log.warn("6mm agent api rejected request, httpStatus={}, code={}",
+            e.getHttpStatus(), e.getCode());
 } catch (AgentSdkException e) {
     // Local SDK error or network error.
-    log.error("6mm agent sdk request failed", e);
+    log.error("6mm agent sdk request failed");
 }
 ```
 

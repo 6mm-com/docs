@@ -68,8 +68,7 @@ TransferResponse resp = client.transfer(TransferRequest.fixedByPlatformUserId(
 
 ### Berikan Kedua ID
 
-Jika kedua ID diberikan, layanan akan memvalidasi bahwa keduanya mengarah ke hal yang sama
-pengguna terikat.
+Jika kedua ID diberikan, layanan akan memeriksa apakah keduanya merujuk ke pengguna tertaut yang sama.
 
 ```java
 TransferRequest req = TransferRequest
@@ -149,13 +148,13 @@ TransferAllOutResponse resp = client.transferAllOut(
 `amount` dalam respon adalah jumlah sebenarnya yang ditransfer.
 
 
+<span id="urutan-terbalik" data-sixmm-anchor-target="reverse-order" aria-hidden="true"></span>
+
 <span id="reverse-order" data-sixmm-canonical-anchor="reverse-order" aria-hidden="true"></span>
 
-## Urutan Terbalik
+## Order pembalikan transfer
 
-Reverse digunakan untuk mengkompensasi perintah transfer yang berhasil saat backend
-mendukung aliran balik. Kasus yang umum mencakup pengecualian pesanan lokal mitra
-atau rollback rekonsiliasi manual.
+Jika server mendukung pembalikan transfer, Anda dapat membalikkan transfer yang berhasil. Contohnya, saat terjadi kesalahan pada pemrosesan order di sistem mitra atau saat hasil rekonsiliasi manual mengharuskan pembalikan transfer.
 
 ```java
 import com.sixmm.agent.model.ReverseOrderRequest;
@@ -173,16 +172,15 @@ Bidang:
 
 | Bidang | Jenis | Diperlukan | Keterangan |
 | --- | --- | --- | --- |
-| `origOrderNo` | string | Ya | Nomor pesanan transfer asli |
-| `reverseOrderNo` | string | Ya | Nomor pesanan terbalik yang unik secara global |
-| `reverseReason` | string | Ya | Alasan sebaliknya |
+| `origOrderNo` | string | Ya | Nomor order transfer awal |
+| `reverseOrderNo` | string | Ya | Nomor order pembalikan transfer yang unik secara global |
+| `reverseReason` | string | Ya | Alasan pembalikan transfer |
 
 Catatan:
 
-- Mundur bukanlah operasi pembatalan yang normal.
-- Pesanan terbalik juga harus idempoten berdasarkan nomor pesanan.
-- Setelah pesanan awal dibalik, webhook dapat mendorong pesanan awal
-`REVERSED` keadaan akhir.
+- Pembalikan transfer berbeda dari pembatalan biasa.
+- Order pembalikan transfer juga harus diproses secara idempoten berdasarkan nomor order.
+- Setelah transfer dibalik, Webhook dapat mengirimkan pemberitahuan bahwa status akhir order awal adalah `REVERSED`.
 
 
 <span id="query-order" data-sixmm-canonical-anchor="query-order" aria-hidden="true"></span>
@@ -259,9 +257,11 @@ Rekomendasi penomoran halaman:
 - [Dompet pendanaan](/id/sdk/agent-sdk/java/funding-wallet)
 - [Panduan peningkatan](/id/sdk/agent-sdk/java/upgrade)
 
+<span id="mendanai-panggilan-balik-acara" data-sixmm-anchor-target="funds-event-callbacks" aria-hidden="true"></span>
+
 <span id="funds-event-callbacks" data-sixmm-canonical-anchor="funds-event-callbacks" aria-hidden="true"></span>
 
-## Mendanai panggilan balik acara
+## Panggilan balik untuk peristiwa terkait dana
 
 `transfer.completed` mungkin membawa `SUCCESS`, `FAILED`, atau pembaruan pesanan asli `REVERSED`; `reverse.completed` adalah peristiwa terminal pembalikan pesanan. `transfer.dead` berarti keadaan akhir masih belum dikonfirmasi setelah percobaan ulang dan memerlukan rekonsiliasi manual, bukan kegagalan yang dikonfirmasi. Nama acara saja tidak membuktikan dana telah dikreditkan.
 

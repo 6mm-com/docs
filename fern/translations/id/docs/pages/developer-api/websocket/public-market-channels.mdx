@@ -25,7 +25,7 @@ Untuk siklus hidup koneksi, berhenti berlangganan, ping, dan melakukan reconnect
 
 | Saluran                            | Deskripsi                                                        |
 | ---------------------------------- | ------------------------------------------------------------------ |
-| `market.depth.{symbol}`            | Kedalaman pesan buku. Mengirim snapshot terlebih dahulu, lalu pembaruan bertahap |
+| `market.depth.{symbol}`            | Kedalaman buku order. Snapshot dikirim terlebih dahulu, lalu pembaruan inkremental |
 | `market.trade.{symbol}`            | Perdagangan terbaru                                                      |
 | `market.kline.{symbol}.{interval}` | Klines                                                             |
 | `market.ticker.{symbol}`           | Ringkasan ticker simbol tunggal                                       |
@@ -37,7 +37,7 @@ Untuk siklus hidup koneksi, berhenti berlangganan, ping, dan melakukan reconnect
 
 | Kebutuhan aplikasi | Saluran |
 | --- | --- |
-| Buat atau pemelihara buku pesanan | `market.depth.{symbol}` |
+| Membuat atau memelihara buku order | `market.depth.{symbol}` |
 | Tampilkan feed perdagangan langsung | `market.trade.{symbol}` |
 | Gambar grafik candlestick | `market.kline.{symbol}.{interval}` |
 | Tampilkan satu ringkasan pasar | `market.ticker.{symbol}` |
@@ -66,18 +66,20 @@ Untuk siklus hidup koneksi, berhenti berlangganan, ping, dan melakukan reconnect
 
 Gunakan `topic` untuk mengarahkan setiap pesan ke handler yang benar dan `ts` untuk mengamati waktu pengiriman. Objek `data` berisi payload untuk saluran yang dilangganan.
 
+<span id="penanganan-buku-pesanan" data-sixmm-anchor-target="order-book-handling" aria-hidden="true"></span>
+
 <span id="order-book-handling" data-sixmm-canonical-anchor="order-book-handling" aria-hidden="true"></span>
 
-## Penanganan buku pesanan
+## Pengelolaan buku order
 
-Channel kedalaman mengirimkan snapshot terlebih dahulu lalu pembaruan bertahap. Inisialisasi buku lokal dari snapshot sebelum menerapkan pembaruan. Setelah terhubung kembali, buat sesi baru, berlangganan lagi, dan bangun ulang buku lokal dari snapshot berikutnya daripada melanjutkan dari status lama di memori.
+Saluran kedalaman mengirimkan snapshot terlebih dahulu, lalu pembaruan inkremental. Inisialisasi buku order lokal dari snapshot sebelum menerapkan pembaruan. Setelah terhubung kembali, buat sesi baru, berlangganan lagi, dan bangun ulang buku order lokal dari snapshot berikutnya daripada melanjutkan dari status lama di memori.
 
 <span id="production-recommendations" data-sixmm-canonical-anchor="production-recommendations" aria-hidden="true"></span>
 
 ## Rekomendasi produksi
 
 - Buat `id` unik untuk setiap permintaan langganan, berhenti berlangganan, dan ping.
-- Konfirmasi pengakuan langganan sebelum memperlakukan saluran sebagai aktif.
+- Pastikan konfirmasi langganan sudah diterima sebelum menganggap saluran aktif.
 - Berlangganan ulang setiap topik yang diperlukan setelah terhubung kembali.
 - Pisahkan pembacaan jaringan dari pemrosesan database atau UI yang lebih lambat.
 - Pantau frekuensi pemutusan hubungan, lag pemrosesan pesan, dan muatan yang cacat.

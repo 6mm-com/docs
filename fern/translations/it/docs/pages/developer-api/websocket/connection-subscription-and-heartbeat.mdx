@@ -5,7 +5,7 @@ slug: developer-api/websocket/connection-subscription-and-heartbeat
 canonical-url: https://docs.6mm.com/it/developer-api/websocket/connection-subscription-and-heartbeat
 ---
 
-Usa WebSocket stream per i dati di mercato e gli aggiornamenti privati dello stato degli utenti che devono rimanere aggiornati senza consultazione.
+Usa i flussi WebSocket per i dati di mercato e gli aggiornamenti privati dello stato utente che devono restare aggiornati senza polling.
 
 <span id="connection-url" data-sixmm-canonical-anchor="connection-url" aria-hidden="true"></span>
 
@@ -25,7 +25,7 @@ I flussi privati richiedono un contesto di autenticazione come un listenKey o un
 { "id": "1772007814666", "op": "subscribe", "args": ["market.depth.BTCUSDT"] }
 ```
 
-Riconoscimento di abbonamento riuscito:
+Conferma di sottoscrizione riuscita:
 
 ```json
 {
@@ -56,7 +56,7 @@ Riconoscimento di abbonamento riuscito:
 
 ## Inviluppo del messaggio
 
-I push pubblici utilizzano un limite coerente:
+I messaggi dei canali pubblici hanno una struttura esterna uniforme:
 
 ```json
 {
@@ -72,31 +72,33 @@ I push pubblici utilizzano un limite coerente:
 ## Raccomandazioni operative
 
 - Generare un `id` lato client unico per ogni iscrizione, disiscrizione e richiesta di ping.
-- Considerare la riconnessione come una nuova sessione e riiscriverti agli argomenti richiesti.
+- Trattare ogni riconnessione come una nuova sessione e sottoscrivere di nuovo manualmente i topic necessari dei dati pubblici di mercato.
 - Validare che il `topic` restituito corrisponda al canale che il tuo servizio si aspetta.
 - Mantenere l'elaborazione dei messaggi idempotente quando sono coinvolti eventi di ordini privati o account.
-- Modifica dello stato della connessione nel registro, confermi di abbonamento e disconnessioni anomale.
+- Registrare nei log i cambiamenti dello stato della connessione, le conferme delle sottoscrizioni e le disconnessioni anomale.
 
 <span id="reconnect-workflow" data-sixmm-canonical-anchor="reconnect-workflow" aria-hidden="true"></span>
 
 ## Flusso di lavoro di riconnessione
 
-1. Chiudi o scarta la presa precedente e crea una nuova connessione.
+1. Chiudere o abbandonare il socket precedente e creare una nuova connessione.
 2. Riautenticare i flussi privati con un listenKey valido o un token di accesso.
-3. Sottoscriverti nuovamente a ogni argomento richiesto e attendere i riconoscimenti di successo.
+3. Sottoscrivere nuovamente manualmente tutti i topic necessari dei dati pubblici di mercato e attendere la conferma che ciascuna sottoscrizione sia riuscita.
 4. Sostituire lo stato locale del libretto ordini con una nuova istantanea prima di applicare aggiornamenti incrementali.
 5. Riconciliare ordini aperti, posizioni e saldi tramite REST se eventi privati potrebbero essere stati trascurati.
 
 Usa un backoff esponenziale limitato con jitter per i tentativi di riconnessione. Un client che si riconnette continuamente dovrebbe avvisare gli operatori invece di riprovare indefinitamente senza visibilità.
 
+<span id="battito-cardiaco-e-connessioni-stantie" data-sixmm-anchor-target="heartbeat-and-stale-connections" aria-hidden="true"></span>
+
 <span id="heartbeat-and-stale-connections" data-sixmm-canonical-anchor="heartbeat-and-stale-connections" aria-hidden="true"></span>
 
-## Battito cardiaco e connessioni stantie
+## Heartbeat e connessioni inattive
 
 - Tracciare il messaggio in entrata più recente e il riconoscimento ping riuscito.
-- Utilizzare l'intervallo cardiaco e la soglia di inattività approvati per l'ambiente di produzione.
+- Utilizzare l’intervallo di heartbeat e la soglia di inattività approvati per l’ambiente di produzione.
 - Considerare una connessione come obsoleta quando la soglia configurata è superata, anche se il socket TCP appare ancora aperto.
-- Non riutilizzare abbonamenti da un vecchio socket; riiscriversi esplicitamente dopo ogni riconnessione.
+- Non riutilizzare le sottoscrizioni della connessione precedente. Dopo l’autenticazione riuscita, il server iscrive automaticamente la connessione al canale privato dell’utente corrente. Per questo canale non è richiesta una sottoscrizione manuale.
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 

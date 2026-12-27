@@ -3,6 +3,17 @@ const durations = new Map([
   ['RecalcStyleDuration', 'styleMs'], ['LayoutDuration', 'layoutMs'],
 ]);
 
+// A 200 response can be a fallback page. Permit a canonical trailing slash.
+export function checkDocsDestination(expected, actual) {
+  function pageKey(value) {
+    const url = new URL(value);
+    return url.origin + url.pathname.replace(/\/$/, '');
+  }
+  const from = pageKey(expected);
+  const to = pageKey(actual);
+  if (from !== to) throw new Error(`Unexpected docs destination: ${from} → ${to}`);
+}
+
 export async function frames(page, count) {
   await page.evaluate(async count => {
     for (let i = 0; i < count; i++) await new Promise(requestAnimationFrame);
@@ -20,7 +31,14 @@ export async function readDurations(cdp) {
 
 export function elapsedMs(before, after) {
   const result = {};
-  for (const key of durations.values()) result[key] = (after[key] - before[key]) * 1000;
+  for (const [name, key] of durations) {
+    const start = before[key], end = after[key];
+    // Missing metrics or a renderer reset make this pair incomparable.
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
+      throw new Error(`Invalid Chromium ${name} sample: ${start} → ${end}`);
+    }
+    result[key] = (end - start) * 1000;
+  }
   return result;
 }
 

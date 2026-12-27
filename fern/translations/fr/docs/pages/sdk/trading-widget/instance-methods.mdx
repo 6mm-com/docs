@@ -11,23 +11,25 @@ canonical-url: https://docs.6mm.com/fr/sdk/trading-widget/instance-methods
 
 | Méthode | But |
 | --- | --- |
-| détruire() | Supprimez l'iframe et libérez les écouteurs d'événements. |
+| destroy() | Supprimez l'iframe et libérez les écouteurs d'événements. |
 | getState() | Lisez l'état actuel du cycle de vie de SDK. |
 | whenReady() | Attendez que l'iframe termine son initialisation. |
-| setSymbol(symbole) | Changez la paire de trading à l'intérieur de l'iframe. |
-| setTheme(thème) | Mettez à jour le paramètre du thème iframe. |
-| setLocale(paramètres régionaux) | Changez la langue iframe. |
-| setSize(largeur, hauteur) | Mettez à jour les dimensions de l'iframe. |
-| recharger() | Rechargez l'iframe actuelle. |
-| refreshAuth(raison) | Déclenchez le flux d’actualisation d’authentification du widget. |
-| setTokenProvider(fournisseur) | Remplacez le fournisseur utilisé par le mode jeton partenaire. |
-| on (événement, gestionnaire) | Abonnez-vous aux événements d'exécution et recevez une fonction de désabonnement. |
+| setSymbol(symbol) | Changez la paire de trading à l'intérieur de l'iframe. |
+| setTheme(theme) | Mettez à jour le paramètre du thème iframe. |
+| setLocale(locale) | Changez la langue iframe. |
+| setSize(width, height) | Mettez à jour les dimensions de l'iframe. |
+| reload() | Rechargez l'iframe actuelle. |
+| refreshAuth(reason) | Déclenchez le flux d’actualisation d’authentification du widget. |
+| setTokenProvider(provider) | Remplacez le fournisseur utilisé par le mode jeton partenaire. |
+| on(event, handler) | Abonnez-vous aux événements d'exécution et recevez une fonction de désabonnement. |
 
-<span id="destroy" data-sixmm-canonical-anchor="destroy" aria-hidden="true"></span>
+<span id="détruire" data-sixmm-anchor-target="destroy" aria-hidden="true"></span>
 
-## détruire()
+<span data-sixmm-canonical-anchor="destroy" aria-hidden="true"></span>
 
-Supprimez l'iframe, effacez les écouteurs et émettez une fois détruite pour l'instance actuelle.
+## destroy()
+
+Supprime l’iframe, efface les écouteurs et émet une seule fois l’événement destroyed pour l’instance actuelle.
 
 ```js
 widget.destroy()
@@ -43,7 +45,7 @@ Lisez l'état actuel du cycle de vie de l'instance de widget.
 const state = widget.getState()
 ```
 
-Les valeurs de retour incluent le chargement, l'authentification, le prêt, l'erreur et la destruction.
+Les valeurs de retour incluent loading, authenticating, ready, error et destroyed.
 
 <span data-sixmm-canonical-anchor="whenready" aria-hidden="true"></span>
 
@@ -55,9 +57,11 @@ Attendez que l'iframe termine l'initialisation avant d'exécuter la logique d'in
 await widget.whenReady()
 ```
 
+<span id="setsymbolsymbole" data-sixmm-anchor-target="setsymbol-symbol" aria-hidden="true"></span>
+
 <span id="setsymbol-symbol" data-sixmm-canonical-anchor="setsymbol-symbol" aria-hidden="true"></span>
 
-## setSymbol(symbole)
+## setSymbol(symbol)
 
 Changez la paire de trading à l'intérieur de l'iframe. Si l'iframe est encore en cours d'initialisation, le SDK met la commande en file d'attente et l'envoie une fois prête.
 
@@ -65,9 +69,11 @@ Changez la paire de trading à l'intérieur de l'iframe. Si l'iframe est encore 
 widget.setSymbol('ETHUSDT')
 ```
 
+<span id="setthemethème" data-sixmm-anchor-target="settheme-theme" aria-hidden="true"></span>
+
 <span id="settheme-theme" data-sixmm-canonical-anchor="settheme-theme" aria-hidden="true"></span>
 
-## setTheme(thème)
+## setTheme(theme)
 
 Mettez à jour le paramètre de thème utilisé par l'iframe de trading intégré.
 
@@ -76,9 +82,11 @@ widget.setTheme('dark')
 widget.setTheme('light')
 ```
 
+<span id="setlocaleparamètres-régionaux" data-sixmm-anchor-target="setlocale-locale" aria-hidden="true"></span>
+
 <span id="setlocale-locale" data-sixmm-canonical-anchor="setlocale-locale" aria-hidden="true"></span>
 
-## setLocale(paramètres régionaux)
+## setLocale(locale)
 
 Changez la langue iframe. Les valeurs prises en charge sont en, en-US et zh-CN.
 
@@ -88,9 +96,11 @@ widget.setLocale('en-US')
 widget.setLocale('zh-CN')
 ```
 
+<span id="setsizelargeur-hauteur" data-sixmm-anchor-target="setsize-width-height" aria-hidden="true"></span>
+
 <span id="setsize-width-height" data-sixmm-canonical-anchor="setsize-width-height" aria-hidden="true"></span>
 
-## setSize(largeur, hauteur)
+## setSize(width, height)
 
 Mettez à jour la taille de l'iframe DOM et informez l'iframe de la nouvelle taille extérieure. Les valeurs numériques sont converties en px.
 
@@ -98,29 +108,36 @@ Mettez à jour la taille de l'iframe DOM et informez l'iframe de la nouvelle tai
 widget.setSize('100%', 720)
 ```
 
-<span id="reload" data-sixmm-canonical-anchor="reload" aria-hidden="true"></span>
+<span id="recharger" data-sixmm-anchor-target="reload" aria-hidden="true"></span>
 
-## recharger()
+<span data-sixmm-canonical-anchor="reload" aria-hidden="true"></span>
+
+## reload()
 
 Rechargez l'iframe actuelle et attendez qu'elle s'initialise à nouveau.
 
 ```js
 widget.reload()
+await widget.whenReady()
 ```
+
+<span id="refreshauthraison" data-sixmm-anchor-target="refreshauth-reason" aria-hidden="true"></span>
 
 <span id="refreshauth-reason" data-sixmm-canonical-anchor="refreshauth-reason" aria-hidden="true"></span>
 
-## refreshAuth(raison)
+## refreshAuth(reason)
 
-Demandez à l'iframe d'actualiser le flux d'authentification actuel. La valeur facultative du motif est transmise pour la journalisation et le contrôle de flux.
+Cette méthode est disponible uniquement en mode `partner-token`. Demandez à l'iframe d'actualiser le flux d'authentification actuel. La valeur facultative du motif est transmise pour la journalisation et le contrôle de flux.
 
 ```js
 widget.refreshAuth('manual')
 ```
 
+<span id="settokenproviderfournisseur" data-sixmm-anchor-target="settokenprovider-provider" aria-hidden="true"></span>
+
 <span id="settokenprovider-provider" data-sixmm-canonical-anchor="settokenprovider-provider" aria-hidden="true"></span>
 
-## setTokenProvider(fournisseur)
+## setTokenProvider(provider)
 
 Remplacez le tokenProvider utilisé par le mode jeton partenaire. Le SDK appelle le fournisseur lorsque l'iframe demande un nouveau jeton d'intégration.
 
@@ -137,9 +154,11 @@ widget.setTokenProvider(async ({ channelId, symbol, reason }) => {
 })
 ```
 
+<span id="on-événement-gestionnaire" data-sixmm-anchor-target="on-event-handler" aria-hidden="true"></span>
+
 <span id="on-event-handler" data-sixmm-canonical-anchor="on-event-handler" aria-hidden="true"></span>
 
-## on (événement, gestionnaire)
+## on(event, handler)
 
 Abonnez-vous à un événement d'exécution. La fonction renvoyée supprime l'écouteur.
 

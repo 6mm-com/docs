@@ -37,9 +37,9 @@ Kecuali dinyatakan lain, endpoint berikut dapat menggunakan penandatanganan JWT 
 | Buat listenKey         | POST   | `/v1/private/user/listen-key`             | Baca         | Buat kunci autentikasi WebSocket privat |
 | Perbarui listenKey          | PUT    | `/v1/private/user/listen-key`             | Baca         | Perpanjang masa berlaku listenKey                   |
 | Tutup listenKey          | DELETE | `/v1/private/user/listen-key`             | Baca         | Tutup listenKey                             |
-| Log perubahan akun      | GET    | `/v1/private/user/account-change-log`     | Baca         | Cari catatan pergerakan dana                 |
+| Riwayat mutasi saldo      | GET    | `/v1/private/user/account-change-log`     | Baca         | Cari catatan pergerakan dana                 |
 | Statistik volume 30 hari | GET    | `/v1/private/user/volume-stats`           | Baca         | Cari volume dan biaya perdagangan 30 hari terbaru |
-| Sejarah keseimbangan          | GET    | `/v1/private/user/balance-history`        | Baca         | Riwayat keseimbangan kueri                       |
+| Riwayat saldo          | GET    | `/v1/private/user/balance-history`        | Baca         | Lihat riwayat saldo                       |
 | Gambaran Perdagangan           | GET    | `/v1/private/user/trade-overview`         | Baca         | Query PnL, volume, dan tren aset          |
 | Ringkasan aset   | GET    | `/v1/private/user/asset/overview/summary` | Baca         | Query metrik ringkasan aset                 |
 | Tren ikhtisar aset     | GET    | `/v1/private/user/asset/overview/trend`   | Baca         | Query tren aset                           |
@@ -61,45 +61,49 @@ API Key endpoint manajemen hanya menerima JWT.
 | Hapus API Key      | POST   | `/v1/private/user/api-key/delete`     | Hapus API Key tertentu                          |
 | Hapus semua Kunci API | POST   | `/v1/private/user/api-key/delete-all` | Hapus semua Kunci API pengguna saat ini             |
 
+<span id="titik-akhir-pesanan" data-sixmm-anchor-target="order-endpoints" aria-hidden="true"></span>
+
 <span id="order-endpoints" data-sixmm-canonical-anchor="order-endpoints" aria-hidden="true"></span>
 
-## Titik Akhir Pesanan
+## Endpoint order
 
-Endpoint pesanan memerlukan izin perdagangan.
+Endpoint order memerlukan izin perdagangan.
 
 | Titik Akhir                    | Metode | Jalur                                  | Deskripsi                                                       |
 | --------------------------- | ------ | ------------------------------------- | ----------------------------------------------------------------- |
-| Query satu order          | GET    | `/v1/private/order`                   | Kueri tepat oleh `symbol + orderId/clientOrderId`                   |
-| Pesan                 | POST   | `/v1/private/order/place`             | Limit atau order pasar                                             |
-| Tempatkan pesanan kondisi       | POST   | `/v1/private/order/place-condition`   | Stop loss, take profit, trailing stop, dan perintah kondisi lainnya |
-| Pesan strategi        | POST   | `/v1/private/order/place-strategy`    | Urutan strategi OTO / OCO / OTOCO                                  |
-| Melakukan pemesanan secara batch          | POST   | `/v1/private/order/batch-place`       | Kirim beberapa pesanan normal                                     |
-| Batalkan pesanan                | POST   | `/v1/private/order/cancel`            | Batalkan pesanan normal yang ditentukan                                   |
-| Amandemen urutan                 | POST   | `/v1/private/order/move`              | Ubah harga dan jumlah pesanan tertunda normal                    |
-| Pesanan amandemen batch          | POST   | `/v1/private/order/batch-move`        | Ubah pesanan tertunda secara batch untuk simbol yang sama            |
-| Membatalkan pesanan secara batch         | POST   | `/v1/private/order/batch-cancel`      | Batalkan pesanan normal secara batch                                        |
-| Batalkan semua                  | POST   | `/v1/private/order/batch-cancel-all`  | Batalkan pesanan secara batch berdasarkan jenis                                       |
-| Membatalkan perintah kondisi      | POST   | `/v1/private/order/cancel-condition`  | Batalkan pesanan kondisi tertentu                                |
-| Perintah normal saat ini       | GET    | `/v1/private/order/current`           | Query order normal pending saat ini                               |
-| Pesanan kondisi saat ini    | GET    | `/v1/private/order/current-condition` | Query urutan kondisi yang tidak terpicu saat ini                        |
-| Urutan normal historis    | GET    | `/v1/private/order/history`           | Halaman urutan normal historis                                 |
-| Perintah kondisi historis | GET    | `/v1/private/order/history-condition` | Urutan kondisi historis halaman                              |
-| Rekor perdagangan               | GET    | `/v1/private/order/trades`            | Catatan perdagangan halaman                                            |
-| Detail urutan strategi       | GET    | `/v1/private/order/strategy`          | Query urutan strategi dan sub-order                               |
+| Mencari satu order | GET    | `/v1/private/order`                   | Pencarian tepat berdasarkan `symbol + orderId/clientOrderId` |
+| Mengirim order | POST   | `/v1/private/order/place`             | Order limit atau market |
+| Mengirim order bersyarat | POST   | `/v1/private/order/place-condition`   | Order stop loss, take profit, trailing stop, dan order bersyarat lainnya |
+| Mengirim order strategi | POST   | `/v1/private/order/place-strategy`    | Order strategi OTO / OCO / OTOCO |
+| Mengirim order secara massal | POST   | `/v1/private/order/batch-place`       | Mengirim beberapa order biasa |
+| Membatalkan order | POST   | `/v1/private/order/cancel`            | Membatalkan order biasa yang ditentukan |
+| Mengubah order | POST   | `/v1/private/order/move`              | Mengubah harga dan jumlah pada order biasa yang tertunda |
+| Mengubah order secara massal | POST   | `/v1/private/order/batch-move`        | Mengubah order biasa yang tertunda untuk simbol yang sama secara massal |
+| Membatalkan order secara massal | POST   | `/v1/private/order/batch-cancel`      | Membatalkan order biasa secara massal |
+| Batalkan semua                  | POST   | `/v1/private/order/batch-cancel-all`  | Membatalkan order secara massal berdasarkan jenis |
+| Membatalkan order bersyarat | POST   | `/v1/private/order/cancel-condition`  | Membatalkan order bersyarat yang ditentukan |
+| Order biasa saat ini | GET    | `/v1/private/order/current`           | Mencari order biasa yang saat ini tertunda |
+| Order bersyarat saat ini | GET    | `/v1/private/order/current-condition` | Mencari order bersyarat yang saat ini belum terpicu |
+| Riwayat order biasa | GET    | `/v1/private/order/history`           | Mengambil riwayat order biasa per halaman |
+| Riwayat order bersyarat | GET    | `/v1/private/order/history-condition` | Mengambil riwayat order bersyarat per halaman |
+| Riwayat transaksi | GET    | `/v1/private/order/trades`            | Mengambil riwayat transaksi per halaman |
+| Detail order strategi | GET    | `/v1/private/order/strategy`          | Mencari order strategi beserta subordernya |
+
+<span id="posisi-titik-akhir" data-sixmm-anchor-target="position-endpoints" aria-hidden="true"></span>
 
 <span id="position-endpoints" data-sixmm-canonical-anchor="position-endpoints" aria-hidden="true"></span>
 
-## Posisi Titik Akhir
+## Endpoint posisi
 
 Endpoint posisi memerlukan izin perdagangan.
 
 | Titik Akhir          | Metode | Jalur                               | Deskripsi                                  |
 | ----------------- | ------ | ---------------------------------- | -------------------------------------------- |
-| Atur mode margin   | POST   | `/v1/private/position/margin-mode` | Switch terisolasi / margin silang               |
+| Atur Mode Margin   | POST   | `/v1/private/position/margin-mode` | Beralih antara margin terisolasi dan margin silang |
 | Tetapkan leverage      | POST   | `/v1/private/position/leverage`    | Tetapkan leverage simbol                          |
-| Pengaturan posisi | GET    | `/v1/private/position/settings`    | Leverage query dan mode margin untuk simbol  |
+| Pengaturan posisi | GET    | `/v1/private/position/settings`    | Lihat leverage dan mode margin untuk suatu simbol |
 | Posisi saat ini | GET    | `/v1/private/position/positions`   | Query posisi saat ini                      |
-| Sejarah posisi  | GET    | `/v1/private/position/history`     | Query posisi historis dan tutup catatan |
+| Sejarah posisi  | GET    | `/v1/private/position/history`     | Melihat riwayat posisi dan catatan penutupan posisi |
 
 <span id="endpoint-groups" data-sixmm-canonical-anchor="endpoint-groups" aria-hidden="true"></span>
 
@@ -107,6 +111,6 @@ Endpoint posisi memerlukan izin perdagangan.
 
 - [Titik Akhir Publik](/id/developer-api/rest-api/public-endpoints)
 - [Pengguna & Akun](/id/developer-api/rest-api/user-and-account)
-- [Perintah](/id/developer-api/rest-api/order)
+- [Order](/id/developer-api/rest-api/order)
 - [Posisi](/id/developer-api/rest-api/position)
 - [Data Pasar](/id/developer-api/rest-api/market-data)

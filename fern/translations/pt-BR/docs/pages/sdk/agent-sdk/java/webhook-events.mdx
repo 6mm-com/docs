@@ -15,7 +15,7 @@ Todos os quatro tipos de eventos usam o retorno de chamada configurado único do
 
 | `event` | Significado | `targetStatus` / chave de desduplicação |
 | --- | --- | --- |
-| `transfer.completed` | Transferir o estado terminal, incluindo uma atualização do pedido original após a reversão; não necessariamente bem sucedido | `SUCCESS` / `FAILED` / `REVERSED`; `orderType:orderId:targetStatus` |
+| `transfer.completed` | Estado final da transferência, incluindo a atualização do pedido original após a reversão. Não indica necessariamente sucesso | `SUCCESS` / `FAILED` / `REVERSED`; `orderType:orderId:targetStatus` |
 | `reverse.completed` | Estado terminal da ordem de reversão | `SUCCESS` / `FAILED`; `orderType:orderId:targetStatus` |
 | `transfer.dead` | O estado final do pedido de fundos permanece não confirmado após novas tentativas e precisa de reconciliação manual; não é uma falha confirmada | `DEAD`; `orderType:orderId:targetStatus` |
 | `liquidation.warning` | Aviso de risco de liquidação, sem campos de estado terminal do pedido | `liquidation.warning:notificationId` |
@@ -39,12 +39,12 @@ Persista a desduplicação no escopo do comerciante e `environment` e confirme-a
 | `severity` | `NORMAL` / `HIGH`. `FIRST` já pode ser `HIGH`; `UPGRADE` é `HIGH`; `REMINDER` pode ser `NORMAL` ou `HIGH`. |
 | `occurredAt` | JSON número; Milissegundos Unix quando o aviso foi acionado, não quando a entrega HTTP chegou. |
 | `object` | `type=CROSS`: conta de margem cruzada, com strings vazias para `symbol`, `side` e `positionId`. `ISOLATED`: posição com margem isolada, contendo o correspondente contrato, lado e ID da posição. |
-| `episode` | Corda; episódio de aviso atual. `FIRST` não significa o primeiro aviso do usuário. |
-| `stateVersion` / `configVersion` | Cordas; estado upstream/versão de configuração. Não descarte notificações de forma independente com base nesses campos. |
+| `episode` | String; episódio de aviso atual. `FIRST` não significa o primeiro aviso do usuário. |
+| `stateVersion` / `configVersion` | Strings; estado upstream/versão de configuração. Não descarte notificações de forma independente com base nesses campos. |
 | `riskRatio` / `minLargePositionValue` / `liquidationHighRiskThreshold` | Sequências decimais para a taxa de risco, limite de aviso normal e limite de alto risco. Preservar a precisão; upstream calcula as regras de limite. |
 | `environment` | `PRODUCTION` / `SIMULATED`; isolado pelo ambiente de fundos configurado, não pelo nome do servidor. |
-| `agentId` / `agentCode` / `agentUserId` | Cordas; ID do agente, código do agente e ID do usuário do comerciante. |
-| `platformUserId` | Corda; ID de usuário da plataforma pública correspondente ao resultado da ligação, não ao `user_id` interno do serviço. |
+| `agentId` / `agentCode` / `agentUserId` | Strings; ID do agente, código do agente e ID do usuário do comerciante. |
+| `platformUserId` | String; ID de usuário da plataforma pública correspondente ao resultado da ligação, não ao `user_id` interno do serviço. |
 
 ```json
 {

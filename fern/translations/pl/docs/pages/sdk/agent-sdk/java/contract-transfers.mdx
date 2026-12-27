@@ -149,13 +149,13 @@ TransferAllOutResponse resp = client.transferAllOut(
 `amount` w odpowiedzi to rzeczywista przekazana kwota.
 
 
+<span id="odwrotna-kolejność" data-sixmm-anchor-target="reverse-order" aria-hidden="true"></span>
+
 <span id="reverse-order" data-sixmm-canonical-anchor="reverse-order" aria-hidden="true"></span>
 
-## Odwrotna kolejność
+## Zlecenie odwrócenia transferu
 
-Rewers służy do kompensowania udanego zlecenia transferu w przypadku backendu
-obsługuje przepływ wsteczny. Typowe przypadki obejmują wyjątki od zamówień lokalnych partnerów
-lub ręczne wycofanie uzgadniania.
+Jeśli serwer obsługuje odwracanie transferów, można odwrócić pomyślnie zrealizowany transfer. Może to być konieczne w razie błędu w lokalnej obsłudze zlecenia przez partnera lub gdy ręczne uzgodnienie sald wymaga cofnięcia transferu.
 
 ```java
 import com.sixmm.agent.model.ReverseOrderRequest;
@@ -174,15 +174,14 @@ Pola:
 | Pole | Typ | Wymagany | Opis |
 | --- | --- | --- | --- |
 | `origOrderNo` | string | Tak | Oryginalny numer polecenia przelewu |
-| `reverseOrderNo` | string | Tak | Globalnie unikalny numer zamówienia zwrotnego |
-| `reverseReason` | string | Tak | Odwrotny powód |
+| `reverseOrderNo` | string | Tak | Globalnie unikalny numer zlecenia odwrócenia transferu |
+| `reverseReason` | string | Tak | Powód odwrócenia transferu |
 
 Uwagi:
 
 - Odwrócenie nie jest normalną operacją anulowania.
-- Zlecenia odwrotne muszą być również idempotentne według numeru zamówienia.
-- Po odwróceniu pierwotnego zamówienia webhook może przesunąć pierwotne zamówienie
-`REVERSED` stan końcowy.
+- Zlecenia odwrócenia transferu również muszą być przetwarzane idempotentnie na podstawie numeru zlecenia.
+- Po odwróceniu transferu Webhook może powiadomić o końcowym statusie `REVERSED` pierwotnego zlecenia.
 
 
 <span id="query-order" data-sixmm-canonical-anchor="query-order" aria-hidden="true"></span>
@@ -259,9 +258,11 @@ Zalecenia dotyczące paginacji:
 - [Portfel finansowania](/pl/sdk/agent-sdk/java/funding-wallet)
 - [Przewodnik po aktualizacji](/pl/sdk/agent-sdk/java/upgrade)
 
+<span id="fundusze-na-wywołania-zwrotne-zdarzeń" data-sixmm-anchor-target="funds-event-callbacks" aria-hidden="true"></span>
+
 <span id="funds-event-callbacks" data-sixmm-canonical-anchor="funds-event-callbacks" aria-hidden="true"></span>
 
-## Fundusze na wywołania zwrotne zdarzeń
+## Wywołania zwrotne dla zdarzeń dotyczących środków
 
 `transfer.completed` może zawierać `SUCCESS`, `FAILED` lub aktualizację pierwotnego zamówienia na `REVERSED`; `reverse.completed` to zdarzenie końcowe zlecenia odwrócenia. `transfer.dead` oznacza, że ​​stan końcowy pozostaje niepotwierdzony po ponownych próbach i wymaga ręcznego uzgodnienia, a nie potwierdzonego błędu. Sama nazwa wydarzenia nie świadczy o zaksięgowaniu środków.
 

@@ -68,8 +68,7 @@ TransferResponse resp = client.transfer(TransferRequest.fixedByPlatformUserId(
 
 ### 両方の ID を入力してください
 
-両方の ID が指定された場合、サービスはそれらが同じ ID を指していることを検証します。
-バインドされたユーザー。
+両方の ID を指定すると、サービスは両方が同じ連携済みユーザーを指しているかどうかを確認します。
 
 ```java
 TransferRequest req = TransferRequest
@@ -81,7 +80,7 @@ TransferResponse resp = client.transfer(req);
 
 リクエストフィールド:
 
-| 分野 | タイプ | 必須 | 説明 |
+| フィールド | 型 | 必須 | 説明 |
 | --- | --- | --- | --- |
 | `agentOrderNo` | string | はい | 世界的に一意のパートナー注文番号 |
 | `agentUserId` | string | 条件付き | `platformUserId` が存在しない場合は必須 |
@@ -92,7 +91,7 @@ TransferResponse resp = client.transfer(req);
 
 応答フィールド:
 
-| 分野 | タイプ | 説明 |
+| フィールド | 型 | 説明 |
 | --- | --- | --- |
 | `orderNo` | string | プラットフォーム注文番号 |
 | `orderStatus` | string | `SUCCESS`、`FAILED`、`PROCESSING`など |
@@ -149,13 +148,13 @@ TransferAllOutResponse resp = client.transferAllOut(
 応答内の `amount` は実際の送金額です。
 
 
+<span id="逆順" data-sixmm-anchor-target="reverse-order" aria-hidden="true"></span>
+
 <span id="reverse-order" data-sixmm-canonical-anchor="reverse-order" aria-hidden="true"></span>
 
-## 逆順
+## リバース注文
 
-リバースは、バックエンドが成功した場合に転送オーダーを補うために使用されます。
-逆流をサポートします。一般的なケースには、パートナーの現地注文の例外が含まれます。
-または手動調整ロールバック。
+バックエンドがリバース処理に対応している場合、成功した資金振替をリバース注文で取り消すことができます。たとえば、パートナー側の注文処理でエラーが発生した場合や、手動照合の結果、振替前の状態に戻す必要がある場合に使用します。
 
 ```java
 import com.sixmm.agent.model.ReverseOrderRequest;
@@ -171,18 +170,17 @@ System.out.println(resp.orderStatus);
 
 フィールド:
 
-| 分野 | タイプ | 必須 | 説明 |
+| フィールド | 型 | 必須 | 説明 |
 | --- | --- | --- | --- |
-| `origOrderNo` | string | はい | 元の転送オーダー番号 |
-| `reverseOrderNo` | string | はい | 世界的に一意な逆注文番号 |
-| `reverseReason` | string | はい | 逆の理由 |
+| `origOrderNo` | string | はい | 元の資金振替注文の番号 |
+| `reverseOrderNo` | string | はい | システム全体で一意のリバース注文番号 |
+| `reverseReason` | string | はい | 資金振替をリバースする理由 |
 
 注:
 
 - リバースは通常のキャンセル操作ではありません。
-- 逆順序も順序番号によって冪等である必要があります。
-- 元の注文が取り消された後、webhook は元の注文をプッシュする可能性があります
-`REVERSED` 最終状態。
+- リバース注文も注文番号ごとに冪等性を確保してください。
+- リバース処理後、元の注文の最終ステータスが `REVERSED` になったことが Webhook で通知される場合があります。
 
 
 <span id="query-order" data-sixmm-canonical-anchor="query-order" aria-hidden="true"></span>
@@ -208,7 +206,7 @@ System.out.println(resp.failReason);
 
 一般的な応答フィールド:
 
-| 分野 | タイプ | 説明 |
+| フィールド | 型 | 説明 |
 | --- | --- | --- |
 | `orderType` | string | 注文タイプ |
 | `orderNo` | string | パートナー注文番号 |
@@ -263,7 +261,7 @@ resp.orders.forEach(order -> System.out.println(order.orderNo));
 
 ## Funds イベントのコールバック
 
-`transfer.completed` には、`SUCCESS`、`FAILED`、または元の注文の更新 `REVERSED` が含まれる場合があります。 `reverse.completed` は反転注文のターミナルイベントです。 `transfer.dead` は、再試行後も最終状態が未確認のままであり、手動による調整が必要であることを意味します。確認された失敗ではありません。イベント名だけでは資金が入金されたことを証明するものではありません。
+`transfer.completed` では、`SUCCESS`、`FAILED`、または元の注文が `REVERSED` に更新されたことが通知される場合があります。`reverse.completed` はリバース注文の最終状態を示すイベントです。`transfer.dead` は、再試行後も最終状態を確認できないため、手動での照合が必要であることを示します。失敗が確定したわけではありません。イベント名だけでは資金が入金されたことを確認できません。
 
 承認の成功は資金移動の成功とは異なります。有効な `targetStatus=FAILED` 通知を記録した後、HTTP 2xx も返します。販売者および `environment` スコープ内で `orderType:orderId:targetStatus` による資金イベントの重複排除を永続化します。
 

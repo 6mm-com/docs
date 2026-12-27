@@ -35,11 +35,11 @@ canonical-url: https://docs.6mm.com/ru/developer-api/rest-api
 | Информация пользователя                | GET    | `/v1/private/user/info`                   | Читать         | Запрос на текущий профиль пользователя                  |
 | Пользовательские активы              | GET    | `/v1/private/user/asset`                  | Читать         | Запрос баланса кошелька и использование маржи       |
 | Создайте listenKey         | POST   | `/v1/private/user/listen-key`             | Читать         | Создайте приватный WebSocket ключ аутентификации |
-| Обновить listenKey          | PUT    | `/v1/private/user/listen-key`             | Читать         | Расширение listenKey действительности                   |
+| Продлить срок действия listenKey          | PUT    | `/v1/private/user/listen-key`             | Читать         | Продлить срок действия listenKey                   |
 | Закрыть listenKey          | DELETE | `/v1/private/user/listen-key`             | Читать         | Закрыть listenKey                             |
-| Журналы изменений аккаунта      | GET    | `/v1/private/user/account-change-log`     | Читать         | Запрос записей о перемещении фондов                 |
+| История движения средств      | GET    | `/v1/private/user/account-change-log`     | Читать         | Запрос записей о перемещении фондов                 |
 | Статистика объёма за 30 дней | GET    | `/v1/private/user/volume-stats`           | Читать         | Запросите недавний объём торгов за 30 дней и комиссии |
-| История баланса          | GET    | `/v1/private/user/balance-history`        | Читать         | История баланса запросов                       |
+| История баланса          | GET    | `/v1/private/user/balance-history`        | Читать         | Запросить историю баланса                       |
 | Обзор торговли           | GET    | `/v1/private/user/trade-overview`         | Читать         | Запрос PnL, объём и тренд активов          |
 | Обзор активов   | GET    | `/v1/private/user/asset/overview/summary` | Читать         | Метрики сводки активов запроса                 |
 | Обзор трендов активов     | GET    | `/v1/private/user/asset/overview/trend`   | Читать         | Тренд активов запросов                           |
@@ -61,45 +61,49 @@ API Key управляющие конечные точки принимают т
 | Удалить API Key      | POST   | `/v1/private/user/api-key/delete`     | Удалить указанный API Key                          |
 | Удалить все API Keys | POST   | `/v1/private/user/api-key/delete-all` | Удалить все API ключи текущего пользователя             |
 
+<span id="конечные-точки-ордера" data-sixmm-anchor-target="order-endpoints" aria-hidden="true"></span>
+
 <span id="order-endpoints" data-sixmm-canonical-anchor="order-endpoints" aria-hidden="true"></span>
 
-## Конечные точки ордера
+## Конечные точки ордеров
 
-Конечные точки заказа требуют разрешения на торговлю.
+Конечные точки ордеров требуют разрешения на торговлю.
 
 | Конечная точка                    | Метод | Путь                                  | Описание                                                       |
 | --------------------------- | ------ | ------------------------------------- | ----------------------------------------------------------------- |
-| Запрос в одиночном ордере          | GET    | `/v1/private/order`                   | Точный запрос от `symbol + orderId/clientOrderId`                   |
-| Оформить заказ                 | POST   | `/v1/private/order/place`             | Лимитный или рыночный ордер                                             |
-| Ордер размещения условий       | POST   | `/v1/private/order/place-condition`   | Стоп-лосс, тейк-профит, трейлинг-стоп и другие условия |
-| Ордер размещения стратегии        | POST   | `/v1/private/order/place-strategy`    | OTO / OCO / OTOCO ордер стратегии                                  |
-| Заказы на размещение пакетов          | POST   | `/v1/private/order/batch-place`       | Подайте несколько обычных заказов                                     |
-| Отменить заказ                | POST   | `/v1/private/order/cancel`            | Отменить заданный нормальный ордер                                   |
-| Приказ о внесении изменений                 | POST   | `/v1/private/order/move`              | Измените обычную цену и количество ожидающих ордеров                    |
-| Приказы о внесении изменений в партию          | POST   | `/v1/private/order/batch-move`        | Пакетная модификация обычных ожидающих заказов для того же символа            |
-| Заказы на отмену пакета         | POST   | `/v1/private/order/batch-cancel`      | Пакетные отмены обычных заказов                                        |
-| Отменить всё                  | POST   | `/v1/private/order/batch-cancel-all`  | Заказы на отмену пакетов по типу                                       |
-| Ордер отмены условий      | POST   | `/v1/private/order/cancel-condition`  | Отменить заданный ордер условий                                |
-| Текущие нормальные приказы       | GET    | `/v1/private/order/current`           | Запрос текущих нормальных ожидающих заказов                               |
-| Текущие ордера в состоянии    | GET    | `/v1/private/order/current-condition` | Запрос на текущие ордера неактивированных условий                        |
-| Исторические обычные ордера    | GET    | `/v1/private/order/history`           | Пагинуйте исторические нормальные ордера                                 |
-| Исторические ордера условий | GET    | `/v1/private/order/history-condition` | Исторический ордер условий пагинатов                              |
-| Торговые рекорды               | GET    | `/v1/private/order/trades`            | Торговые записи Пагинат                                            |
-| Детализация ордера стратегии       | GET    | `/v1/private/order/strategy`          | Ордер и подордера стратегии запросов                               |
+| Запрос по одному ордеру | GET    | `/v1/private/order`                   | Точный запрос по `symbol + orderId/clientOrderId` |
+| Разместить ордер | POST   | `/v1/private/order/place`             | Лимитный или рыночный ордер                                             |
+| Разместить условный ордер | POST   | `/v1/private/order/place-condition`   | Стоп-лосс, тейк-профит, трейлинг-стоп и другие условные ордера |
+| Разместить ордер стратегии | POST   | `/v1/private/order/place-strategy`    | Ордер стратегии OTO / OCO / OTOCO |
+| Пакетное размещение ордеров | POST   | `/v1/private/order/batch-place`       | Отправить несколько обычных ордеров |
+| Отменить ордер | POST   | `/v1/private/order/cancel`            | Отменить указанный обычный ордер |
+| Изменить ордер | POST   | `/v1/private/order/move`              | Изменить цену и количество в открытом обычном ордере |
+| Пакетное изменение ордеров | POST   | `/v1/private/order/batch-move`        | Изменить открытые обычные ордера по одной торговой паре одним запросом |
+| Пакетная отмена ордеров | POST   | `/v1/private/order/batch-cancel`      | Отменить несколько обычных ордеров |
+| Отменить всё                  | POST   | `/v1/private/order/batch-cancel-all`  | Пакетная отмена ордеров по типу |
+| Отменить условный ордер | POST   | `/v1/private/order/cancel-condition`  | Отменить указанный условный ордер |
+| Текущие обычные ордера | GET    | `/v1/private/order/current`           | Запросить текущие открытые обычные ордера |
+| Текущие условные ордера | GET    | `/v1/private/order/current-condition` | Запросить текущие условные ордера, которые ещё не сработали |
+| История обычных ордеров | GET    | `/v1/private/order/history`           | Запросить историю обычных ордеров постранично |
+| История условных ордеров | GET    | `/v1/private/order/history-condition` | Запросить историю условных ордеров постранично |
+| История сделок | GET    | `/v1/private/order/trades`            | Запросить историю сделок постранично |
+| Детали ордера стратегии | GET    | `/v1/private/order/strategy`          | Запросить ордер стратегии и его дочерние ордера |
+
+<span id="конечные-точки-позиции" data-sixmm-anchor-target="position-endpoints" aria-hidden="true"></span>
 
 <span id="position-endpoints" data-sixmm-canonical-anchor="position-endpoints" aria-hidden="true"></span>
 
-## Конечные точки позиции
+## Конечные точки позиций
 
-Конечные точки позиции требуют разрешения на торговлю.
+Конечные точки позиций требуют разрешения на торговлю.
 
 | Конечная точка          | Метод | Путь                               | Описание                                  |
 | ----------------- | ------ | ---------------------------------- | -------------------------------------------- |
-| Режим настройки поля   | POST   | `/v1/private/position/margin-mode` | Переключатель изолирован / перекрёстный маржа               |
-| Рычаг установки      | POST   | `/v1/private/position/leverage`    | Рычаг символов множества                          |
-| Настройки позиции | GET    | `/v1/private/position/settings`    | Рычаг запроса и режим поля для символа  |
-| Текущие должности | GET    | `/v1/private/position/positions`   | Запрос текущих позиций                      |
-| История позиции  | GET    | `/v1/private/position/history`     | Запрос исторических позиций и близких записей |
+| Установка режима маржи | POST   | `/v1/private/position/margin-mode` | Переключение между изолированной и кросс-маржой             |
+| Установить кредитное плечо | POST   | `/v1/private/position/leverage`    | Установить кредитное плечо для торговой пары |
+| Настройки позиции | GET    | `/v1/private/position/settings`    | Получение кредитного плеча и режима маржи для символа |
+| Текущие позиции | GET    | `/v1/private/position/positions`   | Запрос текущих позиций                      |
+| История позиции  | GET    | `/v1/private/position/history`     | Запросить историю позиций и записи об их закрытии |
 
 <span id="endpoint-groups" data-sixmm-canonical-anchor="endpoint-groups" aria-hidden="true"></span>
 
@@ -107,6 +111,6 @@ API Key управляющие конечные точки принимают т
 
 - [Публичные конечные точки](/ru/developer-api/rest-api/public-endpoints)
 - [Пользователь и аккаунт](/ru/developer-api/rest-api/user-and-account)
-- [Приказы](/ru/developer-api/rest-api/order)
+- [Ордера](/ru/developer-api/rest-api/order)
 - [Позиции](/ru/developer-api/rest-api/position)
 - [Рыночные данные](/ru/developer-api/rest-api/market-data)

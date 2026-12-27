@@ -67,7 +67,7 @@ wss://ws.6mm.com/ws?listenKey=YOUR_LISTEN_KEY
 wss://ws.6mm.com/ws?token=YOUR_ACCESS_TOKEN
 ```
 
-인증이 성공하면 서버는 현재 사용자의 개인 채널에 자동으로 연결을 구독합니다. 수동 구독은 필요하지 않습니다.
+인증에 성공하면 서버가 해당 연결을 현재 사용자의 비공개 채널에 자동으로 구독 등록합니다. 수동으로 구독할 필요는 없습니다.
 
 성공적인 인증 확인:
 
@@ -75,11 +75,13 @@ wss://ws.6mm.com/ws?token=YOUR_ACCESS_TOKEN
 { "event": "auth", "success": true, "data": "1188041528" }
 ```
 
+<span id="일반적인-사적-행사" data-sixmm-anchor-target="common-private-events" aria-hidden="true"></span>
+
 <span id="common-private-events" data-sixmm-canonical-anchor="common-private-events" aria-hidden="true"></span>
 
-## 일반적인 사적 행사
+## 비공개 채널의 주요 이벤트
 
-| 행사                | 설명                                                                   |
+| 이벤트                | 설명                                                                   |
 | -------------------- | ----------------------------------------------------------------------------- |
 | `ORDER_TRADE_UPDATE` | 주문 상태 변경, 신규 주문, 수정, 거래 및 취소 등이 포함됩니다 |
 | `ACCOUNT_UPDATE`     | 계좌 잔액 및 포지션 변동                                          |
@@ -96,7 +98,7 @@ wss://ws.6mm.com/ws?token=YOUR_ACCESS_TOKEN
 }
 ```
 
-REST 쿼리 엔드포인트와 WebSocket 프라이비시 스트림은 별도의 스키마를 사용합니다. 클라이언트는 각 스키마를 독립적으로 파싱해야 하며, 필드 이름이 동일하다고 가정해서는 안 됩니다.
+REST 쿼리 엔드포인트와 WebSocket 비공개 스트림은 별도의 스키마를 사용합니다. 클라이언트는 각 스키마를 독립적으로 파싱해야 하며, 필드 이름이 동일하다고 가정해서는 안 됩니다.
 
 <span id="common-differences" data-sixmm-canonical-anchor="common-differences" aria-hidden="true"></span>
 
@@ -104,16 +106,18 @@ REST 쿼리 엔드포인트와 WebSocket 프라이비시 스트림은 별도의 
 
 | 도메인         | REST 필드     | WebSocket 필드                                             |
 | -------------- | -------------- | ----------------------------------------------------------- |
-| 명령 현황   | `status`       | `orderStatus`                                               |
+| 주문 상태 | `status`       | `orderStatus`                                               |
 | 동결 잔액 | `frozenMargin` | `frozenBalance`                                             |
-| 마진 모드    | `marginMode`   | `marginMode`, 위치와 흐름에서 문자열로 돌아왔습니다 |
+| 마진 모드    | `marginMode`   | `marginMode`는 포지션 데이터와 스트림에서 문자열로 반환됩니다 |
+
+<span id="회복과-화해" data-sixmm-anchor-target="recovery-and-reconciliation" aria-hidden="true"></span>
 
 <span id="recovery-and-reconciliation" data-sixmm-canonical-anchor="recovery-and-reconciliation" aria-hidden="true"></span>
 
-## 회복과 화해
+## 복구 및 데이터 대조
 
-- 만료 전에 listenKey 을 갱신하고, 갱신이 실패할 경우 새 를 생성합니다.
+- 만료 전에 listenKey를 갱신하고, 갱신에 실패하면 새 listenKey를 생성합니다.
 - 재연결, 재인증, 그리고 새 소켓을 새로운 이벤트 세션으로 처리합니다.
-- 파트너 잔액이나 주문 기록을 변경하기 전에 이벤트를 중복 해제합니다.
-- 이벤트가 누락되었을 경우, 쿼리 [명령](/ko/developer-api/rest-api/order), [직책](/ko/developer-api/rest-api/position), 그리고 [계정 상태](/ko/developer-api/rest-api/user-and-account) REST.
+- 파트너 잔액이나 주문 기록을 변경하기 전에 중복 이벤트를 제거합니다.
+- 이벤트가 누락되었을 가능성이 있으면 REST를 통해 [주문](/ko/developer-api/rest-api/order), [포지션](/ko/developer-api/rest-api/position), [계정 상태](/ko/developer-api/rest-api/user-and-account)를 조회합니다.
 - 따라가세요 [연결과 심장박동 가이드](/ko/developer-api/websocket/connection-subscription-and-heartbeat) 재시도 및 오래된 연결 처리를 위해.

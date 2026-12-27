@@ -81,7 +81,7 @@ TransferResponse resp = client.transfer(req);
 
 Champs de requête :
 
-| Champ | Taper | Requis | Description |
+| Champ | Type | Requis | Description |
 | --- | --- | --- | --- |
 | `agentOrderNo` | string | Oui | Numéro de commande partenaire unique au monde |
 | `agentUserId` | string | Sous condition | Obligatoire lorsque `platformUserId` est absent |
@@ -92,7 +92,7 @@ Champs de requête :
 
 Champs de réponse :
 
-| Champ | Taper | Description |
+| Champ | Type | Description |
 | --- | --- | --- |
 | `orderNo` | string | Numéro de commande de la plateforme |
 | `orderStatus` | string | `SUCCESS`, `FAILED`, `PROCESSING`, etc. |
@@ -149,13 +149,13 @@ TransferAllOutResponse resp = client.transferAllOut(
 `amount` dans la réponse correspond au montant réel transféré.
 
 
+<span id="ordre-inversé" data-sixmm-anchor-target="reverse-order" aria-hidden="true"></span>
+
 <span id="reverse-order" data-sixmm-canonical-anchor="reverse-order" aria-hidden="true"></span>
 
-## Ordre inversé
+## Ordre de contrepassation
 
-Reverse est utilisé pour compenser un ordre de transfert réussi lorsque le backend
-prend en charge le flux inverse. Les cas typiques incluent les exceptions de commande locale du partenaire
-ou une restauration manuelle du rapprochement.
+Si le serveur le permet, vous pouvez contrepasser un transfert exécuté avec succès. Cette opération peut être nécessaire en cas d’erreur de traitement de l’ordre dans le système du partenaire ou si un rapprochement manuel impose de revenir sur le transfert.
 
 ```java
 import com.sixmm.agent.model.ReverseOrderRequest;
@@ -171,18 +171,17 @@ System.out.println(resp.orderStatus);
 
 Champs :
 
-| Champ | Taper | Requis | Description |
+| Champ | Type | Requis | Description |
 | --- | --- | --- | --- |
 | `origOrderNo` | string | Oui | Numéro d'ordre de transfert d'origine |
-| `reverseOrderNo` | string | Oui | Numéro de commande inversée unique au monde |
-| `reverseReason` | string | Oui | Raison inverse |
+| `reverseOrderNo` | string | Oui | Numéro de l’ordre de contrepassation, unique dans tout le système |
+| `reverseReason` | string | Oui | Motif de la contrepassation |
 
 Remarques :
 
-- L’inversion n’est pas une opération d’annulation normale.
-- Les commandes inversées doivent également être idempotentes par numéro de commande.
-- Une fois qu'une commande initiale est annulée, webhook peut repousser la commande initiale.
-`REVERSED` état final.
+- La contrepassation d’un transfert n’est pas une annulation ordinaire.
+- Le traitement des ordres de contrepassation doit également être idempotent pour un même numéro d’ordre.
+- Après la contrepassation, le Webhook peut signaler que l’ordre initial a atteint le statut final `REVERSED`.
 
 
 <span id="query-order" data-sixmm-canonical-anchor="query-order" aria-hidden="true"></span>
@@ -208,7 +207,7 @@ Valeurs `orderType` prises en charge :
 
 Champs de réponse courants :
 
-| Champ | Taper | Description |
+| Champ | Type | Description |
 | --- | --- | --- |
 | `orderType` | string | Type de commande |
 | `orderNo` | string | Numéro de commande du partenaire |

@@ -51,15 +51,15 @@ import java.util.*;
 | クエリ | 利用可能なビジネスフィルター |
 | --- | --- |
 | 現在の注文 | `orderCategory`、`symbol` |
-| 歴史的順序 | `orderCategory`、`symbol`、`startTime`、`endTime`、`orderId`、`conditionId`、`clientOrderId`、`side`、 `status` |
-| 取引をする | `symbol`、`startTime`、`endTime`、`orderId` |
-| 現在位置 | `symbol` |
-| 歴史的地位 | `symbol`、`startTime`、`endTime`、`positionSide` |
-| 契約変更 | `startTime`、`endTime`、`assetType`、`changeType` |
+| 注文履歴 | `orderCategory`、`symbol`、`startTime`、`endTime`、`orderId`、`conditionId`、`clientOrderId`、`side`、 `status` |
+| 約定明細 | `symbol`、`startTime`、`endTime`、`orderId` |
+| 現在のポジション | `symbol` |
+| ポジション履歴 | `symbol`、`startTime`、`endTime`、`positionSide` |
+| 契約口座の残高変動 | `startTime`、`endTime`、`assetType`、`changeType` |
 
 履歴クエリの時間は Unix **ミリ秒**、間隔は `[startTime, endTime)` です。署名を要求した時間は `timestamp` です、Unix **秒**です。 UTC 時間枠を固定してセグメント単位でクエリを実行することをお勧めします。毎日の調整には UTC を使用してください。ステータスとタイプはプラットフォーム コントラクトの列挙を使用し、それ自体は中国語の文字列に翻訳されません。
 
-`limit` デフォルトは 500、範囲は 1 ～ 1000 です。ページ サイズは、毎回同じ数値が返されることを保証するものではありません。現在、6 つのインターフェイスは、マーチャントごとに 1 秒あたり 2 回と 4 バーストのクエリ クォータを共有しており、インスタンス内の各マーチャントの最大同時実行制限は 2 です。マーチャント側は統合キューを使用しており、連続ページングと小さな履歴ウィンドウから始めることをお勧めします。
+`limit` の既定値は 500、指定範囲は 1 ～ 1000 です。返される件数はページごとに異なる場合があります。6 つのエンドポイントは加盟店ごとに 1 秒あたり 2 リクエスト、バースト時は最大 4 リクエストの枠を共有します。各インスタンスで同時に実行できるクエリは加盟店ごとに最大 2 件です。加盟店ごとに共通のキューを使い、まずは履歴の対象期間を短くして順番にページを取得してください。
 
 <span id="java-query-examples" data-sixmm-canonical-anchor="java-query-examples" aria-hidden="true"></span>
 
@@ -76,7 +76,7 @@ current.limit = 100;
 PerpetualResponse currentPage = client.listCurrentPerpetualOrders(current);
 ```
 
-過去 1 時間の契約変更を照会し、カーソルを処理します。次の例では、自動的に再試行されません。実際のアプリケーションで現在の制限または一時的な障害が発生した場合は、リンクされた関連ガイドに従って同じページを復元してください。
+この例では、カーソルを使って直近 1 時間の無期限契約口座の残高変動履歴をページ単位で取得します。自動再試行は行いません。レート制限や一時的な障害が発生した場合は、後述の手順で同じページを再取得します。このコードを含むメソッドで `Thread.sleep` の `InterruptedException` を捕捉するか、`throws InterruptedException` を宣言してください。
 
 ```java
 PerpetualLedgerRequest ledger = new PerpetualLedgerRequest();
@@ -107,7 +107,7 @@ while (true) {
 
 ### 戻り値の構造と保存ルール
 
-見る [一般的な応答とページネーション](#common-response-and-pagination) 共有フィールド用。リソースフィールドは次の場所に文書化されています。 [注文](/ja/sdk/agent-sdk/java/perpetual-orders), [取引約定](/ja/sdk/agent-sdk/java/perpetual-trades), [ポジション](/ja/sdk/agent-sdk/java/perpetual-positions) そして [契約台帳](/ja/sdk/agent-sdk/java/perpetual-ledger).
+見る [一般的な応答とページネーション](#common-response-and-pagination) 共有フィールド用。リソースフィールドは次の場所に文書化されています。 [注文](/ja/sdk/agent-sdk/java/perpetual-orders), [取引約定](/ja/sdk/agent-sdk/java/perpetual-trades), [ポジション](/ja/sdk/agent-sdk/java/perpetual-positions) そして [契約口座の残高変動](/ja/sdk/agent-sdk/java/perpetual-ledger).
 
 6 つのインターフェイスは一律に `PerpetualResponse` を返します。
 
@@ -133,7 +133,7 @@ while (true) {
 
 ### エラーとリカバリ
 
-HTTP の成功はビジネスの成功を意味するものではありません。`code` を確認する必要があります。 Java SDK は、ビジネス エラーを `AgentApiException` としてスローします。
+HTTP リクエストが成功しても、`code` を確認してください。API が 0 以外の業務コードを返すと、Java SDK は `AgentApiException` をスローします。`platformUserIds` が空のリストの場合、SDK はリクエスト送信前に `AgentSdkException` をスローするため、サーバーのエラーコードは返りません。
 
 | 事業者コード | 代表的な意味 | 取り扱い |
 | --- | --- | --- |
@@ -143,9 +143,9 @@ HTTP の成功はビジネスの成功を意味するものではありません
 | `6001` | 署名エラー | キー、配列シリアル化、および署名フィールドをチェックします。 |
 | `6009` | 販売者のアクセス方法またはアクセス範囲は許可されていません | 販売者の権限とプレーヤーの所有権を確認する |
 | `6904` | サービスは一時的に利用できません。同時実行またはクエリ リソースの保護 | 同時実行性を減らし、ウィンドウを縮小します。エラーが解決しない場合はサポートにお問い合わせください |
-| `6905` | 6 種類のクエリの共有割り当てが枯渇しました | 後戻りして、元の失敗したページを再試行してください |
+| `6905` | 6 種類のクエリの共有割り当てが枯渇しました | バックオフのために待機してから、失敗したページを再度リクエストしてください |
 
-`cursor` および元の失敗したページのすべてのフィルター条件は、電流制限、タイムアウト、または一時的な失敗の後も保持されます。 SDK が再度呼び出されるたびに、新しい `timestamp`、`nonce`、`sign` が生成されます。次のページに直接ジャンプしたり、失敗を空の結果として扱うことはできません。 SDK は、ファンド取引を自動的に再試行する責任を負いません。
+レート制限、タイムアウト、一時的な障害が発生した場合は、失敗したページの `cursor` とすべての絞り込み条件を維持して、同じページを再取得してください。SDK を呼び出すたびに `timestamp`、`nonce`、`sign` が新たに生成されます。次のページに進んだり、失敗を空の結果として扱ったりしないでください。SDK は資金取引を自動的に再試行しません。
 
 
 <span id="common-response-and-pagination" data-sixmm-canonical-anchor="common-response-and-pagination" aria-hidden="true"></span>
@@ -172,11 +172,11 @@ HTTP の成功はビジネスの成功を意味するものではありません
 
 | クエリリソース | `entityType` | `entityId` 通信 |
 | --- | --- | --- |
-| 通常の順序 | `ORDER` | `data.orderId` |
+| 通常注文 | `ORDER` | `data.orderId` |
 | 条件付き注文 | `CONDITION_ORDER` | `data.conditionId` |
 | 取引約定の詳細 | `TRADE_FILL` | `data.fillId`、tradeIdではありません |
-| 現在/過去の役職 | `POSITION` | `data.positionId` |
-| 契約台帳記録 | `ACCOUNT_LEDGER` | 単一アカウント変更の詳細識別。** はデータではありません。ledgerId** |
+| 現在のポジション／ポジション履歴 | `POSITION` | `data.positionId` |
+| 契約口座の残高変動 | `ACCOUNT_LEDGER` | 台帳の明細ごとの ID です。**この ID の代わりに `data.ledgerId` を使用しないでください。** |
 
 同じ `ledgerId` で、手数料、損益などの複数の詳細を分離できます。 ledgerId を押して重複を削除すると、データが失われます。異なるリソースの ID を混在させることはできません。ページングおよびフィールド保存ルールについては、アクセス ガイドのリンクされた関連ガイドを参照してください。
 
@@ -208,14 +208,14 @@ HTTP の成功はビジネスの成功を意味するものではありません
 
 通常の注文の CANCELED のスペルは、条件付き注文の CANCELLED のスペルとは異なります。条件付き注文のトリガーは、生成された通常注文が約定されたことを意味するものではありません。すべてのリソースに対して同じステータス変換テーブルのセットを再利用しないでください。
 
-条件付き順序 marginMode は CROSS / ISOLATED を返します。過去の通常の注文とポジションは現在「1」/「2」を返します。これらはそれぞれクロス/分離証拠金です。 marginMode は現在通常のご注文を受け付けておりません。販売者は独自の表示レイヤーのリソースによって正規化できますが、元の値を保存する必要があります。
+条件付き注文の marginMode は CROSS または ISOLATED です。通常注文の履歴、現在のポジション、ポジション履歴では"1"（クロスマージン）または"2"（分離マージン）を返します。現在の通常注文には marginMode は含まれません。リソースごとに表示を統一できますが、元の値は必ず保存してください。
 
 
 <span id="fields-declared-in-the-model-but-not-provided-in-this-query" data-sixmm-canonical-anchor="fields-declared-in-the-model-but-not-provided-in-this-query" aria-hidden="true"></span>
 
 ## モデルで宣言されているが、このクエリでは提供されていないフィールド
 
-Generic RecordData / Java PerpetualData モデルは次のフィールドも宣言しますが、現在の 6 カテゴリの実稼働読み取りロジックではこれらのフィールドに値が設定されません。 **利用可能なビジネス データとしてリストされるべきではなく、フィールドのデフォルト値を実際の結果に置き換えるべきではありません。 **
+共通の RecordData モデルと Java の PerpetualData モデルは以下のフィールドも定義しています。現在、本番環境の 6 種類のクエリではこれらのフィールドに値が設定されません。**これらのフィールドを利用可能な業務データとして記載したり、デフォルト値を実際の結果の代わりに使用したりしないでください。**
 
 | 分野 | モデルタイプ | 現在の境界 |
 | --- | --- | --- |

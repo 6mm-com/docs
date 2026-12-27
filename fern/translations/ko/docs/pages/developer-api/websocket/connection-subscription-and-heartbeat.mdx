@@ -5,7 +5,7 @@ slug: developer-api/websocket/connection-subscription-and-heartbeat
 canonical-url: https://docs.6mm.com/ko/developer-api/websocket/connection-subscription-and-heartbeat
 ---
 
-시장 데이터와 민간 사용자 상태 업데이트를 위해 WebSocket 스트림을 활용하세요. 이는 폴링 없이도 최신 상태를 유지해야 합니다.
+폴링 없이 최신 상태를 유지해야 하는 시장 데이터와 비공개 사용자 상태 업데이트에는 WebSocket 스트림을 사용하세요.
 
 <span id="connection-url" data-sixmm-canonical-anchor="connection-url" aria-hidden="true"></span>
 
@@ -71,10 +71,10 @@ wss://ws.6mm.com/ws
 
 ## 운영 권고
 
-- 모든 구독, 취소, 핑 요청에 대해 고유한 클라이언트 측 `id` 을 생성합니다.
-- reconnect를 새 세션으로 간주하고 필요한 주제를 재구독합니다.
+- 구독, 구독 취소 및 ping 요청마다 클라이언트 측에서 고유한 `id`를 생성합니다.
+- 재연결할 때마다 새 세션으로 간주하고 필요한 공개 시장 데이터 토픽을 수동으로 다시 구독합니다.
 - 반환된 `topic` 이 귀하의 서비스가 기대하는 채널과 일치하는지 검증합니다.
-- 개인 주문이나 계정 이벤트가 관련된 경우 메시지 처리를 멎등성(dempotent) 유지.
+- 비공개 주문 또는 계정 이벤트를 처리할 때는 메시지 처리의 멱등성을 유지합니다.
 - 연결 상태 변경, 구독 확인 응답, 비정상적인 연결 끊김을 기록합니다.
 
 <span id="reconnect-workflow" data-sixmm-canonical-anchor="reconnect-workflow" aria-hidden="true"></span>
@@ -83,20 +83,22 @@ wss://ws.6mm.com/ws
 
 1. 이전 소켓을 닫거나 폐기하고 새 연결을 생성합니다.
 2. 유효한 listenKey 또는 접근 토큰으로 프라이빗 스트림을 재인증합니다.
-3. 필수 주제를 모두 재구독하고 성공적인 확인을 기다립니다.
-4. 점진적 업데이트를 적용하기 전에 로컬 주문 북 상태를 새로운 스냅샷으로 교체합니다.
-5. 사적인 사건이 놓쳤을 경우 REST 을 통해 미해결 명령, 입장, 균형을 조정한다.
+3. 필요한 모든 공개 시장 데이터 토픽을 수동으로 다시 구독하고 각 구독의 성공을 알리는 확인 응답을 기다립니다.
+4. 증분 업데이트를 적용하기 전에 로컬 호가창 상태를 새 스냅샷으로 교체합니다.
+5. 비공개 이벤트가 누락되었을 가능성이 있으면 REST를 통해 미체결 주문, 포지션, 잔액을 대조합니다.
 
 재연결 시도에는 지터가 있는 유한한 지수 백오프를 사용하세요. 지속적으로 재연결되는 클라이언트는 가시성 없이 무한히 재시도하는 대신 운영자에게 알림을 줘야 합니다.
 
+<span id="심장-박동과-오래된-연결고리" data-sixmm-anchor-target="heartbeat-and-stale-connections" aria-hidden="true"></span>
+
 <span id="heartbeat-and-stale-connections" data-sixmm-canonical-anchor="heartbeat-and-stale-connections" aria-hidden="true"></span>
 
-## 심장 박동과 오래된 연결고리
+## 하트비트 및 유효하지 않은 연결
 
 - 가장 최근의 인바운드 메시지와 성공적인 핑 확인 기록을 추적합니다.
-- 생산 환경에 승인된 심장박동 간격과 유휴 임계값을 사용합니다.
-- 설정된 임계값을 초과하면 연결을 스테이클로 간주합니다. TCP 소켓이 여전히 열려 있더라도 말입니다.
-- 오래된 소켓에서 구독을 재사용하지 마십시오; 재연결 후에는 명시적으로 재구독하세요.
+- 운영 환경에서 승인된 하트비트 간격과 유휴 시간 임계값을 사용합니다.
+- 설정한 임계값을 초과하면 TCP 소켓이 여전히 열려 있는 것처럼 보여도 해당 연결을 유효하지 않은 것으로 간주합니다.
+- 이전 연결의 구독 상태를 재사용하지 않습니다. 인증에 성공하면 서버가 해당 연결을 현재 사용자의 비공개 채널에 자동으로 구독 등록합니다. 이 채널은 수동으로 구독할 필요가 없습니다.
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 

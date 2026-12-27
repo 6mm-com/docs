@@ -51,15 +51,15 @@ La consulta de pedido debe pasar `orderCategory=NORMAL` o `CONDITIONAL`. Utilice
 | Consulta | Filtros comerciales disponibles |
 | --- | --- |
 | Orden actual | `orderCategory`, `symbol` |
-| orden historico | `orderCategory`, `symbol`, `startTime`, `endTime`, `orderId`, `conditionId`, `clientOrderId`, `side`, `status` |
-| hacer un trato | `symbol`, `startTime`, `endTime`, `orderId` |
+| Historial de órdenes | `orderCategory`, `symbol`, `startTime`, `endTime`, `orderId`, `conditionId`, `clientOrderId`, `side`, `status` |
+| Ejecuciones de órdenes | `symbol`, `startTime`, `endTime`, `orderId` |
 | Posición actual | `symbol` |
 | Posiciones históricas | `symbol`, `startTime`, `endTime`, `positionSide` |
-| Cambios de contrato | `startTime`, `endTime`, `assetType`, `changeType` |
+| Movimientos de la cuenta de contratos | `startTime`, `endTime`, `assetType`, `changeType` |
 
 El tiempo de consulta histórica es Unix **milisegundos** y el intervalo es `[startTime, endTime)`; el tiempo de solicitud de firma es `timestamp` es Unix **segundos**. Se recomienda fijar la ventana de tiempo UTC y realizar la consulta en segmentos; utilice UTC para la conciliación diaria. El estado y el tipo utilizan la enumeración del contrato de plataforma y no se traducen a cadenas chinas por sí solos.
 
-`limit` El valor predeterminado es 500, el rango es 1~1000; el tamaño de la página no garantiza que se devolverá el mismo número cada vez. Actualmente, las seis interfaces comparten una cuota de consultas de 2 veces por segundo y 4 ráfagas por comerciante, y el límite máximo de concurrencia para cada comerciante dentro de la instancia es 2. El lado del comerciante utiliza una cola unificada y se recomienda comenzar con paginación secuencial y una ventana de historial más pequeña.
+El valor predeterminado de `limit` es 500 y el intervalo permitido es de 1 a 1000. La cantidad de registros puede variar de una página a otra. Los seis endpoints comparten una cuota por comercio de 2 solicitudes por segundo, con ráfagas de hasta 4 solicitudes. Cada instancia admite un máximo de 2 consultas simultáneas por comercio. Usa una cola común por comercio. Empieza por consultar el historial página por página en un intervalo de tiempo corto.
 
 <span id="java-query-examples" data-sixmm-canonical-anchor="java-query-examples" aria-hidden="true"></span>
 
@@ -76,7 +76,7 @@ current.limit = 100;
 PerpetualResponse currentPage = client.listCurrentPerpetualOrders(current);
 ```
 
-Consulta los cambios de contrato en la última hora y procesa el cursor. El siguiente ejemplo no reintenta automáticamente; Cuando la aplicación real encuentre una limitación actual o una falla temporal, siga la guía relacionada vinculada para restaurar la misma página.
+Este ejemplo usa un cursor para consultar por páginas los movimientos de la cuenta de contratos perpetuos de la última hora. No reintenta automáticamente. Ante un límite de solicitudes o un fallo temporal, vuelve a solicitar la misma página como se indica más abajo. El método debe capturar la excepción `InterruptedException` de `Thread.sleep` o declarar `throws InterruptedException`.
 
 ```java
 PerpetualLedgerRequest ledger = new PerpetualLedgerRequest();
@@ -107,7 +107,7 @@ while (true) {
 
 ### Estructura de devolución y reglas de ahorro.
 
-Ver [Respuesta común y paginación.](#common-response-and-pagination) para campos compartidos. Los campos de recursos están documentados en [Órdenes](/es-ES/sdk/agent-sdk/java/perpetual-orders), [Rellenos comerciales](/es-ES/sdk/agent-sdk/java/perpetual-trades), [Posiciones](/es-ES/sdk/agent-sdk/java/perpetual-positions) y [Libro mayor de contratos](/es-ES/sdk/agent-sdk/java/perpetual-ledger).
+Ver [Respuesta común y paginación.](#common-response-and-pagination) para campos compartidos. Los campos de recursos están documentados en [Órdenes](/es-ES/sdk/agent-sdk/java/perpetual-orders), [Ejecuciones de órdenes](/es-ES/sdk/agent-sdk/java/perpetual-trades), [Posiciones](/es-ES/sdk/agent-sdk/java/perpetual-positions) y [Libro mayor de contratos](/es-ES/sdk/agent-sdk/java/perpetual-ledger).
 
 Las seis interfaces devuelven uniformemente `PerpetualResponse`:
 
@@ -133,7 +133,7 @@ El cursor es la posición de paginación de una consulta, no una suscripción in
 
 ### Errores y recuperación
 
-HTTP el éxito no significa éxito empresarial, debes verificar `code`. Java SDK arrojará un error comercial como `AgentApiException`.
+Comprueba `code` incluso si la solicitud HTTP se completa con éxito. Si la API devuelve un código de operación distinto de cero, el SDK de Java lanza `AgentApiException`. Si la lista `platformUserIds` está vacía, el SDK lanza `AgentSdkException` antes de enviar la solicitud, por lo que no hay código de error del servidor.
 
 | código comercial | Significado típico | Manejo |
 | --- | --- | --- |
@@ -143,9 +143,9 @@ HTTP el éxito no significa éxito empresarial, debes verificar `code`. Java SDK
 | `6001` | error de firma | Verifique los campos de clave, serialización de matriz y firma |
 | `6009` | El método de acceso comercial o el alcance del acceso no están permitidos. | Verifique los permisos de los comerciantes y la propiedad del jugador |
 | `6904` | El servicio no está disponible temporalmente, protección de recursos de consulta o concurrencia | Reducir la concurrencia y reducir las ventanas; póngase en contacto con el soporte si el error persiste |
-| `6905` | Se ha agotado el cupo compartido para seis tipos de consultas | Retroceda y luego vuelva a intentar la página original fallida |
+| `6905` | Se ha agotado el cupo compartido para seis tipos de consultas | Espera antes de volver a solicitar la página que falló |
 
-El `cursor` y todas las condiciones de filtro de la página fallida original se conservarán después de la limitación actual, el tiempo de espera o una falla temporal; Cada vez que se vuelve a llamar SDK, se generarán nuevos `timestamp`, `nonce`, `sign`. No puede saltar directamente a la página siguiente y no puede tratar los errores como resultados vacíos. SDK no es responsable de reintentar automáticamente las transacciones de fondos.
+Si se alcanza el límite de solicitudes, se agota el tiempo de espera o se produce un fallo temporal, vuelve a solicitar la misma página con el mismo `cursor` y todos los filtros originales. Cada llamada al SDK genera nuevos valores de `timestamp`, `nonce` y `sign`. No pases a la página siguiente ni interpretes el fallo como un resultado vacío. El SDK no reintenta automáticamente las transacciones de fondos.
 
 
 <span id="common-response-and-pagination" data-sixmm-canonical-anchor="common-response-and-pagination" aria-hidden="true"></span>
@@ -174,9 +174,9 @@ La estructura de cada `data.items[]`:
 | --- | --- | --- |
 | orden ordinario | `ORDER` | `data.orderId` |
 | órdenes condicionales | `CONDITION_ORDER` | `data.conditionId` |
-| Detalles de llenado comercial | `TRADE_FILL` | `data.fillId`, no tradeId |
+| Ejecuciones de órdenes | `TRADE_FILL` | `data.fillId`, no tradeId |
 | Posiciones actuales/históricas | `POSITION` | `data.positionId` |
-| Registros del libro mayor de contratos | `ACCOUNT_LEDGER` | Identificación de detalle de cambio de cuenta única, ** no son datos.ledgerId** |
+| Registros del libro mayor de contratos | `ACCOUNT_LEDGER` | ID de un detalle individual del libro mayor. **No sustituya este ID por `data.ledgerId`.** |
 
 El mismo `ledgerId` puede separar múltiples detalles como tarifas de manejo, pérdidas y ganancias, etc.; presionar ledgerId para eliminar duplicados provocará la pérdida de datos. No se pueden mezclar identificaciones de diferentes recursos. Consulte la guía relacionada vinculada de la Guía de acceso para conocer las reglas de paginación y guardado de campos.
 
@@ -208,14 +208,14 @@ El mismo `ledgerId` puede separar múltiples detalles como tarifas de manejo, p�
 
 La ortografía de CANCELED para una orden ordinaria es diferente a la de CANCELLED para una orden condicional; La activación de una orden condicional no significa que la orden ordinaria generada se haya ejecutado. No reutilice el mismo conjunto de tablas de traducción de estado para todos los recursos.
 
-Orden condicional marginMode devuelve CROSS / ISOLATED; Las órdenes y posiciones ordinarias históricas actualmente devuelven "1" / "2", que son márgenes cruzados/aislados respectivamente. marginMode actualmente no está disponible para pedidos ordinarios. Los comerciantes pueden normalizar por recurso en su propia capa de visualización y aún es necesario guardar los valores originales.
+En las órdenes condicionales, marginMode toma el valor CROSS o ISOLATED. Las órdenes normales del historial y las posiciones actuales e históricas devuelven "1" (margen cruzado) o "2" (margen aislado). Las órdenes normales actuales omiten marginMode. Los socios pueden normalizar la presentación según el recurso y deben conservar los valores originales.
 
 
 <span id="fields-declared-in-the-model-but-not-provided-in-this-query" data-sixmm-canonical-anchor="fields-declared-in-the-model-but-not-provided-in-this-query" aria-hidden="true"></span>
 
 ## Campos declarados en el modelo pero no proporcionados en esta consulta
 
-Generic RecordData / Java El modelo PerpetualData también declara los siguientes campos, pero la lógica de lectura de producción actual de seis categorías no los completa. **No deben figurar como datos comerciales disponibles, ni los campos predeterminados deben sustituirse por resultados reales. **
+El modelo común RecordData y el modelo PerpetualData de Java también declaran los siguientes campos. Actualmente, las seis consultas en producción no los rellenan. **No incluya estos campos entre los datos de negocio disponibles ni sustituya los resultados reales por los valores predeterminados de los campos.**
 
 | Campo | tipo de modelo | límite actual |
 | --- | --- | --- |

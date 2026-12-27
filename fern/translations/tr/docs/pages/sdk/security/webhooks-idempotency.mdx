@@ -1,5 +1,5 @@
 ---
-title: "Webhook İmza Doğrulaması ve Kimlik Yetkisi"
+title: "Webhook İmza Doğrulaması ve İdempotensi"
 subtitle: "Ham Webhook gövdeleri doğrulayın, HTTP durum kodlarını kullanarak onaylayın ve yeniden denemeleri ve kopyalamaları güvenilir bir şekilde gerçekleştirin."
 slug: sdk/security/webhooks-idempotency
 canonical-url: https://docs.6mm.com/tr/sdk/security/webhooks-idempotency
@@ -16,18 +16,20 @@ Dört olay türünün tümü bir satıcı geri aramasını URL kullanır ve göv
 | Başlık | Tanım |
 | --- | --- |
 | `X-Agent-Timestamp` | Saniye cinsinden Unix zaman damgası. |
-| `X-Agent-Nonce` | Bir kez. |
+| `X-Agent-Nonce` | Rastgele karakter dizisi (nonce). |
 | `X-Agent-Signature` | HMAC-SHA256 onaltılı imza. |
 
 ```text
 timestamp + nonce + rawBody
 ```
 
+<span id="olay-belirsizliği" data-sixmm-anchor-target="order-idempotency" aria-hidden="true"></span>
+
 <span id="order-idempotency" data-sixmm-canonical-anchor="order-idempotency" aria-hidden="true"></span>
 
-## Olay belirsizliği
+## Olayların idempotent işlenmesi
 
-Ticari işlemlerle atomik olarak satıcı ve `environment` kapsamında tekilleştirmeye devam edin. Farklı `notificationId` değerleri, bağımsız `FIRST` / `UPGRADE` / `REMINDER` bildirimlerini tanımlar; bildirimleri kullanıcıya, bölüme veya `eventType`'e göre gruplayarak atmayın. Tekilleştirme için boş bir idempotency anahtarı kullanılamaz. SDK yalnızca bir yardımcı anahtar döndürür; iş verilerini sürdürmez veya işlemez. Aynı kimliği farklı bir bedenle çatışma olarak kaydedin; işlenen gövdenin üzerine yazmayın.
+Yinelenen bildirimleri tespit etmek için her satıcı ve `environment` çifti bazında kalıcı kayıt tutun. Bu kayıtları ve iş verilerindeki değişiklikleri aynı atomik işlemde kaydedin. Farklı `notificationId` değerleri bağımsız `FIRST` / `UPGRADE` / `REMINDER` bildirimlerini tanımlar. Bildirimleri kullanıcıya, uyarı dönemine veya `eventType` değerine göre gruplayıp elemeyin. Boş bir idempotency anahtarı yinelenen bildirimleri tespit etmek için kullanılamaz. SDK yalnızca yardımcı bir anahtar döndürür, iş verilerini kaydetmez veya işlemez. Aynı anahtarla farklı bir gövde gelirse çakışmayı kaydedin ve önceden işlenen gövdenin üzerine yazmayın.
 
 <span id="verification-flow" data-sixmm-canonical-anchor="verification-flow" aria-hidden="true"></span>
 
@@ -37,7 +39,7 @@ API tüccarının HMAC-SHA256 onaltılı imzasını hesaplamak için `timestamp 
 
 Önce imzayı doğrulayın, ardından zaman penceresini (önerilen ±300 saniye), satıcıyı ve ortamı kontrol edin. Daha sonra idempotency kimliğini çıkarın ve bildirimi güvenilir bir şekilde işleyin. Teşhis için bilinmeyen olay değerlerini koruyun; bunları asla fon başarısı olarak yorumlamayın. Doğrulama yardımcısı zaman penceresi, sahiplik veya kalıcı veri tekilleştirme kontrolleri gerçekleştirmez.
 
-İşlemeyi tamamladıktan veya aynı kopyayı onayladıktan sonra HTTP 2xx'i döndürün; başarısızlık durumunda 2xx olmayanı döndür. Uyarıyı gönderenin 5 saniyelik HTTP zaman aşımı ve en fazla 8 denemesi vardır. Yeniden denemeler donmuş gövdeyi korur; yalnızca imza zaman damgası ve bir kez değişiklik olmaz. Güvenilir kabulün ardından derhal yanıt verin; uzun süredir devam eden iş çalışmaları, tüccarın kendi kalıcı görevlerini kullanabilir.
+İşlemi tamamladıktan veya aynı gövdeye sahip yinelenen bir bildirim aldığınızı doğruladıktan sonra HTTP 2xx döndürün. İşlem başarısız olursa 2xx dışında bir durum kodu döndürün. Uyarı gönderen taraf için HTTP zaman aşımı 5 saniyedir ve en fazla 8 deneme yapılır. Yeniden denemelerde istek gövdesi aynı kalır. Yalnızca imzanın zaman damgası ve nonce değişir. Bildirimin güvenilir biçimde alındığından emin olur olmaz yanıt verin. Satıcı, uzun süren işlemleri kendi kalıcı görevleriyle eşzamansız olarak yürütebilir.
 
 Satıcı bildirimleri kullanıcının çevrimiçi durumuna bağlı değildir. Platform kullanıcılarının gönderimleri yalnızca çevrimiçi olarak en iyi çabayla gerçekleştirilir ve çevrimdışı tekrar oynatılmaz; birinci aşamada bildirim gelen kutusu yoktur.
 
@@ -49,8 +51,8 @@ Fon geri aramaları ve tasfiye uyarıları, teslimat başarısını belirlemek i
 
 | Satıcı yanıtı | Platform davranışı |
 | --- | --- |
-| HTTP 200–299, 200, 202 ve 204 dahil | Teslimat başarılı; Başarı durumu devam ettirildikten sonra otomatik yeniden gönderimler durur. |
-| 400, 401, 403, 409, 429, 500 ve 503 dahil olmak üzere 2xx olmayan nihai yanıt | Teslimat başarısız olur ve yeniden denemeler mevcut geri alma politikasını izler; deneme sınırından sonra `DEAD` olarak işaretlenir. 4xx bildirimi otomatik olarak onaylamaz. |
+| HTTP 200–299, 200, 202 ve 204 dahil | Teslimat başarılı. Başarı durumu kalıcı olarak kaydedildikten sonra otomatik yeniden gönderimler durur. |
+| 400, 401, 403, 409, 429, 500 ve 503 dahil olmak üzere 2xx olmayan nihai yanıt | Teslimat başarısız olur. Yeniden denemeler, denemeler arasındaki bekleme süresini belirleyen mevcut kurala göre yapılır. Deneme sınırına ulaşıldığında bildirim `DEAD` olarak işaretlenir. 4xx yanıtı bildirimi otomatik olarak onaylamaz. |
 | Kullanılabilir bir yanıt olmadan bağlantı hatası veya yanıt zaman aşımı | Sonuç onaylanmaz ve başarısızlık ilkesi kapsamında yeniden denenir. |
 
 Yanıt gövdesi boş, metin veya JSON olabilir. Örnek `result` alanları protokol gereksinimleri için değil, satıcı için bilgi amaçlıdır. `202 Accepted` ayrıca platformun yeniden denemelerini de durdurur; bu nedenle, yalnızca bellek içi eşzamansız bir görevi başlatmakla kalmayıp, yalnızca bildirimi satıcının kalıcı görev kuyruğuna güvenilir bir şekilde kaydettikten sonra geri döndürün.
@@ -122,9 +124,9 @@ Content-Type: application/json
 
 ### Güvenilir onay ve kopya teslimat
 
-Önerilen sıra: imzayı doğrulayın ve zamanı / tüccarı / ortamı kontrol edin → yetersizlik kimliğini çıkarın → bir işlemde iş verilerini ve başarılı veri tekilleştirme kayıtlarını işleyin veya bekleyen bir görevi güvenilir bir şekilde kaydedin → taahhüt başarılı olduktan sonra 200/204'ü döndürün. Başarılı bir veritabanı yazma işleminden önce 2xx döndürmeyin veya işlenen bildirimi işaretlemeyin.
+Önerilen sıra: imzayı doğrulayın ve zamanı, satıcıyı ve ortamı kontrol edin → idempotency anahtarını çıkarın → iş verilerini işleyip tekrarı önlemek için başarılı işlem kaydını aynı veritabanı işlemi içinde oluşturun veya bekleyen bir görevi güvenilir şekilde kaydedin → işlem başarıyla kesinleştikten sonra 200/204 döndürün. Veritabanına yazma işlemi başarıyla tamamlanmadan 2xx döndürmeyin ve bildirimi işlendi olarak işaretlemeyin.
 
-Satıcının işlemesi başarılı olduktan sonra yinelenen teslimat gerçekleşebilir: yanıt kaybolabilir veya platform 2xx alabilir ancak `SUCCESS` devam edemeyebilir. HTTP geri aramalar tek seferlik teslimatı garanti etmez. Satıcı ve `environment` kapsamında tekilleştirmeye devam edin. Fonlar `orderType:orderId:targetStatus` kullanır; uyarılarda `liquidation.warning:notificationId` kullanılır. Zaten işlenmiş aynı gövde için, 2xx'i para yatırmadan veya tekrar hatırlatmada bulunmadan iade edin. Farklı bir gövdeyle aynı kimlik için bir çakışma kaydedin ve 2xx olmayanı döndürün; orijinal kaydın üzerine yazmayın.
+Satıcı bildirimi başarıyla işlese bile aynı bildirim tekrar gelebilir. Yanıt kaybolabilir veya platform 2xx almasına rağmen `SUCCESS` durumunu kalıcı olarak kaydedemeyebilir. HTTP geri çağrıları bildirimin yalnızca bir kez iletileceğini garanti etmez. Yinelenen bildirimleri tespit etmek için her satıcı ve `environment` çifti bazında kalıcı kayıt tutun. Fon işlemlerinde `orderType:orderId:targetStatus`, uyarılarda `liquidation.warning:notificationId` anahtarını kullanın. Aynı gövdeye sahip bildirim zaten işlendiyse hesaba tekrar para eklemeden ve yeniden hatırlatma göndermeden 2xx döndürün. Aynı anahtarla farklı bir gövde gelirse çakışmayı kaydedin ve 2xx dışında bir durum kodu döndürün. İlk kaydın üzerine yazmayın.
 
 Onay başarısı, ödeme işleminin başarılı olduğu anlamına gelmez, satıcının bildirimi aldığı/işlediği anlamına gelir. Geçerli bir fon bildirimini `targetStatus=FAILED` ile kaydettikten sonra ayrıca 2xx değerini döndürün; Siparişin başarısız olması, bildirim onayının reddedilmesi için bir neden değildir.
 

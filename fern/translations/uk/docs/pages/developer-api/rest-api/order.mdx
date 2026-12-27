@@ -7,11 +7,13 @@ canonical-url: https://docs.6mm.com/uk/developer-api/rest-api/order
 
 > **Примітка**
 >
-> Кінцеві точки замовлення потребують дозволу на торгівлю.
+> Кінцеві точки ордерів потребують дозволу на торгівлю.
+
+<span id="зробити-замовлення" data-sixmm-anchor-target="place-order" aria-hidden="true"></span>
 
 <span id="place-order" data-sixmm-canonical-anchor="place-order" aria-hidden="true"></span>
 
-## Зробити замовлення
+## Розмістити ордер
 
 ```http
 POST /v1/private/order/place
@@ -30,7 +32,7 @@ Content-Type: application/json
 | `quantity`      | string | Умовно обов'язковий | Кількість. Можна опустити, коли `closePosition=true`                                                                            |
 | `timeInForce`   | string | Ні                     | `GTC` / `IOC` / `FOK`, за замовчуванням `GTC`                                                                                          |
 | `reduceOnly`    | bool   | Ні                     | Лише зменшення, стандартне `false`                                                                                                  |
-| `makerOnly`     | bool   | Ні                     | Тільки для виробника, стандартний `false`                                                                                                   |
+| `makerOnly`     | bool   | Ні                     | Виконання лише як Maker, за замовчуванням `false` |
 | `closePosition` | bool   | Ні                     | Закрити всю позицію за замовчуванням `false`                                                                                    |
 | `clientOrderId` | string | Ні                     | Ідентифікатор замовлення, визначений клієнтом                                                                                                       |
 | `placeType`     | string | Ні                     | Маркер типу розміщення замовлення                                                                                                   |
@@ -55,14 +57,16 @@ Content-Type: application/json
 
 | Поле           | Тип   | Опис             |
 | --------------- | ------ | ----------------------- |
-| `orderId`       | string | Ідентифікатор порядку сервера         |
+| `orderId`       | string | Ідентифікатор ордера на сервері         |
 | `clientOrderId` | string | Ідентифікатор замовлення, визначений клієнтом |
-| `status`        | string | Статус ордену            |
+| `status`        | string | Статус ордера            |
 | `timestamp`     | int64  | Часова мітка               |
+
+<span id="замовлення-на-розміщення-пакетів" data-sixmm-anchor-target="batch-place-orders" aria-hidden="true"></span>
 
 <span id="batch-place-orders" data-sixmm-canonical-anchor="batch-place-orders" aria-hidden="true"></span>
 
-## Замовлення на розміщення пакетів
+## Пакетне розміщення ордерів
 
 ```http
 POST /v1/private/order/batch-place
@@ -90,13 +94,15 @@ Content-Type: application/json
 
 | Поле          | Тип  | Опис                 |
 | -------------- | ----- | --------------------------- |
-| `successCount` | int32 | Кількість успішних замовлень |
-| `failedCount`  | int32 | Кількість невдалих замовлень     |
-| `results[]`    | array | Результат для кожного порядку       |
+| `successCount` | int32 | Кількість успішних ордерів |
+| `failedCount`  | int32 | Кількість невдалих ордерів     |
+| `results[]`    | array | Результат для кожного ордера       |
+
+<span id="ордер-умов-розміщення" data-sixmm-anchor-target="place-condition-order" aria-hidden="true"></span>
 
 <span id="place-condition-order" data-sixmm-canonical-anchor="place-condition-order" aria-hidden="true"></span>
 
-## Ордер умов розміщення
+## Розмістити умовний ордер
 
 ```http
 POST /v1/private/order/place-condition
@@ -114,26 +120,28 @@ Content-Type: application/json
 | `price`         | string | Умовно обов'язковий | Обов'язково для `STOP_LIMIT` / `TAKE_PROFIT_LIMIT`                                             |
 | `quantity`      | string | Умовно обов'язковий | Кількість. Можна опустити, коли `closePosition=true`                                          |
 | `timeInForce`   | string | Ні                     | `GTC` / `IOC` / `FOK` / `GTE_GTC`                                                           |
-| `reduceOnly`    | bool   | Ні                     | Лише редукція                                                                                 |
+| `reduceOnly`    | bool   | Ні                     | Лише зменшення позиції |
 | `clientOrderId` | string | Ні                     | Ідентифікатор замовлення, визначений клієнтом                                                                     |
 | `stopPrice`     | string | Умовно обов'язковий | Тригерна ціна                                                                               |
 | `workingType`   | string | Ні                     | `MARK_PRICE` / `CONTRACT_PRICE`, за замовчуванням `CONTRACT_PRICE`                                   |
 | `priceProtect`  | bool   | Ні                     | Чи увімкнено захист цін                                                         |
-| `activatePrice` | string | Умовно обов'язковий | Ціна активації трейлінгового замовлення                                                             |
-| `callbackRate`  | string | Умовно обов'язковий | Частота зворотного виклику за наказом                                                                |
+| `activatePrice` | string | Умовно обов'язковий | Ціна активації ордера трейлінг-стоп |
+| `callbackRate`  | string | Умовно обов'язковий | Коефіцієнт відкату для ордера трейлінг-стоп |
 | `closePosition` | bool   | Ні                     | Закрийте всю позицію                                                                   |
 
 **Поля відповіді:**
 
 | Поле             | Тип   | Опис            |
 | ----------------- | ------ | ---------------------- |
-| `conditionId`     | string | Ідентифікатор порядку стану     |
-| `conditionStatus` | string | Стан порядку стану |
+| `conditionId`     | string | ID умовного ордера     |
+| `conditionStatus` | string | Статус умовного ордера |
 | `timestamp`       | int64  | Часова мітка              |
+
+<span id="ордер-розміщення-стратегії" data-sixmm-anchor-target="place-strategy-order" aria-hidden="true"></span>
 
 <span id="place-strategy-order" data-sixmm-canonical-anchor="place-strategy-order" aria-hidden="true"></span>
 
-## Ордер розміщення стратегії
+## Розмістити ордер стратегії
 
 ```http
 POST /v1/private/order/place-strategy
@@ -145,19 +153,19 @@ Content-Type: application/json
 | Параметр      | Тип   | Обов'язкове | Опис             |
 | -------------- | ------ | -------- | ----------------------- |
 | `strategyType` | string | Так      | `OTOCO` / `OTO` / `OCO` |
-| `subOrderList` | array  | Так      | Список підпорядків          |
+| `subOrderList` | array  | Так      | Список дочірніх ордерів          |
 
 Поля в `subOrderList[]` здебільшого збігаються з нормальними порядками та порядками умов, з додатковими полями залежностей:
 
 | Параметр        | Тип   | Опис                                     |
 | ---------------- | ------ | ----------------------------------------------- |
-| `strategySubId`  | int64  | Ідентифікатор підпорядку                                    |
-| `firstDrivenId`  | int64  | Перше посвідчення наказу на водіння. `0` означає відсутність залежності |
+| `strategySubId`  | int64  | ID дочірнього ордера                                    |
+| `firstDrivenId`  | int64  | ID першого ордера, від якого залежить дочірній ордер. `0` означає відсутність залежності |
 | `firstDrivenOn`  | string | Перша умова тригера                         |
-| `firstTrigger`   | string | Перша спускова дія                            |
-| `secondDrivenId` | int64  | Другий ідентифікатор наказу водіння                         |
+| `firstTrigger`   | string | Перша дія при спрацюванні                            |
+| `secondDrivenId` | int64  | ID другого ордера, від якого залежить дочірній ордер                         |
 | `secondDrivenOn` | string | Друга умова тригера                        |
-| `secondTrigger`  | string | Друга спускова дія                           |
+| `secondTrigger`  | string | Друга дія при спрацюванні                           |
 
 **Поля відповіді:**
 
@@ -167,9 +175,11 @@ Content-Type: application/json
 | `strategyStatus` | string | Статус стратегії |
 | `timestamp`      | int64  | Часова мітка       |
 
+<span id="одиничний-ордер-запиту" data-sixmm-anchor-target="query-single-order" aria-hidden="true"></span>
+
 <span id="query-single-order" data-sixmm-canonical-anchor="query-single-order" aria-hidden="true"></span>
 
-## Одиничний ордер запиту
+## Запит одного ордера
 
 ```http
 GET /v1/private/order?symbol=BTCUSDT&orderId=2022543809547603968
@@ -185,9 +195,11 @@ GET /v1/private/order?symbol=BTCUSDT&orderId=2022543809547603968
 
 Має бути надано принаймні один із `orderId` і `clientOrderId` . Якщо обидва надані, сервер виконує точне співпадіння за обох умов.
 
+<span id="поточні-нормальні-порядки" data-sixmm-anchor-target="current-normal-orders" aria-hidden="true"></span>
+
 <span id="current-normal-orders" data-sixmm-canonical-anchor="current-normal-orders" aria-hidden="true"></span>
 
-## Поточні нормальні порядки
+## Поточні звичайні ордери
 
 ```http
 GET /v1/private/order/current?symbol=BTCUSDT
@@ -198,7 +210,7 @@ GET /v1/private/order/current?symbol=BTCUSDT
 | Параметр     | Тип   | Обов'язкове | Опис        |
 | ------------- | ------ | -------- | ------------------ |
 | `symbol`      | string | Ні       | Символ             |
-| `limit`       | int32  | Ні       | Ліміт кількості повернень |
+| `limit`       | int32  | Ні       | Обмеження кількості записів у відповіді |
 | `lastOrderId` | int64  | Ні       | Курсорне поле       |
 
 **Поля відповіді:**
@@ -206,11 +218,13 @@ GET /v1/private/order/current?symbol=BTCUSDT
 | Поле    | Тип  | Опис               |
 | -------- | ----- | ------------------------- |
 | `list[]` | array | Поточний список нормальних порядків |
-| `total`  | int32 | Граф                     |
+| `total`  | int32 | Кількість                     |
+
+<span id="поточні-накази-щодо-стану" data-sixmm-anchor-target="current-condition-orders" aria-hidden="true"></span>
 
 <span id="current-condition-orders" data-sixmm-canonical-anchor="current-condition-orders" aria-hidden="true"></span>
 
-## Поточні накази щодо стану
+## Поточні умовні ордери
 
 ```http
 GET /v1/private/order/current-condition?symbol=BTCUSDT
@@ -222,9 +236,11 @@ GET /v1/private/order/current-condition?symbol=BTCUSDT
 | --------- | ------ | -------- | ----------- |
 | `symbol`  | string | Ні       | Символ      |
 
+<span id="історичні-нормальні-порядки" data-sixmm-anchor-target="historical-normal-orders" aria-hidden="true"></span>
+
 <span id="historical-normal-orders" data-sixmm-canonical-anchor="historical-normal-orders" aria-hidden="true"></span>
 
-## Історичні нормальні порядки
+## Історія звичайних ордерів
 
 ```http
 GET /v1/private/order/history?symbol=BTCUSDT&page=1&pageSize=20
@@ -245,9 +261,11 @@ GET /v1/private/order/history?symbol=BTCUSDT&page=1&pageSize=20
 | `page`          | int64  | Ні       | Номер сторінки, стандартний `1`                 |
 | `pageSize`      | int64  | Ні       | Пункти на сторінку, стандартні `20`             |
 
+<span id="історичні-накази-про-стан" data-sixmm-anchor-target="historical-condition-orders" aria-hidden="true"></span>
+
 <span id="historical-condition-orders" data-sixmm-canonical-anchor="historical-condition-orders" aria-hidden="true"></span>
 
-## Історичні накази про стан
+## Історія умовних ордерів
 
 ```http
 GET /v1/private/order/history-condition?symbol=BTCUSDT&page=1&pageSize=20
@@ -265,9 +283,11 @@ GET /v1/private/order/history-condition?symbol=BTCUSDT&page=1&pageSize=20
 | `page`      | int64  | Ні       | Номер сторінки, стандартний `1`       |
 | `pageSize`  | int64  | Ні       | Пункти на сторінку, стандартні `20`   |
 
+<span id="торгові-рекорди" data-sixmm-anchor-target="trade-records" aria-hidden="true"></span>
+
 <span id="trade-records" data-sixmm-canonical-anchor="trade-records" aria-hidden="true"></span>
 
-## Торгові рекорди
+## Історія угод
 
 ```http
 GET /v1/private/order/trades?symbol=BTCUSDT&page=1&pageSize=20
@@ -303,9 +323,11 @@ GET /v1/private/order/trades?symbol=BTCUSDT&page=1&pageSize=20
 | `list[].createdAt`    | int64  | Час обміну        |
 | `total`               | int64  | Загальна кількість       |
 
+<span id="скасування-замовлення" data-sixmm-anchor-target="cancel-order" aria-hidden="true"></span>
+
 <span id="cancel-order" data-sixmm-canonical-anchor="cancel-order" aria-hidden="true"></span>
 
-## Скасування замовлення
+## Скасувати ордер
 
 ```http
 POST /v1/private/order/cancel
@@ -323,9 +345,11 @@ Content-Type: application/json
 
 `clientOrderId` також можна використати для скасування замовлення.
 
+<span id="наказ-про-внесення-змін" data-sixmm-anchor-target="amend-order" aria-hidden="true"></span>
+
 <span id="amend-order" data-sixmm-canonical-anchor="amend-order" aria-hidden="true"></span>
 
-## Наказ про внесення змін
+## Змінити ордер
 
 ```http
 POST /v1/private/order/move
@@ -345,9 +369,11 @@ Content-Type: application/json
 
 `quantity` — це остаточна загальна кількість замовлення після внесення змін, а не залишкова величина.
 
+<span id="накази-про-внесення-змін-на-групу" data-sixmm-anchor-target="batch-amend-orders" aria-hidden="true"></span>
+
 <span id="batch-amend-orders" data-sixmm-canonical-anchor="batch-amend-orders" aria-hidden="true"></span>
 
-## Накази про внесення змін на групу
+## Пакетна зміна ордерів
 
 ```http
 POST /v1/private/order/batch-move
@@ -369,9 +395,11 @@ Content-Type: application/json
 }
 ```
 
+<span id="замовлення-на-скасування-пакетів" data-sixmm-anchor-target="batch-cancel-orders" aria-hidden="true"></span>
+
 <span id="batch-cancel-orders" data-sixmm-canonical-anchor="batch-cancel-orders" aria-hidden="true"></span>
 
-## Замовлення на скасування пакетів
+## Пакетне скасування ордерів
 
 ```http
 POST /v1/private/order/batch-cancel
@@ -409,9 +437,11 @@ Content-Type: application/json
 
 Скасування всіх для звичайних замовлень приймається асинхронно. Остаточний статус має визначатися WebSocket `ORDER_TRADE_UPDATE` або кінцевими точками запиту.
 
+<span id="наказ-про-скасування-умов" data-sixmm-anchor-target="cancel-condition-order" aria-hidden="true"></span>
+
 <span id="cancel-condition-order" data-sixmm-canonical-anchor="cancel-condition-order" aria-hidden="true"></span>
 
-## Наказ про скасування умов
+## Скасувати умовний ордер
 
 ```http
 POST /v1/private/order/cancel-condition
@@ -427,9 +457,11 @@ Content-Type: application/json
 }
 ```
 
+<span id="деталі-порядку-стратегії" data-sixmm-anchor-target="strategy-order-detail" aria-hidden="true"></span>
+
 <span id="strategy-order-detail" data-sixmm-canonical-anchor="strategy-order-detail" aria-hidden="true"></span>
 
-## Деталі порядку стратегії
+## Деталі ордера стратегії
 
 ```http
 GET /v1/private/order/strategy?strategyId=2022543809547603968
@@ -451,6 +483,6 @@ GET /v1/private/order/strategy?strategyId=2022543809547603968
 ## Пов'язана документація
 
 - [Типи наказів](/uk/trading/order-types)
-- [Common Enums](/uk/developer-api/common-enums)
+- [Загальні переліки](/uk/developer-api/common-enums)
 - [Приватний користувацький канал](/uk/developer-api/websocket/private-user-channel)
 - [Рекомендації щодо інтеграції](/uk/developer-api/integration-recommendations)

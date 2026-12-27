@@ -9,14 +9,16 @@ Bu sayfa takip ediyor [Agent Java SDK `WEBHOOKS.md`](https://github.com/6mm-com/
 
 Dört olay türünün tümü, satıcının tek yapılandırılmış geri aramasını URL (`agents.webhook_url`) kullanır. Gövde üzerine gönderim `event`; ayrı bir uyarıya URL gerek yoktur. Örnekler yük yapısını gösterir ve bir test ortamına veri eklemek için kullanılmamalıdır.
 
+<span id="olaylar-ve-geçicilik" data-sixmm-anchor-target="events-and-idempotency" aria-hidden="true"></span>
+
 <span id="events-and-idempotency" data-sixmm-canonical-anchor="events-and-idempotency" aria-hidden="true"></span>
 
-## Olaylar ve geçicilik
+## Olaylar ve idempotent işleme
 
 | `event` | Anlam | `targetStatus` / tekilleştirme anahtarı |
 | --- | --- | --- |
-| `transfer.completed` | Tersine çevrildikten sonra orijinal siparişin güncellenmesi de dahil olmak üzere terminal durumunu aktarın; mutlaka başarılı değil | `SUCCESS` / `FAILED` / `REVERSED`; `orderType:orderId:targetStatus` |
-| `reverse.completed` | Ters sipariş terminal durumu | `SUCCESS` / `FAILED`; `orderType:orderId:targetStatus` |
+| `transfer.completed` | Transferin nihai durumu. Transfer tersine çevrildikten sonra asıl emrin güncellenmesini de kapsar. Her zaman başarı anlamına gelmez | `SUCCESS` / `FAILED` / `REVERSED`; `orderType:orderId:targetStatus` |
+| `reverse.completed` | Transferi tersine çevirme emrinin nihai durumu | `SUCCESS` / `FAILED`; `orderType:orderId:targetStatus` |
 | `transfer.dead` | Nihai fon siparişi durumu, yeniden denemelerden sonra onaylanmadan kalır ve manuel mutabakat gerektirir; onaylanmış bir başarısızlık değil | `DEAD`; `orderType:orderId:targetStatus` |
 | `liquidation.warning` | Sipariş terminal durumu alanları olmadan tasfiye riski uyarısı | `liquidation.warning:notificationId` |
 
@@ -26,7 +28,7 @@ Geçmiş satıcı bildirimleri `LIQUIDATION_WARNING` kullanıldı. Dondurulmuş 
 
 **Mevcut `WebhookVerifier.idempotencyKey` yalnızca fon olayları için `orderType:orderId:targetStatus`'i çıkarır ve uyarı yükleri için boş bir dize döndürür.** Bu belge güncellemesiyle uyarı yardımcı yöntemleri içeren yeni bir SDK yapı yayınlanmamıştır. Ham uyarı gövdesini doğrulamak için mevcut `verify` yöntemini kullanmaya devam edin. İmza ve sahiplik kontrollerinden sonra, satıcı iş kodunun her iki etkinlik adını da tanıması, `notificationId` öğesinin pozitif bir ondalık tamsayı dizesi olduğunu doğrulaması ve `liquidation.warning:<notificationId>` oluşturması gerekir. Asla boş bir veri tekilleştirme anahtarı kullanmayın veya fon talimatı alanlarını içermesi için uyarı gerektirmeyin.
 
-Satıcı ve `environment` kapsamında tekilleştirmeyi sürdürün ve bunu iş süreçleriyle atomik olarak gerçekleştirin. Farklı `notificationId` değerlerine sahip `FIRST` / `UPGRADE` / `REMINDER` bildirimleri bağımsızdır; bunları kullanıcı, bölüm veya `eventType` temelinde gruplayarak atmayın. Boş anahtar, geçerli bir kimliğin çıkarılamadığı anlamına gelir. SDK yalnızca bir yardımcı anahtar döndürür; kayıtları saklamaz veya ticari işlemler gerçekleştirmez. Aynı kimliği farklı bir bedenle çatışma olarak kaydedin; işlenen gövdenin üzerine yazmayın.
+Yinelenen bildirimleri tespit etmek için her satıcı ve `environment` çifti bazında kalıcı kayıt tutun. Bu kayıtları ve iş verilerindeki değişiklikleri aynı atomik işlemde kaydedin. Farklı `notificationId` değerlerine sahip `FIRST` / `UPGRADE` / `REMINDER` bildirimleri bağımsızdır. Bildirimleri kullanıcıya, uyarı dönemine veya `eventType` değerine göre gruplayıp eleyerek kaybetmeyin. Boş anahtar, geçerli bir kimlik çıkarılamadığı anlamına gelir. SDK yalnızca yardımcı bir anahtar döndürür, kayıtları saklamaz veya iş süreçlerini yürütmez. Aynı anahtarla farklı bir gövde gelirse çakışmayı kaydedin ve önceden işlenen gövdenin üzerine yazmayın.
 
 <span id="liquidation-warning-fields-and-example" data-sixmm-canonical-anchor="liquidation-warning-fields-and-example" aria-hidden="true"></span>
 
@@ -38,13 +40,13 @@ Satıcı ve `environment` kapsamında tekilleştirmeyi sürdürün ve bunu iş s
 | `eventType` | `FIRST`: mevcut bölümdeki ilk uyarı; `UPGRADE`: bu bölümde normal risk yüksek riske yükseltildi; `REMINDER`: devam eden riskin bir başka hatırlatıcısı. |
 | `severity` | `NORMAL` / `HIGH`. `FIRST` zaten `HIGH` olabilir; `UPGRADE`, `HIGH`'dir; `REMINDER`, `NORMAL` veya `HIGH` olabilir. |
 | `occurredAt` | JSON sayı; Uyarının tetiklendiği Unix milisaniyesi, HTTP teslimatının ulaştığı zaman değil. |
-| `object` | `type=CROSS`: `symbol`, `side` ve `positionId` için boş dizelere sahip çapraz kenar boşluğu hesabı. `ISOLATED`: karşılık gelen sözleşmeyi, tarafı ve pozisyon kimliğini taşıyan izole marjlı pozisyon. |
-| `episode` | Sicim; güncel uyarı bölümü. `FIRST` kullanıcının ilk uyarısı anlamına gelmez. |
+| `object` | `type=CROSS`: `symbol`, `side` ve `positionId` için boş dizelere sahip çapraz marjin hesabı. `ISOLATED`: karşılık gelen sözleşmeyi, tarafı ve pozisyon kimliğini taşıyan izole marjlı pozisyon. |
+| `episode` | Dize; güncel uyarı bölümü. `FIRST` kullanıcının ilk uyarısı anlamına gelmez. |
 | `stateVersion` / `configVersion` | Dizeler; yukarı akış durumu/yapılandırma sürümü. Bu alanlara dayalı bildirimleri bağımsız olarak atmayın. |
 | `riskRatio` / `minLargePositionValue` / `liquidationHighRiskThreshold` | Risk oranı, normal uyarı eşiği ve yüksek risk eşiği için ondalık dizeler. Hassasiyeti koruyun; yukarı akış eşik kurallarını hesaplar. |
 | `environment` | `PRODUCTION` / `SIMULATED`; sunucu adına göre değil, yapılandırılmış fon ortamına göre izole edin. |
 | `agentId` / `agentCode` / `agentUserId` | Dizeler; acente kimliği, acente kodu ve satıcı tarafı kullanıcı kimliği. |
-| `platformUserId` | Sicim; Hizmetin dahili `user_id` değil, bağlama sonucuyla eşleşen genel platform kullanıcı kimliği. |
+| `platformUserId` | Dize; Hizmetin dahili `user_id` değil, bağlama sonucuyla eşleşen genel platform kullanıcı kimliği. |
 
 ```json
 {

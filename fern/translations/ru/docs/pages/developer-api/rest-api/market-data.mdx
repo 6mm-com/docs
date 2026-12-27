@@ -1,6 +1,6 @@
 ---
 title: "Рыночные данные"
-description: "Используйте неаутентифицированные 6MM рыночные данные REST конечных точек для получения символов, тикеров, книг ордеров, сделок и другой публичной торговой информации."
+description: "Получайте параметры торговых пар, настройки ставок финансирования, текущие и прошлые ставки и свечи (Klines) через публичный REST API 6MM."
 slug: developer-api/rest-api/market-data
 canonical-url: https://docs.6mm.com/ru/developer-api/rest-api/market-data
 ---
@@ -49,9 +49,11 @@ GET /v1/public/market/funding-rate?symbol=BTCUSDT
 | --------- | ------ | -------- | ------------------------------- |
 | `symbol`  | string | Нет       | Если опущено, возвращает все символы |
 
+<span id="текущий-уровень-финансирования" data-sixmm-anchor-target="current-funding-rate" aria-hidden="true"></span>
+
 <span id="current-funding-rate" data-sixmm-canonical-anchor="current-funding-rate" aria-hidden="true"></span>
 
-## Текущий уровень финансирования
+## Текущая ставка финансирования
 
 ```http
 GET /v1/public/market/funding-rate/current?symbol=BTCUSDT&page=1&pageSize=20
@@ -83,9 +85,11 @@ GET /v1/public/market/funding-rate/history?symbol=BTCUSDT&page=1&pageSize=20
 | `page`      | int32  | Нет       | Номер страницы, по умолчанию `1`     |
 | `pageSize`  | int32  | Нет       | Пункты на странице, по умолчанию `20` |
 
+<span id="клайнс" data-sixmm-anchor-target="klines" aria-hidden="true"></span>
+
 <span id="klines" data-sixmm-canonical-anchor="klines" aria-hidden="true"></span>
 
-## Клайнс
+## Свечи (Klines)
 
 ```http
 GET /v1/public/market/klines?symbol=BTCUSDT&interval=1m&limit=500
@@ -97,10 +101,10 @@ GET /v1/public/market/klines?symbol=BTCUSDT&interval=1m&limit=500
 | ----------- | ------ | -------- | ------------------------------------------------------------------------ |
 | `symbol`    | string | Да      | Символ                                                                   |
 | `interval`  | string | Да      | Интервалы, такие как `1m`, `5m`, `15m`, `30m`, `1h`, `4h`, `1d`, `1w`, `1M` |
-| `priceType` | string | Нет       | `indexPrice` / `markPrice`. Если это опущено, то возвращает цену по торговле Клины       |
+| `priceType` | string | Нет       | `indexPrice` / `markPrice`. Если параметр не указан, возвращаются свечи по ценам сделок.       |
 | `startTime` | int64  | Нет       | Время начала                                                               |
 | `endTime`   | int64  | Нет       | Конец                                                                 |
-| `limit`     | int32  | Нет       | Количество возвращённых товаров, по умолчанию `500`, максимум `1000`                  |
+| `limit`     | int32  | Нет       | Количество возвращаемых записей, по умолчанию `500`, максимум `1000`                  |
 
 Поля ответов:
 
@@ -108,8 +112,8 @@ GET /v1/public/market/klines?symbol=BTCUSDT&interval=1m&limit=500
 | ------------------ | ------ | ----------- |
 | `list[].openTime`  | int64  | Время открытия   |
 | `list[].open`      | string | Открытая цена  |
-| `list[].high`      | string | Высокая цена  |
-| `list[].low`       | string | Низкая цена   |
+| `list[].high`      | string | Максимальная цена  |
+| `list[].low`       | string | Минимальная цена   |
 | `list[].close`     | string | Цена закрытия |
 | `list[].volume`    | string | Объём      |
 | `list[].closeTime` | int64  | Время закрытия  |

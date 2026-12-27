@@ -5,7 +5,7 @@ slug: developer-api/websocket/public-market-channels
 canonical-url: https://docs.6mm.com/ko/developer-api/websocket/public-market-channels
 ---
 
-애플리케이션이 지속적으로 가격, 거래, 캔들스틱, 주문 심도를 반복적으로 폴링하지 않고 공개 시장 채널 REST 활용하세요. 이 스트림들은 거래 화면, 가격 표시, 알림, 시장 모니터링을 지원할 수 있습니다.
+REST 엔드포인트를 반복해서 폴링하지 않고 가격, 체결 내역, 캔들 또는 호가창 깊이를 지속적으로 업데이트하려면 공개 시장 데이터 채널을 사용하세요. 이 스트림들은 거래 화면, 가격 표시, 알림, 시장 모니터링을 지원할 수 있습니다.
 
 <span id="connection-url" data-sixmm-canonical-anchor="connection-url" aria-hidden="true"></span>
 
@@ -25,9 +25,9 @@ wss://ws.6mm.com/ws
 
 | 채널                            | 설명                                                        |
 | ---------------------------------- | ------------------------------------------------------------------ |
-| `market.depth.{symbol}`            | 주문 책 깊이. 먼저 스냅샷을 보내고, 그 다음 증분 업데이트를 보냅니다 |
+| `market.depth.{symbol}`            | 호가창 깊이. 먼저 스냅샷을 보내고 그다음 증분 업데이트를 보냅니다 |
 | `market.trade.{symbol}`            | 최신 거래                                                      |
-| `market.kline.{symbol}.{interval}` | 클라인스                                                             |
+| `market.kline.{symbol}.{interval}` | 캔들(Klines)                                                             |
 | `market.ticker.{symbol}`           | 단일 심볼 티커 요약                                       |
 | `market.tickers`                   | 모든 심볼 티커 요약                                          |
 
@@ -37,7 +37,7 @@ wss://ws.6mm.com/ws
 
 | 응용 필요성 | 채널 |
 | --- | --- |
-| 주문 장부를 구축하거나 유지하세요 | `market.depth.{symbol}` |
+| 호가창 구축 또는 유지 | `market.depth.{symbol}` |
 | 실시간 거래 피드 표시하기 | `market.trade.{symbol}` |
 | 캔들스틱 차트를 그려보세요 | `market.kline.{symbol}.{interval}` |
 | 시장 요약 하나 표시 | `market.ticker.{symbol}` |
@@ -70,14 +70,16 @@ wss://ws.6mm.com/ws
 
 ## 주문장 처리
 
-깊이 채널은 먼저 스냅샷을 보내고 그 다음 점진적으로 업데이트를 보냅니다. 업데이트를 적용하기 전에 스냅샷에서 로컬 북을 초기화하세요. 재연결 후 새 세션을 만들고 다시 구독한 뒤, 오래된 메모리 상태에서 계속하지 않고 다음 스냅샷에서 로컬 북을 다시 구축하세요.
+호가 깊이 채널은 스냅샷을 먼저 보낸 다음 증분 업데이트를 보냅니다. 업데이트를 적용하기 전에 스냅샷에서 로컬 호가창을 초기화하세요. 재연결 후 새 세션을 만들고 다시 구독한 뒤, 오래된 메모리 상태에서 계속하지 않고 다음 스냅샷에서 로컬 호가창을 다시 구축하세요.
+
+<span id="제작-권고사항" data-sixmm-anchor-target="production-recommendations" aria-hidden="true"></span>
 
 <span id="production-recommendations" data-sixmm-canonical-anchor="production-recommendations" aria-hidden="true"></span>
 
-## 제작 권고사항
+## 운영 환경 권장 사항
 
 - 모든 구독, 취소, 핑 요청마다 고유한 `id` 을 생성합니다.
-- 채널을 활성 상태로 간주하기 전에 구독 확인 사항을 확인하세요.
+- 구독 확인 응답을 받은 후에 채널을 활성 상태로 간주하세요.
 - 재연결 후 모든 필수 주제를 재구독하세요.
 - 네트워크 읽기를 느린 데이터베이스나 UI 처리와 분리합니다.
 - 연결 끊김 빈도, 메시지 처리 지연, 그리고 변형된 페이로드를 모니터링합니다.

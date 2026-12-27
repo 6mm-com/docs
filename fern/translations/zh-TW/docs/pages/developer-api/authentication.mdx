@@ -1,11 +1,11 @@
 ---
 title: "6MM API 認證： JWT 與 API 金鑰"
-description: "學習如何用JWT存取權杖或API 金鑰驗證私人6MM API 請求，並為每種整合選擇合適的方法。"
+description: "瞭解如何使用 JWT 存取權杖或 API Key 驗證 6MM 私有 API 請求，並依整合需求選擇適合的驗證方式。"
 slug: developer-api/authentication
 canonical-url: https://docs.6mm.com/zh-TW/developer-api/authentication
 ---
 
-6MM 支援 JWT 存取權杖與 API 金鑰以進行私有 API 存取。選擇方法可依據請求屬於互動式使用者會話或長期執行的後端整合。
+6MM 支援使用 JWT 存取權杖或 API Key 存取私有 API。請依請求是來自互動式使用者工作階段，還是長時間運作的後端整合，選擇合適的驗證方式。
 
 <span id="choose-an-authentication-method" data-sixmm-canonical-anchor="choose-an-authentication-method" aria-hidden="true"></span>
 
@@ -15,7 +15,7 @@ canonical-url: https://docs.6mm.com/zh-TW/developer-api/authentication
 | --- | --- | --- |
 | 使用者會話 API 呼叫 | JWT | 使用登入後回傳的存取權杖。 |
 | 建立、更新或撤銷 API 金鑰 | JWT | API Key 管理端點不接受 API Key 自我管理。 |
-| 伺服器間帳戶或交易通話 | API Key + HMAC 簽名 | 支援有範圍的權限與簽署後端請求。 |
+| 伺服器間的帳戶或交易 API 呼叫 | API Key + HMAC 簽名 | 支援權限控管及由後端簽署的請求。 |
 
 <span data-sixmm-canonical-anchor="jwt" aria-hidden="true"></span>
 
@@ -27,7 +27,7 @@ canonical-url: https://docs.6mm.com/zh-TW/developer-api/authentication
 Authorization: Bearer YOUR_ACCESS_TOKEN
 ```
 
-將令牌排除在 URL 和日誌之外。當令牌過期時，請先透過核准的登入或刷新流程取得有效的令牌，再重新嘗試私有請求。
+請勿將權杖寫入 URL 或日誌。權杖過期時，請先透過核准的登入或更新流程取得有效權杖，再重試私有請求。
 
 <span data-sixmm-canonical-anchor="api-key" aria-hidden="true"></span>
 
@@ -39,19 +39,19 @@ Authorization: Bearer YOUR_ACCESS_TOKEN
 X-API-KEY: YOUR_API_KEY
 ```
 
-API Key 管理端點必須使用 JWT。 API 金鑰無法自行管理。
+API Key 管理端點必須使用 JWT 驗證。API Key 無法用於管理自身。
 
-API Key 請求也需要時間戳記與 HMAC 簽名，詳見[請求簽署]（/developer-api/request-signing）。對應的 API 秘密僅儲存在後端秘密管理系統中。
+API Key 請求也必須包含[請求簽名](/zh-TW/developer-api/request-signing)中說明的時間戳記與 HMAC 簽名。對應的 API Secret 只能儲存在後端的密鑰管理系統中。
 
 <span id="api-key-permissions" data-sixmm-canonical-anchor="api-key-permissions" aria-hidden="true"></span>
 
 ## API Key 權限
 
-| 價值 | 允許 | 描述                                                                                                                                                                                    |
+| 值 | 權限 | 描述 |
 | ----- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `1`   | 閱讀       | 用戶資訊、資產、帳戶變更日誌、統計數據、 listenKey、收藏符號及相關用戶/帳戶端點。訂單與部位端點，包括查詢，都需要交易權限 |
-| `2`   | 貿易      | 排序端點與倉位端點，包括查詢與寫入操作                                                                                                                        |
-| `4`   | 撤退   | 預留基金許可                                                                                                                                                                       |
+| `1` | 讀取 | 使用者資訊、資產、資金流水、統計資料、listenKey、收藏交易對等。訂單和倉位相關端點（包括查詢）均需交易權限。 |
+| `2` | 交易 | 訂單與倉位端點的查詢及寫入操作 |
+| `4` | 提幣 | 預留的資金權限 |
 
 若要同時授予讀取與交易權限，請使用 `permissions=3`。
 
@@ -61,12 +61,12 @@ API Key 請求也需要時間戳記與 HMAC 簽名，詳見[請求簽署]（/dev
 
 ## 生產安全檢查清單
 
-- 建立獨立的 API 鍵，用於開發、預備與生產。
-- 套用 IP 白名單，讓整合具有穩定的出站位址。
-- 切勿在瀏覽器、行動裝置或桌面應用程式程式碼中揭露 API 秘密。
-- 在產生簽署請求前同步伺服器時間。
-- 編輯授權標頭、 API 應用程式日誌中的金鑰、簽名與秘密。
-- 懷疑有暴露時，立即撤銷並更換鑰匙。
+- 請為開發、預備及正式環境分別建立 API Key。
+- 若整合服務使用固定的對外 IP 位址，請設定 IP 白名單。
+- 請勿在瀏覽器、行動裝置或桌面應用程式的原始碼中暴露 API Secret。
+- 產生簽名請求前，請先同步伺服器時間。
+- 請從應用程式日誌中移除授權標頭、API Key、簽名及密鑰。
+- 若懷疑金鑰外洩，請立即撤銷並更換。
 
 <span id="next-steps" data-sixmm-canonical-anchor="next-steps" aria-hidden="true"></span>
 
@@ -74,10 +74,10 @@ API Key 請求也需要時間戳記與 HMAC 簽名，詳見[請求簽署]（/dev
 
 <CardGroup cols={3}>
 <Card title="API Key 管理" icon="fa-duotone fa-key" href="/zh-TW/developer-api/api-key-management">
-建立有範圍的鍵、設定 IP 限制，並規劃鍵旋轉。
+建立權限受控的金鑰、設定 IP 限制並規劃金鑰輪替。
 </Card>
 <Card title="請求簽署" icon="fa-duotone fa-signature" href="/zh-TW/developer-api/request-signing">
-建立 HMAC——SHA256 有效載荷並簽署私有請求。
+建立 HMAC-SHA256 簽名內容並簽署私有請求。
 </Card>
 <Card title="錯誤與故障排除" icon="fa-duotone fa-screwdriver-wrench" href="/zh-TW/developer-api/error-codes-and-troubleshooting">
 診斷被拒絕的憑證、時間戳記、簽名和權限。

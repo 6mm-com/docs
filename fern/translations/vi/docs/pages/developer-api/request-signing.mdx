@@ -1,6 +1,6 @@
 ---
-title: "Yêu cầu ký"
-description: "Ký yêu cầu 6MM API bằng HMAC-SHA256 sử dụng payload, dấu thời gian, khóa API , tiêu đề chữ ký và quy tắc xác minh cần thiết."
+title: "Ký yêu cầu"
+description: "Ký yêu cầu API 6MM bằng HMAC-SHA256. Gửi X-API-KEY trong tiêu đề yêu cầu, còn timestamp và signature là các tham số truy vấn của URL."
 slug: developer-api/request-signing
 canonical-url: https://docs.6mm.com/vi/developer-api/request-signing
 ---
@@ -9,16 +9,18 @@ canonical-url: https://docs.6mm.com/vi/developer-api/request-signing
 
 ## Định dạng yêu cầu
 
-| Vị trí | Lĩnh vực       | Bắt buộc            | Mô tả                                   |
+| Vị trí | Trường       | Bắt buộc            | Mô tả                                   |
 | -------- | ----------- | ------------------- | --------------------------------------------- |
 | Tiêu đề   | `X-API-KEY` | Đúng vậy                 | `apiKey` trả về khi API Key được tạo |
 | Truy vấn    | `timestamp` | Đúng vậy                 | Dấu thời gian mili giây Unix                    |
-| Truy vấn    | `signature` | Đúng vậy                 | HMAC- Chữ kýSHA256 , chuỗi lục giác chữ thường   |
-| Thân xe     | JSON        | Tùy thuộc vào endpoint | POST / PUT / DELETE cơ quan yêu cầu              |
+| Truy vấn    | `signature` | Đúng vậy                 | Chữ ký HMAC-SHA256 ở dạng chuỗi thập lục phân dùng chữ thường   |
+| Phần thân     | JSON        | Tùy thuộc vào endpoint | Phần thân yêu cầu POST / PUT / DELETE              |
+
+<span id="tải-trọng-chữ-ký" data-sixmm-anchor-target="signature-payload" aria-hidden="true"></span>
 
 <span id="signature-payload" data-sixmm-canonical-anchor="signature-payload" aria-hidden="true"></span>
 
-## Tải trọng chữ ký
+## Dữ liệu cần ký
 
 ```
 payload = queryStringWithoutSignature + requestBody
@@ -32,7 +34,7 @@ Các quy tắc chính:
 * Máy chủ xác minh chuỗi truy vấn gốc sau khi xóa `signature`; không thay đổi thứ tự tham số truy vấn.
 * Thứ tự tham số truy vấn dùng để ký phải khớp với URL yêu cầu thực tế.
 * Nếu có phần thân yêu cầu, chuỗi JSON dùng để ký phải khớp chính xác với phần thân được truyền thực tế.
-* Các đường dẫn liên quan đến thứ tự thực hiện kiểm tra lại chữ ký. Việc sử dụng lại cùng một chữ ký trong thời gian ngắn sẽ trả về `Signature replay detected`.
+* Các đường dẫn liên quan đến lệnh giao dịch kiểm tra việc sử dụng lại chữ ký. Việc sử dụng lại cùng một chữ ký trong thời gian ngắn sẽ trả về `Signature replay detected`.
 
 <span id="server-time" data-sixmm-canonical-anchor="server-time" aria-hidden="true"></span>
 
@@ -60,9 +62,11 @@ Ví dụ phản hồi:
 
 Khách hàng nên tính toán `timeOffsetMs = serverTimestampMs - localTimestampMs`, sau đó sử dụng `timestamp = nowMs + timeOffsetMs` cho các yêu cầu đã ký tiếp theo. Nếu máy chủ trả về `Timestamp outside of tolerance window`, hãy ngay lập tức đồng bộ lại thời gian và tạo lại chữ ký.
 
+<span id="ví-dụ-về-ký-hiệu-get" data-sixmm-anchor-target="get-signing-example" aria-hidden="true"></span>
+
 <span id="get-signing-example" data-sixmm-canonical-anchor="get-signing-example" aria-hidden="true"></span>
 
-## Ví dụ về ký hiệu GET
+## Ví dụ về ký yêu cầu GET
 
 Yêu cầu thực tế:
 
@@ -76,9 +80,11 @@ Tải trọng chữ ký:
 symbol=BTCUSDT&timestamp=1772710377808
 ```
 
+<span id="ví-dụ-về-ký-hiệu-post" data-sixmm-anchor-target="post-signing-example" aria-hidden="true"></span>
+
 <span id="post-signing-example" data-sixmm-canonical-anchor="post-signing-example" aria-hidden="true"></span>
 
-## Ví dụ về ký hiệu POST
+## Ví dụ về ký yêu cầu POST
 
 Yêu cầu thực tế:
 
@@ -98,9 +104,11 @@ Tải trọng chữ ký:
 timestamp=1772710377808{"symbol":"BTCUSDT","type":"LIMIT","side":"BUY","price":"85000","quantity":"0.1","timeInForce":"GTC","makerOnly":true,"clientOrderId":"ext-1772710377808-001"}
 ```
 
+<span id="ví-dụ-về-ký-python" data-sixmm-anchor-target="python-signing-example" aria-hidden="true"></span>
+
 <span id="python-signing-example" data-sixmm-canonical-anchor="python-signing-example" aria-hidden="true"></span>
 
-## Ví dụ về ký Python
+## Ví dụ về ký yêu cầu bằng Python
 
 ```python
 import hashlib
@@ -163,5 +171,5 @@ print(signed_request("GET", "/v1/private/order/current", {"symbol": "BTCUSDT"}))
 
 - [Xác thực](/vi/developer-api/authentication)
 - [API Key Quản lý](/vi/developer-api/api-key-management)
-- [Bí mật & Ký kết](/vi/sdk/security/secrets-signing)
+- [Khóa bí mật và chữ ký](/vi/sdk/security/secrets-signing)
 - [Mã lỗi & Khắc phục sự cố](/vi/developer-api/error-codes-and-troubleshooting)

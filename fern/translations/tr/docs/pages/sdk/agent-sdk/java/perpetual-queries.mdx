@@ -50,16 +50,16 @@ Sipariş sorgusu `orderCategory=NORMAL` veya `CONDITIONAL`'i geçmelidir. Sırad
 
 | Sorgu | Mevcut işletme filtreleri |
 | --- | --- |
-| Mevcut sipariş | `orderCategory`, `symbol` |
-| tarihsel sıra | `orderCategory`, `symbol`, `startTime`, `endTime`, `orderId`, `conditionId`, `clientOrderId`, `side`, `status` |
-| anlaşma yapmak | `symbol`, `startTime`, `endTime`, `orderId` |
-| Mevcut konum | `symbol` |
-| Tarihsel konumlar | `symbol`, `startTime`, `endTime`, `positionSide` |
-| Sözleşme değişiklikleri | `startTime`, `endTime`, `assetType`, `changeType` |
+| Güncel emirler | `orderCategory`, `symbol` |
+| Emir geçmişi | `orderCategory`, `symbol`, `startTime`, `endTime`, `orderId`, `conditionId`, `clientOrderId`, `side`, `status` |
+| Emir gerçekleşmeleri | `symbol`, `startTime`, `endTime`, `orderId` |
+| Güncel pozisyonlar | `symbol` |
+| Pozisyon geçmişi | `symbol`, `startTime`, `endTime`, `positionSide` |
+| Sözleşme hesabı bakiye hareketleri | `startTime`, `endTime`, `assetType`, `changeType` |
 
 Geçmiş sorgunun süresi Unix **milisaniye** ve aralık `[startTime, endTime)`'dır; imza isteme süresi `timestamp` Unix **saniyedir**. Segmentlerdeki UTC zaman aralığının ve sorgunun düzeltilmesi önerilir; Günlük mutabakat için UTC kullanın. Durum ve tür, platform sözleşme numaralandırmasını kullanır ve kendi başlarına Çince dizelere çevrilmez.
 
-`limit` Varsayılan 500'dür, aralık 1~1000'dir; sayfa boyutu her seferinde aynı sayının döndürüleceğini garanti etmez. Altı arayüz şu anda saniyede 2 kez ve satıcı başına 4 patlamadan oluşan bir sorgu kotasını paylaşmaktadır ve örnek içindeki her satıcı için maksimum eşzamanlılık sınırı 2'dir. Satıcı tarafı birleştirilmiş bir kuyruk kullanır ve sıralı sayfalama ve daha küçük bir geçmiş penceresiyle başlanması önerilir.
+`limit` varsayılan olarak 500 değerini alır ve 1 ile 1000 arasında olabilir. Döndürülen kayıt sayısı sayfaya göre değişebilir. Altı uç nokta, satıcı başına saniyede 2 istek kotasını paylaşır. Ani artışlarda 4 isteğe kadar izin verilir. Her servis örneğinde satıcı başına en fazla 2 eşzamanlı sorgu çalıştırılabilir. Her satıcı için ortak bir kuyruk kullanın. Önce kısa bir geçmiş zaman aralığını sayfa sayfa sırayla sorgulayın.
 
 <span id="java-query-examples" data-sixmm-canonical-anchor="java-query-examples" aria-hidden="true"></span>
 
@@ -76,7 +76,7 @@ current.limit = 100;
 PerpetualResponse currentPage = client.listCurrentPerpetualOrders(current);
 ```
 
-Son saatteki sözleşme değişikliklerini sorgulayın ve imleci işleyin. Aşağıdaki örnek otomatik olarak yeniden denenmez; gerçek uygulama mevcut sınırlamayla veya geçici arızayla karşılaştığında, aynı sayfayı geri yüklemek için bağlantılı ilgili kılavuzu izleyin.
+Bu örnek, sürekli sözleşme hesabının son bir saatteki hareketlerini imleçle sayfa sayfa sorgular. Başarısız istekler otomatik olarak tekrarlanmaz. İstek hızı sınırına ulaşıldığında veya geçici bir hata oluştuğunda aşağıda açıklandığı gibi aynı sayfayı yeniden isteyin. Kodu içeren yöntem, `Thread.sleep` tarafından fırlatılan `InterruptedException` istisnasını yakalamalı veya `throws InterruptedException` bildirimini kullanmalıdır.
 
 ```java
 PerpetualLedgerRequest ledger = new PerpetualLedgerRequest();
@@ -107,7 +107,7 @@ while (true) {
 
 ### İade yapısı ve kaydetme kuralları
 
-Görmek [Ortak yanıt ve sayfalandırma](#common-response-and-pagination) Paylaşılan alanlar için. Kaynak alanları şurada belgelenmiştir: [Siparişler](/tr/sdk/agent-sdk/java/perpetual-orders), [Ticaret doluyor](/tr/sdk/agent-sdk/java/perpetual-trades), [Pozisyonlar](/tr/sdk/agent-sdk/java/perpetual-positions) Ve [Sözleşme defteri](/tr/sdk/agent-sdk/java/perpetual-ledger).
+Görmek [Ortak yanıt ve sayfalandırma](#common-response-and-pagination) Paylaşılan alanlar için. Kaynak alanları şurada belgelenmiştir: [Emirler](/tr/sdk/agent-sdk/java/perpetual-orders), [Emir gerçekleşmeleri](/tr/sdk/agent-sdk/java/perpetual-trades), [Pozisyonlar](/tr/sdk/agent-sdk/java/perpetual-positions) Ve [Sözleşme hesabı bakiye hareketleri](/tr/sdk/agent-sdk/java/perpetual-ledger).
 
 Altı arayüz aynı şekilde `PerpetualResponse` değerini döndürür:
 
@@ -133,7 +133,7 @@ Her `items`, `platformUserId`, `entityType`, `entityId`, `data` içerir. Varlık
 
 ### Hatalar ve kurtarma
 
-HTTP başarısı iş başarısı anlamına gelmez; `code`'ı kontrol etmelisiniz. Java SDK, `AgentApiException` olarak bir iş hatası oluşturacaktır.
+HTTP isteği başarılı olsa bile `code` değerini kontrol edin. API sıfırdan farklı bir işlem kodu döndürürse Java SDK, `AgentApiException` fırlatır. `platformUserIds` listesi boşsa SDK isteği göndermeden önce `AgentSdkException` fırlatır. Bu durumda sunucudan hata kodu gelmez.
 
 | İşletme kodu | Tipik anlam | Taşıma |
 | --- | --- | --- |
@@ -143,9 +143,9 @@ HTTP başarısı iş başarısı anlamına gelmez; `code`'ı kontrol etmelisiniz
 | `6001` | İmza hatası | Anahtar, dizi serileştirme ve imza alanlarını kontrol edin |
 | `6009` | Satıcı erişim yöntemine veya erişim kapsamına izin verilmiyor | Satıcı izinlerini ve oyuncu sahipliğini kontrol edin |
 | `6904` | Hizmet geçici olarak kullanılamıyor, eşzamanlılık veya sorgu kaynağı koruması | Eşzamanlılığı azaltın ve pencereleri küçültün; hata devam ederse desteğe başvurun |
-| `6905` | Altı sorgu türü için paylaşılan kota tükendi | Geri çekilin ve ardından orijinal başarısız sayfayı yeniden deneyin |
+| `6905` | Altı sorgu türü için paylaşılan kota tükendi | Bir süre bekleyin ve isteği başarısız olan sayfayı yeniden isteyin |
 
-Orijinal başarısız sayfanın `cursor` ve tüm filtre koşulları, mevcut sınırlama, zaman aşımı veya geçici arızadan sonra korunacaktır; SDK her yeniden çağrıldığında, yeni `timestamp`, `nonce`, `sign` oluşturulacaktır. Doğrudan bir sonraki sayfaya atlayamazsınız ve başarısızlıkları boş sonuçlar olarak değerlendiremezsiniz. SDK, fon işlemlerinin otomatik olarak yeniden denenmesinden sorumlu değildir.
+İstek hızı sınırına ulaşıldığında, zaman aşımında veya geçici bir hata oluştuğunda `cursor` değerini ve tüm filtreleri değiştirmeden aynı sayfayı yeniden isteyin. Her SDK çağrısında `timestamp`, `nonce` ve `sign` için yeni değerler üretilir. Doğrudan sonraki sayfaya geçmeyin ve hatayı boş sonuç olarak değerlendirmeyin. SDK fon işlemlerini otomatik olarak yeniden denemez.
 
 
 <span id="common-response-and-pagination" data-sixmm-canonical-anchor="common-response-and-pagination" aria-hidden="true"></span>
@@ -172,11 +172,11 @@ Her `data.items[]`'in yapısı:
 
 | Kaynakları sorgula | `entityType` | `entityId` Yazışma |
 | --- | --- | --- |
-| Sıradan düzen | `ORDER` | `data.orderId` |
-| şartlı emirler | `CONDITION_ORDER` | `data.conditionId` |
-| Ticaret doldurma ayrıntıları | `TRADE_FILL` | `data.fillId`, tradeId değil |
-| Güncel/geçmiş konumları | `POSITION` | `data.positionId` |
-| Sözleşme defteri kayıtları | `ACCOUNT_LEDGER` | Tek hesap değişikliği ayrıntılarının tanımlanması, ** veri değildir.ledgerId** |
+| Normal emirler | `ORDER` | `data.orderId` |
+| Koşullu emirler | `CONDITION_ORDER` | `data.conditionId` |
+| Emir gerçekleşmeleri | `TRADE_FILL` | `data.fillId`, tradeId değil |
+| Güncel ve geçmiş pozisyonlar | `POSITION` | `data.positionId` |
+| Sözleşme hesabı bakiye hareketleri | `ACCOUNT_LEDGER` | Tek bir hesap hareketi ayrıntısının kimliği. **Bu kimliğin yerine `data.ledgerId` kullanmayın.** |
 
 Aynı `ledgerId`, işlem ücretleri, kar ve zarar vb. gibi birden fazla ayrıntıyı ayırabilir; kopyaları kaldırmak için ledgerId tuşuna basmak veri kaybına neden olacaktır. Farklı kaynaklardan gelen kimlikler karıştırılamaz. Sayfalama ve alan kaydetme kuralları için Erişim Kılavuzu'nun bağlantılı ilgili kılavuzuna bakın.
 
@@ -208,14 +208,14 @@ Aynı `ledgerId`, işlem ücretleri, kar ve zarar vb. gibi birden fazla ayrınt�
 
 Sıradan bir sipariş için CANCELED yazımı, koşullu bir sipariş için CANCELLED yazımından farklıdır; Koşullu bir emrin tetiklenmesi, oluşturulan olağan emrin yerine getirildiği anlamına gelmez. Tüm kaynaklar için aynı durum çeviri tabloları kümesini yeniden kullanmayın.
 
-Koşullu sipariş marginMode, CROSS / ISOLATED değerini döndürür; tarihsel olağan emirler ve pozisyonlar şu anda sırasıyla çapraz/izole marj olan "1" / "2" değerini döndürmektedir. marginMode şu anda sıradan siparişler için mevcut değil. Satıcılar kendi görüntüleme katmanlarında kaynağa göre normalleştirme yapabilirler ve orijinal değerlerin yine de kaydedilmesi gerekir.
+Koşullu emirlerde marginMode değeri CROSS veya ISOLATED olur. Emir geçmişindeki normal emirler ile mevcut ve geçmiş pozisyonlar için "1" (çapraz marjin) veya "2" (izole marjin) döndürülür. Mevcut normal emirlerde marginMode alanı yer almaz. İş ortakları gösterimi kaynak türüne göre standartlaştırabilir ve özgün değerleri saklamalıdır.
 
 
 <span id="fields-declared-in-the-model-but-not-provided-in-this-query" data-sixmm-canonical-anchor="fields-declared-in-the-model-but-not-provided-in-this-query" aria-hidden="true"></span>
 
 ## Modelde bildirilen ancak bu sorguda sağlanmayan alanlar
 
-Generic RecordData / Java PerpetualData modeli ayrıca aşağıdaki alanları da bildirir, ancak mevcut altı kategorili üretim okuma mantığı bunları doldurmaz. **Mevcut iş verileri olarak listelenmemeli veya alan varsayılanları gerçek sonuçların yerine kullanılmamalıdır. **
+Ortak RecordData modeli ve Java’daki PerpetualData modeli aşağıdaki alanları da tanımlar. Üretim ortamındaki altı sorgu şu anda bu alanları doldurmaz. **Bu alanları kullanılabilir iş verileri olarak listelemeyin ve gerçek sonuçların yerine alanların varsayılan değerlerini kullanmayın.**
 
 | Alan | Modeli türü | akım sınırı |
 | --- | --- | --- |

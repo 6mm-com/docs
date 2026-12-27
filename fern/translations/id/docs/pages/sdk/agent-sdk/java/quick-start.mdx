@@ -206,7 +206,7 @@ Pengecualian SDK dibagi menjadi dua kategori:
 | Pengecualian | Skenario | Penanganan yang disarankan |
 | --- | --- | --- |
 | `AgentApiException` | HTTP status bukan 2xx, atau respons Agen `code != 0` | Baca `getHttpStatus()`, `getCode()`, dan `getResponseBody()` dan perlakukan itu sebagai kegagalan bisnis/API |
-| `AgentSdkException` | Kegagalan jaringan, serialisasi, konfigurasi, atau penandatanganan | Catat dan perlakukan itu sebagai pengecualian sistem |
+| `AgentSdkException` | Kegagalan jaringan, serialisasi, konfigurasi, atau penandatanganan | Catat pesan kesalahan yang sudah ditetapkan tanpa menyertakan detail pengecualian. Tangani kegagalan ini sebagai pengecualian sistem |
 
 Contoh:
 
@@ -220,11 +220,11 @@ try {
     // Update the local order according to resp.orderStatus.
 } catch (AgentApiException e) {
     // Business rejection or HTTP error.
-    log.warn("6mm agent api rejected request, httpStatus={}, code={}, body={}",
-            e.getHttpStatus(), e.getCode(), e.getResponseBody());
+    log.warn("6mm agent api rejected request, httpStatus={}, code={}",
+            e.getHttpStatus(), e.getCode());
 } catch (AgentSdkException e) {
     // Local SDK error or network error.
-    log.error("6mm agent sdk request failed", e);
+    log.error("6mm agent sdk request failed");
 }
 ```
 

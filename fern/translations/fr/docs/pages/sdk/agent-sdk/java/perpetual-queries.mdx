@@ -50,16 +50,16 @@ La requête de commande doit transmettre `orderCategory=NORMAL` ou `CONDITIONAL`
 
 | Requête | Filtres d'entreprise disponibles |
 | --- | --- |
-| Commande en cours | `orderCategory`, `symbol` |
-| ordre historique | `orderCategory`, `symbol`, `startTime`, `endTime`, `orderId`, `conditionId`, `clientOrderId`, `side`, `status` |
-| faire un marché | `symbol`, `startTime`, `endTime`, `orderId` |
-| Poste actuel | `symbol` |
+| Ordres en cours | `orderCategory`, `symbol` |
+| Historique des ordres | `orderCategory`, `symbol`, `startTime`, `endTime`, `orderId`, `conditionId`, `clientOrderId`, `side`, `status` |
+| Exécutions d’ordres | `symbol`, `startTime`, `endTime`, `orderId` |
+| Position actuelle | `symbol` |
 | Positions historiques | `symbol`, `startTime`, `endTime`, `positionSide` |
-| Modifications du contrat | `startTime`, `endTime`, `assetType`, `changeType` |
+| Mouvements du compte de contrats | `startTime`, `endTime`, `assetType`, `changeType` |
 
 L'heure de la requête historique est Unix **millisecondes** et l'intervalle est `[startTime, endTime)` ; l'heure de la demande de signature est `timestamp` soit Unix **secondes**. Il est recommandé de corriger la fenêtre horaire et la requête UTC par segments ; utilisez UTC pour le rapprochement quotidien. Le statut et le type utilisent l'énumération du contrat de la plate-forme et ne sont pas traduits eux-mêmes en chaînes chinoises.
 
-`limit` La valeur par défaut est 500, la plage est de 1 à 1 000 ; la taille de la page ne garantit pas que le même numéro sera renvoyé à chaque fois. Les six interfaces partagent actuellement un quota de requêtes de 2 fois par seconde et 4 rafales par commerçant, et la limite maximale de simultanéité pour chaque commerçant au sein de l'instance est de 2. Le côté commerçant utilise une file d'attente unifiée, et il est recommandé de commencer par une pagination séquentielle et une fenêtre d'historique plus petite.
+La valeur par défaut de `limit` est de 500, les valeurs admises vont de 1 à 1 000. Le nombre d’enregistrements peut varier d’une page à l’autre. Les six points de terminaison partagent un quota par commerçant de 2 requêtes par seconde, avec des rafales de 4 requêtes au maximum. Chaque instance accepte jusqu’à 2 requêtes simultanées par commerçant. Utilisez une file d’attente commune par commerçant. Commencez par consulter l’historique page par page sur une courte période.
 
 <span id="java-query-examples" data-sixmm-canonical-anchor="java-query-examples" aria-hidden="true"></span>
 
@@ -76,7 +76,7 @@ current.limit = 100;
 PerpetualResponse currentPage = client.listCurrentPerpetualOrders(current);
 ```
 
-Recherchez les modifications du contrat au cours de la dernière heure et traitez le curseur. L'exemple suivant ne réessaye pas automatiquement ; lorsque l'application réelle rencontre une limitation actuelle ou une panne temporaire, suivez le guide associé lié pour restaurer la même page.
+Cet exemple utilise un curseur pour parcourir les écritures de la dernière heure du compte de contrats perpétuels. Il ne réessaie pas automatiquement. En cas de limitation du débit ou d’échec temporaire, redemandez la même page comme indiqué ci-dessous. La méthode doit intercepter l’exception `InterruptedException` de `Thread.sleep` ou déclarer `throws InterruptedException`.
 
 ```java
 PerpetualLedgerRequest ledger = new PerpetualLedgerRequest();
@@ -107,7 +107,7 @@ while (true) {
 
 ### Structure de retour et règles d’épargne
 
-Voir [Réponse et pagination communes](#common-response-and-pagination) pour les champs partagés. Les champs de ressources sont documentés dans [Ordres](/fr/sdk/agent-sdk/java/perpetual-orders), [Le commerce remplit](/fr/sdk/agent-sdk/java/perpetual-trades), [Postes](/fr/sdk/agent-sdk/java/perpetual-positions) et [Grand livre des contrats](/fr/sdk/agent-sdk/java/perpetual-ledger).
+Voir [Réponse et pagination communes](#common-response-and-pagination) pour les champs partagés. Les champs de ressources sont documentés dans [Ordres](/fr/sdk/agent-sdk/java/perpetual-orders), [Exécutions d’ordres](/fr/sdk/agent-sdk/java/perpetual-trades), [Positions](/fr/sdk/agent-sdk/java/perpetual-positions) et [Grand livre des contrats](/fr/sdk/agent-sdk/java/perpetual-ledger).
 
 Les six interfaces renvoient uniformément `PerpetualResponse` :
 
@@ -133,7 +133,7 @@ Le curseur est la position de pagination d'une requête, pas un abonnement incr�
 
 ### Erreurs et récupération
 
-Le succès de HTTP ne signifie pas le succès commercial, vous devez cocher `code`. Java SDK générera une erreur commerciale sous la forme `AgentApiException`.
+Vérifiez `code` même si la requête HTTP aboutit. Si l’API renvoie un code d’opération non nul, le SDK Java lève `AgentApiException`. Si la liste `platformUserIds` est vide, le SDK lève `AgentSdkException` avant l’envoi de la requête. Il n’y a donc aucun code d’erreur du serveur.
 
 | Code d'entreprise | Signification typique | Manutention |
 | --- | --- | --- |
@@ -143,9 +143,9 @@ Le succès de HTTP ne signifie pas le succès commercial, vous devez cocher `cod
 | `6001` | Erreur de signature | Vérifiez les champs de clé, de sérialisation du tableau et de signature |
 | `6009` | La méthode d'accès du commerçant ou la portée de l'accès ne sont pas autorisées | Vérifiez les autorisations des marchands et la propriété des joueurs |
 | `6904` | Le service est temporairement indisponible, concurrence ou protection des ressources de requête | Réduire la concurrence et réduire les fenêtres ; contactez le support si l'erreur persiste |
-| `6905` | Le quota partagé pour six types de requêtes a été épuisé | Reculez, puis réessayez la page d'origine ayant échoué |
+| `6905` | Le quota partagé pour six types de requêtes a été épuisé | Respectez un délai d’attente avant de redemander la page en échec |
 
-Le `cursor` et toutes les conditions de filtre de la page d'origine ayant échoué seront conservés après une limitation de courant, un délai d'attente ou un échec temporaire ; chaque fois que SDK est rappelé, de nouveaux `timestamp`, `nonce`, `sign` seront générés. Vous ne pouvez pas passer directement à la page suivante et vous ne pouvez pas traiter les échecs comme des résultats vides. SDK n'est pas responsable de la nouvelle tentative automatique de transactions de fonds.
+En cas de limitation du débit, de dépassement du délai d’attente ou d’échec temporaire, redemandez la même page en conservant `cursor` et tous les filtres d’origine. Chaque appel au SDK génère de nouvelles valeurs pour `timestamp`, `nonce` et `sign`. Ne passez pas à la page suivante et ne traitez pas un échec comme un résultat vide. Le SDK ne relance pas automatiquement les opérations sur les fonds.
 
 
 <span id="common-response-and-pagination" data-sixmm-canonical-anchor="common-response-and-pagination" aria-hidden="true"></span>
@@ -173,10 +173,10 @@ La structure de chaque `data.items[]` :
 | Ressources de requête | `entityType` | `entityId` Correspondance |
 | --- | --- | --- |
 | Ordre ordinaire | `ORDER` | `data.orderId` |
-| ordonnances conditionnelles | `CONDITION_ORDER` | `data.conditionId` |
-| Détails du remplissage des échanges | `TRADE_FILL` | `data.fillId`, et non tradeId |
-| Postes actuels/historiques | `POSITION` | `data.positionId` |
-| Registres du grand livre des contrats | `ACCOUNT_LEDGER` | Identification détaillée du changement de compte unique, ** ne constitue pas une donnée.ledgerId** |
+| Ordres conditionnels | `CONDITION_ORDER` | `data.conditionId` |
+| Exécutions d’ordres | `TRADE_FILL` | `data.fillId`, et non tradeId |
+| Positions actuelles et historiques | `POSITION` | `data.positionId` |
+| Registres du grand livre des contrats | `ACCOUNT_LEDGER` | Identifiant d’une ligne de détail du grand livre. **Ne remplacez pas cet identifiant par `data.ledgerId`.** |
 
 Le même `ledgerId` peut séparer plusieurs détails tels que les frais de traitement, les profits et les pertes, etc. ; appuyer sur ledgerId pour supprimer les doublons entraînera une perte de données. Les identifiants de différentes ressources ne peuvent pas être mélangés. Consultez le guide connexe du Guide d’accès pour connaître les règles de pagination et d’enregistrement des champs.
 
@@ -208,14 +208,14 @@ Le même `ledgerId` peut séparer plusieurs détails tels que les frais de trait
 
 L'orthographe de CANCELED pour une commande ordinaire est différente de celle de CANCELLED pour une commande conditionnelle ; le déclenchement d'un ordre conditionnel ne signifie pas que l'ordre ordinaire généré a été exécuté. Ne réutilisez pas le même ensemble de tables de conversion de statut pour toutes les ressources.
 
-L'ordre conditionnel marginMode renvoie CROSS / ISOLATED ; Les ordres et positions ordinaires historiques renvoient actuellement « 1 » / « 2 », qui sont respectivement des marges croisées/isolées. marginMode n'est actuellement pas disponible pour les commandes ordinaires. Les commerçants peuvent normaliser par ressource dans leur propre couche d'affichage, et les valeurs d'origine doivent toujours être enregistrées.
+Pour les ordres conditionnels, marginMode vaut CROSS ou ISOLATED. Les ordres ordinaires de l’historique ainsi que les positions actuelles et passées renvoient "1" (marge croisée) ou "2" (marge isolée). Le champ marginMode est absent des ordres ordinaires en cours. Les partenaires peuvent harmoniser l’affichage selon la ressource et doivent conserver les valeurs d’origine.
 
 
 <span id="fields-declared-in-the-model-but-not-provided-in-this-query" data-sixmm-canonical-anchor="fields-declared-in-the-model-but-not-provided-in-this-query" aria-hidden="true"></span>
 
 ## Champs déclarés dans le modèle mais non fournis dans cette requête
 
-Generic RecordData / Java Le modèle PerpetualData déclare également les champs suivants, mais la logique de lecture de production actuelle à six catégories ne les remplit pas. **Ne doivent pas être répertoriés comme données commerciales disponibles, et les valeurs par défaut des champs ne doivent pas non plus être remplacées par des résultats réels. **
+Le modèle commun RecordData et le modèle Java PerpetualData déclarent également les champs suivants. Les six requêtes en production ne renseignent pas ces champs actuellement. **Ne les présentez pas comme des données métier disponibles et ne remplacez pas les résultats réels par les valeurs par défaut des champs.**
 
 | Champ | Type de modèle | limite actuelle |
 | --- | --- | --- |

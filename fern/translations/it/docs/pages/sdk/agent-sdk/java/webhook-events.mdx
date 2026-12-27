@@ -15,8 +15,8 @@ Tutti e quattro i tipi di evento utilizzano la richiamata singola configurata de
 
 | `event` | Senso | `targetStatus` / chiave di deduplicazione |
 | --- | --- | --- |
-| `transfer.completed` | Trasferimento dello stato del terminale, incluso un aggiornamento dell'ordine originale dopo l'annullamento; non necessariamente di successo | `SUCCESS` / `FAILED` / `REVERSED`; `orderType:orderId:targetStatus` |
-| `reverse.completed` | Stato terminale dell'ordine di inversione | `SUCCESS` / `FAILED`; `orderType:orderId:targetStatus` |
+| `transfer.completed` | Stato finale del trasferimento, incluso l’aggiornamento dell’ordine originale dopo lo storno. Non indica necessariamente un esito positivo | `SUCCESS` / `FAILED` / `REVERSED`; `orderType:orderId:targetStatus` |
+| `reverse.completed` | Stato finale dell’ordine di storno | `SUCCESS` / `FAILED`; `orderType:orderId:targetStatus` |
 | `transfer.dead` | Lo stato finale dell'ordine dei fondi rimane non confermato dopo i nuovi tentativi e necessita di una riconciliazione manuale; non un fallimento confermato | `DEAD`; `orderType:orderId:targetStatus` |
 | `liquidation.warning` | Avviso di rischio di liquidazione, senza campi dello stato terminale dell'ordine | `liquidation.warning:notificationId` |
 
@@ -39,12 +39,12 @@ Mantieni la deduplicazione nell'ambito del commerciante e del `environment` e af
 | `severity` | `NORMAL` / `HIGH`. `FIRST` potrebbe già essere `HIGH`; `UPGRADE` è `HIGH`; `REMINDER` può essere `NORMAL` o `HIGH`. |
 | `occurredAt` | JSON numero; Millisecondi Unix quando è stato attivato l'avviso, non quando è arrivata la consegna di HTTP. |
 | `object` | `type=CROSS`: conto a margine incrociato, con stringhe vuote per `symbol`, `side` e `positionId`. `ISOLATED`: posizione con margine isolato, contenente il contratto, il lato e l'ID posizione corrispondenti. |
-| `episode` | Corda; episodio di avvertimento attuale. `FIRST` non significa il primo avviso in assoluto dell'utente. |
+| `episode` | Stringa; episodio di avvertimento attuale. `FIRST` non significa il primo avviso in assoluto dell'utente. |
 | `stateVersion` / `configVersion` | stringhe; stato upstream/versione di configurazione. Non eliminare in modo indipendente le notifiche basate su questi campi. |
 | `riskRatio` / `minLargePositionValue` / `liquidationHighRiskThreshold` | Stringhe decimali per il rapporto di rischio, la soglia di avviso normale e la soglia di rischio elevato. Preservare la precisione; a monte calcola le regole di soglia. |
 | `environment` | `PRODUCTION` / `SIMULATED`; isolare dall'ambiente dei fondi configurato, non dal nome del server. |
 | `agentId` / `agentCode` / `agentUserId` | stringhe; ID agente, codice agente e ID utente lato commerciante. |
-| `platformUserId` | Corda; ID utente della piattaforma pubblica corrispondente al risultato dell'associazione, non all'interno del servizio `user_id`. |
+| `platformUserId` | Stringa; ID utente della piattaforma pubblica corrispondente al risultato dell'associazione, non all'interno del servizio `user_id`. |
 
 ```json
 {

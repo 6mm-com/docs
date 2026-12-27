@@ -206,7 +206,7 @@ SDK οι εξαιρέσεις χωρίζονται σε δύο κατηγορί�
 | Εξαίρεση | Σενάριο | Προτεινόμενος χειρισμός |
 | --- | --- | --- |
 | `AgentApiException` | Η κατάσταση HTTP δεν είναι 2xx ή η απόκριση αντιπροσώπου `code != 0` | Διαβάστε τα `getHttpStatus()`, `getCode()` και `getResponseBody()` και αντιμετωπίστε το ως επιχειρηματική/API αποτυχία |
-| `AgentSdkException` | Αποτυχία δικτύου, σειριοποίησης, διαμόρφωσης ή υπογραφής | Καταγράψτε το και αντιμετωπίστε το ως εξαίρεση συστήματος |
+| `AgentSdkException` | Αποτυχία δικτύου, σειριοποίησης, διαμόρφωσης ή υπογραφής | Καταγράψτε ένα προκαθορισμένο μήνυμα σφάλματος χωρίς λεπτομέρειες της εξαίρεσης και χειριστείτε την αποτυχία ως εξαίρεση συστήματος |
 
 Παράδειγμα:
 
@@ -220,11 +220,11 @@ try {
     // Update the local order according to resp.orderStatus.
 } catch (AgentApiException e) {
     // Business rejection or HTTP error.
-    log.warn("6mm agent api rejected request, httpStatus={}, code={}, body={}",
-            e.getHttpStatus(), e.getCode(), e.getResponseBody());
+    log.warn("6mm agent api rejected request, httpStatus={}, code={}",
+            e.getHttpStatus(), e.getCode());
 } catch (AgentSdkException e) {
     // Local SDK error or network error.
-    log.error("6mm agent sdk request failed", e);
+    log.error("6mm agent sdk request failed");
 }
 ```
 

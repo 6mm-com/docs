@@ -1,4 +1,9 @@
 const protectedTerms = [
+  "auth.tokenProvider",
+  "auth_exchange_failed",
+  "token_provider_missing",
+  "partner-token",
+  "agent-sso",
   "Orange Bit Technologies Limited",
   "Embedded API / SDK",
   "Developer API",
@@ -10,9 +15,11 @@ const protectedTerms = [
   "Agent SDKs",
   "Agent SDK",
   "6 Market Maker",
+  "Telegram",
   "API Key",
   "REST API",
   "WebSocket",
+  "Streamable HTTP",
   "Webhooks",
   "Webhook",
   "webhooks",
@@ -74,6 +81,7 @@ export function protectText(value) {
   };
 
   if (text.includes("`")) text = text.replace(/`[^`\n]+`/g, protect);
+  if (text.includes("TradingWidget.")) text = text.replace(/\bTradingWidget\.create\(\)/g, protect);
   if (text.includes("{")) text = text.replace(/\{[^{}\n]*\}/g, protect);
   if (text.includes("](/")) text = text.replace(/(?<=\]\()\/[^)\s]+(?=\))/g, protect);
   if (text.includes("http")) text = text.replace(/https?:\/\/[^\s)>"']+/g, protect);
@@ -108,13 +116,20 @@ function shouldTranslateLine(line) {
   return /[A-Za-z]/.test(line) && !/^\s*(?:slug|layout|icon|canonical-url|hide-[\w-]+):/.test(line);
 }
 
-export function extractDocumentRecords(content) {
+// Markdown authors may escape the opening bracket in a type such as string[].
+export function isTableType(value) {
+  return /^(?:string|bool|boolean|int(?:32|64)?|float|double|integer|number|object|array|null)(?:\\?\[\])?$/i.test(value);
+}
+
+export function extractDocumentRecords(content, relativePagePath = "") {
   const lines = content.split("\n");
   const records = [];
   if (lines[0].trim() !== "---") return { lines, records };
   let attributeSequence = 0;
   let inFence = false;
   let inFrontmatter = true;
+  const widgetGuide = relativePagePath.startsWith("docs/pages/sdk/trading-widget/");
+  let widgetTable = "";
 
   function translationToken(value, index) {
     const token = placeholder("attr", attributeSequence++);
@@ -130,9 +145,7 @@ export function extractDocumentRecords(content) {
   function tokenizeTextFragment(fragment, index, tableCell = false) {
     if (!/[A-Za-z]/.test(fragment)) return fragment;
     const core = fragment.trim();
-    if (tableCell && /^(?:string|bool|boolean|int32|int64|float|double|integer|number|object|array|null)$/i.test(core)) {
-      return fragment;
-    }
+    if (tableCell && isTableType(core)) return fragment;
     const start = fragment.search(/\S/);
     const linked = tableCell ? tokenizeMarkdownLinks(core, index) : null;
     const token = linked ?? translationToken(core, index);
@@ -182,6 +195,7 @@ export function extractDocumentRecords(content) {
       continue;
     }
     if (inFence || !shouldTranslateLine(line)) continue;
+    if (widgetGuide && /^## \w+\([^()]*\)\s*$/.test(line)) continue;
 
     if (line.includes('="')) {
       line = line.replace(
@@ -195,8 +209,21 @@ export function extractDocumentRecords(content) {
     }
 
     if (/^\s*\|.*\|\s*$/.test(line)) {
-      lines[index] = line.split("|")
-        .map(cell => tokenizeTextFragment(cell, index, true)).join("|");
+      // Widget reference tables use plain text for literal SDK values.
+      // Keep escaped pipes inside an enum in the same cell.
+      const cells = line.split(/(?<!\\)\|/);
+      const header = !/^\s*\|/.test(lines[index - 1]);
+      if (widgetGuide && header) widgetTable = cells.slice(1, -1).map(cell => cell.trim()).join("|");
+      lines[index] = cells.map((cell, column) => {
+        if (widgetGuide && !header) {
+          if (widgetTable === "Field|Type|Default|Notes") {
+            if (column <= 2 || (column === 3 && /^(?:BTCUSDT|dark|default|false|\[\])$/.test(cell.trim()))) return cell;
+          } else if (column === 1 && /^(?:Event\|Trigger|Value\|Container|Method\|Purpose|Field\|Direction\|Description)$/.test(widgetTable)) {
+            return cell;
+          }
+        }
+        return tokenizeTextFragment(cell, index, true);
+      }).join("|");
       continue;
     }
 
@@ -216,12 +243,21 @@ export function extractDocumentRecords(content) {
       continue;
     }
 
-    const protectedRecord = protectText(body);
+    // Protect both delimiters of a blockquote title. Translating the stars
+    // can insert spaces that leave them visible instead of rendering bold.
+    const title = blockPrefix.includes(">") && body.match(/^\*\*([^*]+)\*\*([ \t\r]*)$/);
+    const protectedRecord = protectText(title ? title[1] : body);
     const prose = protectedRecord.text.includes("[[[ph")
       ? protectedRecord.text.replace(/\[\[\[ph\d+\]\]\]/g, "")
       : protectedRecord.text;
     if (!/[A-Za-z]/.test(prose)) continue;
-    records.push({ kind: "line", index, prefix: blockPrefix, suffix: "", ...protectedRecord });
+    if (title) {
+      const { text, restore } = protectedRecord;
+      records.push({ kind: "line", index, prefix: blockPrefix + "**", suffix: "**" + title[2],
+        text, restore: value => restore(value).trim() });
+    } else {
+      records.push({ kind: "line", index, prefix: blockPrefix, suffix: "", ...protectedRecord });
+    }
   }
 
   return { lines, records };

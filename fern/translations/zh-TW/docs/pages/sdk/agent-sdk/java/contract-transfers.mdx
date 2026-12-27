@@ -68,8 +68,7 @@ TransferResponse resp = client.transfer(TransferRequest.fixedByPlatformUserId(
 
 ### 提供兩個 ID
 
-如果提供了兩個 ID，則服務將驗證它們是否指向同一個
-綁定用戶。
+如果同時提供兩個 ID，服務端會驗證兩者是否指向同一位已綁定的使用者。
 
 ```java
 TransferRequest req = TransferRequest
@@ -81,7 +80,7 @@ TransferResponse resp = client.transfer(req);
 
 請求字段：
 
-| 場地 | 類型 | 必需的 | 描述 |
+| 欄位 | 類型 | 必填 | 說明 |
 | --- | --- | --- | --- |
 | `agentOrderNo` | string | 是的 | 全球唯一的合作伙伴訂單號 |
 | `agentUserId` | string | 有條件地 | 當 `platformUserId` 不存在時需要 |
@@ -92,7 +91,7 @@ TransferResponse resp = client.transfer(req);
 
 響應字段：
 
-| 場地 | 類型 | 描述 |
+| 欄位 | 類型 | 說明 |
 | --- | --- | --- |
 | `orderNo` | string | 平臺訂單號 |
 | `orderStatus` | string | `SUCCESS`、`FAILED`、`PROCESSING`等 |
@@ -149,13 +148,13 @@ TransferAllOutResponse resp = client.transferAllOut(
 響應中的`amount`為實際轉賬金額。
 
 
+<span id="逆序" data-sixmm-anchor-target="reverse-order" aria-hidden="true"></span>
+
 <span id="reverse-order" data-sixmm-canonical-anchor="reverse-order" aria-hidden="true"></span>
 
-## 逆序
+## 沖正訂單
 
-反向用於補償成功的轉賬訂單，當後端
-支持逆流。典型案例包括合作伙伴本地訂單異常
-或手動協調回滾。
+後端支援沖正時，可對已成功的轉帳訂單進行沖正。常見情況包括合作方本地訂單異常，或人工對帳時需要回滾交易。
 
 ```java
 import com.sixmm.agent.model.ReverseOrderRequest;
@@ -171,18 +170,17 @@ System.out.println(resp.orderStatus);
 
 領域：
 
-| 場地 | 類型 | 必需的 | 描述 |
+| 欄位 | 類型 | 必填 | 說明 |
 | --- | --- | --- | --- |
-| `origOrderNo` | string | 是的 | 原始轉移單號 |
-| `reverseOrderNo` | string | 是的 | 全球唯一的逆向訂單號 |
-| `reverseReason` | string | 是的 | 逆向原因 |
+| `origOrderNo` | string | 是的 | 原始轉帳訂單號 |
+| `reverseOrderNo` | string | 是的 | 沖正訂單號，必須全域唯一 |
+| `reverseReason` | string | 是的 | 沖正原因 |
 
 筆記：
 
-- 反向操作不是正常的取消操作。
-- 反向訂單還必須按訂單號實現冪等。
-- 原訂單反轉後，webhook 可能會推動原訂單的
-`REVERSED`最終狀態。
+- 沖正與一般取消訂單不同。
+- 沖正訂單也必須依訂單號進行冪等處理。
+- 原訂單沖正後，Webhook 可能會通知原訂單的最終狀態為 `REVERSED`。
 
 
 <span id="query-order" data-sixmm-canonical-anchor="query-order" aria-hidden="true"></span>
@@ -208,7 +206,7 @@ System.out.println(resp.failReason);
 
 常見響應字段：
 
-| 場地 | 類型 | 描述 |
+| 欄位 | 類型 | 說明 |
 | --- | --- | --- |
 | `orderType` | string | 訂單類型 |
 | `orderNo` | string | 合作伙伴訂單號 |
@@ -263,7 +261,7 @@ resp.orders.forEach(order -> System.out.println(order.orderNo));
 
 ## 資金事件回調
 
-`transfer.completed`可以攜帶`SUCCESS`、`FAILED`，或`REVERSED`的原始訂單更新； `reverse.completed` 是反轉訂單終止事件。 `transfer.dead` 表示重試後最終狀態仍未確認，需要手動調節，而不是已確認的失敗。僅憑活動名稱並不能證明資金已記入。
+`transfer.completed` 可攜帶 `SUCCESS`、`FAILED` 或原訂單更新為 `REVERSED` 的資訊。`reverse.completed` 是沖正訂單的終態事件。`transfer.dead` 表示重試後仍無法確認最終狀態，需要人工核對，並不代表已確認失敗。僅憑事件名稱無法證明資金已入帳。
 
 成功確認與成功資金轉移不同：記錄有效的 `targetStatus=FAILED` 通知後，也返回 HTTP 2xx。透過 `orderType:orderId:targetStatus` 在商家和 `environment` 範圍內持續進行資金事件重複資料刪除。
 

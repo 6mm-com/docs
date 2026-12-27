@@ -49,7 +49,7 @@ Fondsrückrufe und Liquidationswarnungen verwenden **nur den HTTP-Statuscode**, 
 
 | Antwort des Händlers | Plattformverhalten |
 | --- | --- |
-| HTTP 200–299, einschließlich 200, 202 und 204 | Die Zustellung ist erfolgreich; Automatische erneute Sendungen werden gestoppt, nachdem der Erfolgsstatus bestehen bleibt. |
+| HTTP 200–299, einschließlich 200, 202 und 204 | Die Zustellung ist erfolgreich. Sobald der Erfolgsstatus dauerhaft gespeichert ist, endet der automatische Neuversand. |
 | Endgültige Nicht-2xx-Antwort, einschließlich 400, 401, 403, 409, 429, 500 und 503 | Die Zustellung schlägt fehl und Wiederholungsversuche folgen der bestehenden Backoff-Richtlinie. nach dem Versuchslimit wird es mit `DEAD` markiert. Ein 4xx quittiert die Benachrichtigung nicht automatisch. |
 | Verbindungsfehler oder Antwortzeitüberschreitung ohne verwendbare Antwort | Das Ergebnis wird nicht bestätigt und gemäß der Fehlerrichtlinie erneut versucht. |
 
@@ -124,7 +124,7 @@ Wenn das Framework oder der globale Ausnahmehandler Geschäftsausfälle in HTTP 
 
 Empfohlene Reihenfolge: Überprüfen Sie die Signatur und überprüfen Sie Zeit/Händler/Umgebung → extrahieren Sie die Idempotenzidentität → verarbeiten Sie Geschäftsdaten und erfolgreiche Deduplizierungsdatensätze in einer Transaktion oder speichern Sie eine ausstehende Aufgabe zuverlässig → geben Sie 200/204 zurück, nachdem das Commit erfolgreich war. Geben Sie vor einem erfolgreichen Datenbankschreibvorgang nicht 2xx zurück und markieren Sie die Benachrichtigung nicht als verarbeitet.
 
-Nach erfolgreicher Händlerverarbeitung kann es immer noch zu einer doppelten Zustellung kommen: Die Antwort geht möglicherweise verloren oder die Plattform empfängt möglicherweise 2xx, bleibt aber nicht bestehen `SUCCESS`. HTTP Rückrufe garantieren keine einmalige Zustellung. Behalten Sie die Deduplizierung im Händler- und `environment`-Bereich bei. Mittelverwendung `orderType:orderId:targetStatus`; Warnungen verwenden `liquidation.warning:notificationId`. Für einen identischen bereits bearbeiteten Körper senden Sie 2xx ohne Gutschrift oder erneute Mahnung zurück. Zeichnen Sie für dieselbe Identität mit einem anderen Körper einen Konflikt auf und geben Sie Nicht-2xx zurück. Überschreiben Sie nicht den ursprünglichen Datensatz.
+Auch nach erfolgreicher Verarbeitung durch den Händler kann eine Benachrichtigung erneut eintreffen. Die Antwort kann verloren gehen oder die Plattform kann 2xx empfangen, ohne den Status `SUCCESS` dauerhaft speichern zu können. HTTP-Callbacks garantieren nicht, dass eine Benachrichtigung nur einmal zugestellt wird. Speichern Sie die Daten zur Duplikaterkennung dauerhaft je Händler und `environment`. Verwenden Sie für Benachrichtigungen zu Geldtransaktionen `orderType:orderId:targetStatus` und für Warnungen `liquidation.warning:notificationId`. Wurde eine Benachrichtigung mit identischem Inhalt bereits verarbeitet, antworten Sie mit 2xx, ohne erneut Geld gutzuschreiben oder eine weitere Erinnerung zu senden. Weicht der Inhalt bei gleichem Schlüssel ab, protokollieren Sie den Konflikt und geben Sie einen HTTP-Status außerhalb von 2xx zurück. Überschreiben Sie den ursprünglichen Datensatz nicht.
 
 Eine erfolgreiche Bestätigung bedeutet, dass der Händler die Benachrichtigung erhalten/verarbeitet hat und nicht, dass der Geldvorgang erfolgreich war. Nachdem Sie eine gültige Mittelmitteilung mit `targetStatus=FAILED` erfasst haben, geben Sie auch 2xx zurück; Das Scheitern einer Order ist kein Grund, die Bestätigung einer Benachrichtigung abzulehnen.
 

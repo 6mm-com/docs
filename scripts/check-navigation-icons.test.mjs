@@ -55,6 +55,12 @@ test("rejects missing icons and ambiguous icon classes", () => {
   assert.ok(result.errors.every((message) => message.includes("missing or invalid")));
 });
 
+test("a blank page label cannot hide an invalid icon or lower the page count", () => {
+  const result = inspectNavigationIcons([tab("docs", [section("Guide", [{ page: "" }])])]);
+  assert.equal(result.pageCount, 1);
+  assert.ok(result.errors.some(message => message.includes("missing or invalid Font Awesome icon")));
+});
+
 test("label-only locale overlays inherit the source icons", () => {
   const base = [tab("resources", [section("Brand", [page("Guidelines", "fa-palette"), page("Downloads", "fa-download")])])];
   const overlay = [tab("resources", [section("品牌", [{ page: "使用指南" }, { page: "资源下载" }])])];

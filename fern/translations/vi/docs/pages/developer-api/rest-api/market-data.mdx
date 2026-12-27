@@ -1,6 +1,6 @@
 ---
 title: "Dữ liệu thị trường"
-description: "Sử dụng dữ liệu thị trường 6MM chưa xác thực REST điểm cuối để truy xuất các biểu tượng, mã số, sổ lệnh, giao dịch và các thông tin giao dịch công khai khác."
+description: "Truy vấn cấu hình cặp giao dịch và tỷ lệ cấp vốn, tỷ lệ cấp vốn hiện tại và trong quá khứ cùng dữ liệu nến (Klines) qua API REST công khai của 6MM."
 slug: developer-api/rest-api/market-data
 canonical-url: https://docs.6mm.com/vi/developer-api/rest-api/market-data
 ---
@@ -23,15 +23,15 @@ Các trường phản hồi phổ biến:
 | `list[].baseAsset`         | string | Tài sản cơ sở                    |
 | `list[].quoteAsset`        | string | Tài sản báo giá                   |
 | `list[].minQuantity`       | string | Số lượng đặt hàng tối thiểu        |
-| `list[].minNotional`       | string | Giá trị lý tưởng tối thiểu        |
+| `list[].minNotional`       | string | Giá trị danh nghĩa tối thiểu        |
 | `list[].tickSize`          | string | Kích thước tick giá               |
 | `list[].stepSize`          | string | Kích thước bước số lượng            |
 | `list[].pricePrecision`    | int64  | Độ chính xác giá cả               |
-| `list[].maxLimitOrderQty`  | string | Giới hạn số lượng đặt hàng tối đa  |
-| `list[].maxMarketOrderQty` | string | Số lượng đặt hàng tối đa trên thị trường |
+| `list[].maxLimitOrderQty`  | string | Khối lượng tối đa cho mỗi lệnh giới hạn  |
+| `list[].maxMarketOrderQty` | string | Khối lượng tối đa cho mỗi lệnh thị trường |
 | `list[].maxOpenOrders`     | int64  | Số lệnh mở tối đa trên mỗi người dùng  |
 | `list[].defaultLeverage`   | int64  | Đòn bẩy mặc định              |
-| `list[].defaultMarginMode` | int64  | Chế độ lề mặc định           |
+| `list[].defaultMarginMode` | int64  | Chế độ ký quỹ mặc định           |
 | `list[].leverageTiers[]`   | array  | Các cấp ký quỹ đòn bẩy         |
 | `handlingFeeLevelConfig[]` | array  | Cấu hình cấp phí        |
 
@@ -97,10 +97,10 @@ Tham số yêu cầu:
 | ----------- | ------ | -------- | ------------------------------------------------------------------------ |
 | `symbol`    | string | Đúng vậy      | Biểu tượng                                                                   |
 | `interval`  | string | Đúng vậy      | Quãng, như `1m`, `5m`, `15m`, `30m`, `1h`, `4h`, `1d`, `1w`, `1M` |
-| `priceType` | string | Không       | `indexPrice` / `markPrice`. Nếu bỏ sót, giá sẽ trả về Klines       |
+| `priceType` | string | Không       | `indexPrice` / `markPrice`. Nếu bỏ qua tham số này, API trả về nến theo giá khớp lệnh.       |
 | `startTime` | int64  | Không       | Thời gian bắt đầu                                                               |
 | `endTime`   | int64  | Không       | Thời gian kết thúc                                                                 |
-| `limit`     | int32  | Không       | Số lượng mặt hàng trả lại, `500`mặc định, tối đa `1000`                  |
+| `limit`     | int32  | Không       | Số bản ghi trả về, mặc định `500`, tối đa `1000`                  |
 
 Trường phản hồi:
 
@@ -108,10 +108,10 @@ Trường phản hồi:
 | ------------------ | ------ | ----------- |
 | `list[].openTime`  | int64  | Thời gian mở cửa   |
 | `list[].open`      | string | Giá mở cửa  |
-| `list[].high`      | string | Giá cao  |
-| `list[].low`       | string | Giá thấp   |
+| `list[].high`      | string | Giá cao nhất  |
+| `list[].low`       | string | Giá thấp nhất   |
 | `list[].close`     | string | Giá đóng cửa |
-| `list[].volume`    | string | Thể tích      |
+| `list[].volume`    | string | Khối lượng giao dịch      |
 | `list[].closeTime` | int64  | Thời gian đóng cửa  |
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>

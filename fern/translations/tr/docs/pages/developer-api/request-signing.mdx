@@ -1,6 +1,6 @@
 ---
 title: "İstek İmzaları"
-description: "6MM API istekleri gerekli yük, zaman damgası, API anahtarı, imza başlıkları ve doğrulama kuralları kullanarak HMACile -SHA256 ile imzalayın."
+description: "6MM API isteklerini HMAC-SHA256 ile imzalayın. X-API-KEY değerini istek başlığında, timestamp ve signature değerlerini URL sorgu parametrelerinde gönderin."
 slug: developer-api/request-signing
 canonical-url: https://docs.6mm.com/tr/developer-api/request-signing
 ---
@@ -9,11 +9,11 @@ canonical-url: https://docs.6mm.com/tr/developer-api/request-signing
 
 ## İstek Formatı
 
-| Konum | Saha       | Gerekli            | Tanım                                   |
+| Konum | Alan       | Gerekli            | Tanım                                   |
 | -------- | ----------- | ------------------- | --------------------------------------------- |
 | Başlık   | `X-API-KEY` | Evet                 | `apiKey` API Key oluşturulduğunda geri dönerdi |
 | Sorgu    | `timestamp` | Evet                 | Unix milisaniye zaman damgası                    |
-| Sorgu    | `signature` | Evet                 | HMAC-SHA256 imzası, küçük altıgen dizim   |
+| Sorgu    | `signature` | Evet                 | Küçük harfli onaltılık karakter dizisi biçiminde HMAC-SHA256 imzası   |
 | Gövde     | JSON        | Uç noktaya bağlı | POST / PUT / DELETE talep gövdesi              |
 
 <span id="signature-payload" data-sixmm-canonical-anchor="signature-payload" aria-hidden="true"></span>
@@ -29,10 +29,10 @@ Ana kurallar:
 
 * `timestamp` Unix milisaniyelik zaman damgası olmalı. Sunucu tolerans penceresi ±10 saniyedir.
 * `signature` URL sorgu dizisine yerleştirilir, ancak imza yüküne dahil edilmez.
-* Sunucu, orijinal sorgu dizisini kaldırdıktan sonra doğrular `signature`; sorgu parametrelerini yeniden sıralamaz.
+* Sunucu, `signature` parametresini kaldırdıktan sonra özgün sorgu dizesini doğrular. Sorgu parametrelerinin sırasını değiştirmez.
 * İmza için kullanılan sorgu parametre sırası, gerçek istekle eşleşmelidir URL.
-* Bir talep gövdesi varsa, imzalamak için kullanılan JSON dizisi tam olarak iletilen gövdeyle eşleşmelidir.
-* Sırayla ilgili yollar imza tekrar kontrolleri yapar. Aynı imzayı kısa sürede tekrar kullanmak `Signature replay detected`getirir.
+* Bir talep gövdesi varsa, imzalamak için kullanılan JSON karakter dizisi tam olarak iletilen gövdeyle eşleşmelidir.
+* Emirlerle ilgili yollarda imzanın yeniden kullanılıp kullanılmadığı kontrol edilir. Aynı imza kısa süre içinde yeniden kullanılırsa `Signature replay detected` döndürülür.
 
 <span id="server-time" data-sixmm-canonical-anchor="server-time" aria-hidden="true"></span>
 
@@ -163,5 +163,5 @@ print(signed_request("GET", "/v1/private/order/current", {"symbol": "BTCUSDT"}))
 
 - [Doğrulama](/tr/developer-api/authentication)
 - [API Key Yönetimi](/tr/developer-api/api-key-management)
-- [Sırlar ve İmza Alma](/tr/sdk/security/secrets-signing)
+- [Sırlar ve İmzalama](/tr/sdk/security/secrets-signing)
 - [Hata Kodları ve Sorun Giderme](/tr/developer-api/error-codes-and-troubleshooting)

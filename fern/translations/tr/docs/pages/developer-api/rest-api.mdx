@@ -34,12 +34,12 @@ Aksi belirtilmedikçe, aşağıdaki uç noktalar JWT veya API Key işaretleme ku
 | ------------------------ | ------ | ----------------------------------------- | ------------ | ------------------------------------------- |
 | Kullanıcı bilgileri                | GET    | `/v1/private/user/info`                   | Oku         | Güncel kullanıcı profilini sorgulama                  |
 | Kullanıcı varlıkları              | GET    | `/v1/private/user/asset`                  | Oku         | Cüzdan bakiyesi ve marj kullanımı sorgusu       |
-| Yarat listenKey         | POST   | `/v1/private/user/listen-key`             | Oku         | Özel WebSocket kimlik doğrulama anahtarı oluşturun |
-| Yenileme listenKey          | PUT    | `/v1/private/user/listen-key`             | Oku         | Geçerlilik uzatma listenKey                   |
-| Yakın listenKey          | DELETE | `/v1/private/user/listen-key`             | Oku         | Yakın listenKey                             |
-| Hesap değişiklik kayıtları      | GET    | `/v1/private/user/account-change-log`     | Oku         | Fon hareketi kayıtlarını sorgulayın                 |
+| listenKey oluşturma         | POST   | `/v1/private/user/listen-key`             | Oku         | Özel WebSocket kimlik doğrulama anahtarı oluşturun |
+| listenKey yenileme          | PUT    | `/v1/private/user/listen-key`             | Oku         | listenKey geçerlilik süresini uzatır                   |
+| listenKey kapatma          | DELETE | `/v1/private/user/listen-key`             | Oku         | listenKey kapatma                             |
+| Hesap hareketleri      | GET    | `/v1/private/user/account-change-log`     | Oku         | Fon hareketi kayıtlarını sorgulayın                 |
 | 30 günlük hacim istatistikleri | GET    | `/v1/private/user/volume-stats`           | Oku         | Son 30 günlük işlem hacmi ve ücretleri sorgulayın |
-| Denge geçmişi          | GET    | `/v1/private/user/balance-history`        | Oku         | Sorgu bakaresi geçmişi                       |
+| Bakiye geçmişi          | GET    | `/v1/private/user/balance-history`        | Oku         | Bakiye geçmişini sorgulayın                       |
 | Ticaret genel görünümü           | GET    | `/v1/private/user/trade-overview`         | Oku         | PnL, hacim ve varlık trendini sorgulayın          |
 | Varlık genel özeti   | GET    | `/v1/private/user/asset/overview/summary` | Oku         | Varlık özeti metriklerini sorgulayın                 |
 | Varlık genel görünümü trendi     | GET    | `/v1/private/user/asset/overview/trend`   | Oku         | Varlık trendini sorgulama                           |
@@ -61,45 +61,47 @@ API Key yönetim uç noktaları yalnızca JWTkabul eder.
 | Sil API Key      | POST   | `/v1/private/user/api-key/delete`     | Belirli bir API Key sil                          |
 | Tüm API Anahtarlarını Sil | POST   | `/v1/private/user/api-key/delete-all` | Mevcut kullanıcının tüm API anahtarlarını sil             |
 
+<span id="sıra-uç-noktaları" data-sixmm-anchor-target="order-endpoints" aria-hidden="true"></span>
+
 <span id="order-endpoints" data-sixmm-canonical-anchor="order-endpoints" aria-hidden="true"></span>
 
-## Sıra Uç Noktaları
+## Emir Uç Noktaları
 
-Sipariş uç noktaları için ticaret izni gereklidir.
+Emir uç noktaları işlem izni gerektirir.
 
 | Uç nokta                    | Yöntem | Yol                                  | Tanım                                                       |
 | --------------------------- | ------ | ------------------------------------- | ----------------------------------------------------------------- |
-| Tek sıra sorgu          | GET    | `/v1/private/order`                   | Tam soru `symbol + orderId/clientOrderId`                   |
-| Yer siparişi                 | POST   | `/v1/private/order/place`             | Limit veya piyasa emri                                             |
-| Yerleştirme koşulu sırası       | POST   | `/v1/private/order/place-condition`   | Stop loss, take profit, trailing stop ve diğer koşul emirleri |
-| Yerleştirme stratejisi sırası        | POST   | `/v1/private/order/place-strategy`    | OTO / OCO / OTOCO strateji sırası                                  |
-| Parti siparişleri          | POST   | `/v1/private/order/batch-place`       | Birden fazla normal sipariş gönderin                                     |
-| İptal emri                | POST   | `/v1/private/order/cancel`            | Belirli bir normal emri iptal et                                   |
-| Değişiklik emri                 | POST   | `/v1/private/order/move`              | Normal bekleyen emir fiyatını ve miktarını değiştirin                    |
-| Parti emirlerini değiştir          | POST   | `/v1/private/order/batch-move`        | Aynı sembol için normal bekleyen emirleri toplu olarak değiştir            |
-| Parti iptal emirleri         | POST   | `/v1/private/order/batch-cancel`      | Parti siparişleri iptal et                                        |
-| Hepsini iptal et                  | POST   | `/v1/private/order/batch-cancel-all`  | Parti iptal emirleri türüne göre                                       |
-| Koşulları iptal etme emri      | POST   | `/v1/private/order/cancel-condition`  | Belirli bir koşul sırasını iptal et                                |
-| Mevcut normal siparişler       | GET    | `/v1/private/order/current`           | Mevcut normal bekleyen emirleri sorgula                               |
-| Mevcut durum siparişleri    | GET    | `/v1/private/order/current-condition` | Mevcut tetiklenmemiş koşul emirlerini sorgulama                        |
-| Tarihsel normal sıralar    | GET    | `/v1/private/order/history`           | Tarihsel normal sıralar sayfa şeklinde                                 |
-| Tarihsel durum düzenleri | GET    | `/v1/private/order/history-condition` | Paginat tarihsel durum sıraları                              |
-| Takas kayıtları               | GET    | `/v1/private/order/trades`            | Paginate ticaret kayıtları                                            |
-| Strateji siparişi detayı       | GET    | `/v1/private/order/strategy`          | Sorgu stratejisi sırası ve alt siparişler                               |
+| Tek emir sorgulama | GET    | `/v1/private/order`                   | `symbol + orderId/clientOrderId` ile tam eşleşme sorgusu |
+| Emir gönderme | POST   | `/v1/private/order/place`             | Limit veya piyasa emri                                             |
+| Koşullu emir gönderme | POST   | `/v1/private/order/place-condition`   | Zarar durdurma, kâr alma, takip eden durdurma ve diğer koşullu emirler |
+| Strateji emri gönderme | POST   | `/v1/private/order/place-strategy`    | OTO / OCO / OTOCO strateji emri |
+| Toplu emir gönderme | POST   | `/v1/private/order/batch-place`       | Birden fazla normal emir gönderme |
+| Emir iptali | POST   | `/v1/private/order/cancel`            | Belirli bir normal emri iptal et                                   |
+| Emir değiştirme | POST   | `/v1/private/order/move`              | Normal bekleyen emir fiyatını ve miktarını değiştirin                    |
+| Toplu emir değiştirme | POST   | `/v1/private/order/batch-move`        | Aynı sembol için normal bekleyen emirleri toplu olarak değiştir            |
+| Toplu emir iptali | POST   | `/v1/private/order/batch-cancel`      | Normal emirleri toplu olarak iptal et |
+| Tüm emirleri iptal et | POST   | `/v1/private/order/batch-cancel-all`  | Emirleri türüne göre toplu olarak iptal et |
+| Koşullu emir iptali | POST   | `/v1/private/order/cancel-condition`  | Belirtilen koşullu emri iptal et |
+| Mevcut normal emirler | GET    | `/v1/private/order/current`           | Mevcut normal bekleyen emirleri sorgula                               |
+| Mevcut koşullu emirler | GET    | `/v1/private/order/current-condition` | Henüz tetiklenmemiş mevcut koşullu emirleri sorgula |
+| Normal emir geçmişi | GET    | `/v1/private/order/history`           | Normal emir geçmişini sayfa sayfa sorgula |
+| Koşullu emir geçmişi | GET    | `/v1/private/order/history-condition` | Koşullu emir geçmişini sayfa sayfa sorgula |
+| İşlem kayıtları | GET    | `/v1/private/order/trades`            | İşlem kayıtlarını sayfa sayfa sorgula |
+| Strateji emri ayrıntıları | GET    | `/v1/private/order/strategy`          | Strateji emrini ve alt emirlerini sorgula |
 
 <span id="position-endpoints" data-sixmm-canonical-anchor="position-endpoints" aria-hidden="true"></span>
 
 ## Pozisyon Uç Noktaları
 
-Pozisyon uç noktaları için ticaret izni gereklidir.
+Pozisyon uç noktaları işlem izni gerektirir.
 
 | Uç nokta          | Yöntem | Yol                               | Tanım                                  |
 | ----------------- | ------ | ---------------------------------- | -------------------------------------------- |
-| Kenar modu ayarlanır   | POST   | `/v1/private/position/margin-mode` | Anahtar izole / çapraz kenar               |
-| Sabit kaldıraç      | POST   | `/v1/private/position/leverage`    | Sembol kaldıraçını belirleyin                          |
-| Pozisyon ayarları | GET    | `/v1/private/position/settings`    | Bir sembol için sorgu kaldıraç ve marj modu  |
+| Marjin modunu ayarlama | POST   | `/v1/private/position/margin-mode` | İzole marjin ile çapraz marjin arasında geçiş yapma |
+| Kaldıraç ayarlama | POST   | `/v1/private/position/leverage`    | Bir sembol için kaldıraç ayarlama |
+| Pozisyon ayarları | GET    | `/v1/private/position/settings`    | Bir sembolün kaldıraç ve marjin modunu sorgulama |
 | Mevcut pozisyonlar | GET    | `/v1/private/position/positions`   | Mevcut pozisyonları sorgulayın                      |
-| Pozisyon geçmişi  | GET    | `/v1/private/position/history`     | Tarihi konumları ve yakın kayıtları sorgulayın |
+| Pozisyon geçmişi  | GET    | `/v1/private/position/history`     | Geçmiş pozisyonları ve pozisyon kapatma kayıtlarını sorgulama |
 
 <span id="endpoint-groups" data-sixmm-canonical-anchor="endpoint-groups" aria-hidden="true"></span>
 
@@ -107,6 +109,6 @@ Pozisyon uç noktaları için ticaret izni gereklidir.
 
 - [Açık Uç Noktaları](/tr/developer-api/rest-api/public-endpoints)
 - [Kullanıcı & Hesap](/tr/developer-api/rest-api/user-and-account)
-- [Siparişler](/tr/developer-api/rest-api/order)
+- [Emirler](/tr/developer-api/rest-api/order)
 - [Pozisyonlar](/tr/developer-api/rest-api/position)
 - [Piyasa Verileri](/tr/developer-api/rest-api/market-data)

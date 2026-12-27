@@ -1,6 +1,6 @@
 ---
 title: "Χρήστης και Λογαριασμός"
-description: "Χρησιμοποιήστε 6MM τελικά σημεία χρήστη και λογαριασμού για να ανακτήσετε προφίλ, υπόλοιπα, κατάσταση λογαριασμού, δικαιώματα και πληροφορίες λογαριασμού που συνδέονται με συνεργάτες."
+description: "Δείτε τα τελικά σημεία REST της 6MM για προφίλ, υπόλοιπα, κινήσεις λογαριασμού, όγκο συναλλαγών, PnL και διαχείριση του listenKey και των αγαπημένων ζευγών."
 slug: developer-api/rest-api/user-and-account
 canonical-url: https://docs.6mm.com/el/developer-api/rest-api/user-and-account
 ---
@@ -26,9 +26,11 @@ GET /v1/private/user/info
 | `userInfo.lastLoginAt` | int64  | Τελευταίος χρόνος σύνδεσης  |
 | `userInfo.lastLoginIp` | string | Τελευταία IP σύνδεσης    |
 
+<span id="στοιχεία-χρήστη" data-sixmm-anchor-target="user-assets" aria-hidden="true"></span>
+
 <span id="user-assets" data-sixmm-canonical-anchor="user-assets" aria-hidden="true"></span>
 
-## Στοιχεία χρήστη
+## Περιουσιακά στοιχεία χρήστη
 
 ```http
 GET /v1/private/user/asset
@@ -60,6 +62,11 @@ POST /v1/private/user/listen-key
 
 ```http
 PUT /v1/private/user/listen-key
+Content-Type: application/json
+```
+
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
 Επεκτείνει listenKey ισχύ.
@@ -70,13 +77,20 @@ PUT /v1/private/user/listen-key
 
 ```http
 DELETE /v1/private/user/listen-key
+Content-Type: application/json
+```
+
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
 Κλείνει την καθορισμένη listenKey.
 
+<span id="αρχεία-καταγραφής-αλλαγών-λογαριασμού" data-sixmm-anchor-target="account-change-logs" aria-hidden="true"></span>
+
 <span id="account-change-logs" data-sixmm-canonical-anchor="account-change-logs" aria-hidden="true"></span>
 
-## Αρχεία καταγραφής αλλαγών λογαριασμού
+## Ιστορικό κινήσεων λογαριασμού
 
 ```http
 GET /v1/private/user/account-change-log?assetType=USDT&page=1&pageSize=20
@@ -104,7 +118,7 @@ GET /v1/private/user/account-change-log?assetType=USDT&page=1&pageSize=20
 | `list[].frozenBalanceBefore` | string | Παγωμένο υπόλοιπο πριν από την αλλαγή |
 | `list[].frozenBalanceAfter`  | string | Παγωμένο υπόλοιπο μετά την αλλαγή  |
 | `list[].changeType`          | string | Τύπος αλλαγής                  |
-| `list[].referenceId`         | string | Αναγνωριστικό σχετικής επιχείρησης          |
+| `list[].referenceId`         | string | Αναγνωριστικό της σχετικής επιχειρησιακής πράξης          |
 | `list[].createdAt`           | int64  | Χρόνος δημιουργίας                |
 | `total`                      | int64  | Συνολικός αριθμός                  |
 
@@ -136,7 +150,7 @@ GET /v1/private/user/balance-history?period=1D&limit=30
 | Παράμετρος | Τύπος   | Απαιτείται | Περιγραφή                            |
 | --------- | ------ | -------- | -------------------------------------- |
 | `period`  | string | Ναι      | `1D` / `1W` / `1M`                     |
-| `limit`   | Διεθνές    | Όχι       | Αριθμός στοιχείων που επιστράφηκαν, προεπιλεγμένη `30` |
+| `limit`   | int    | Όχι       | Αριθμός στοιχείων που επιστράφηκαν, προεπιλεγμένη `30` |
 
 Πεδία απόκρισης:
 
@@ -146,9 +160,11 @@ GET /v1/private/user/balance-history?period=1D&limit=30
 | `items[].balance` | string | Υπόλοιπο πορτοφολιού              |
 | `items[].pnl`     | string | Πραγματοποιηθέν PnL για την περίοδο |
 
+<span id="επισκόπηση-εμπορίου" data-sixmm-anchor-target="trade-overview" aria-hidden="true"></span>
+
 <span id="trade-overview" data-sixmm-canonical-anchor="trade-overview" aria-hidden="true"></span>
 
-## Επισκόπηση Εμπορίου
+## Επισκόπηση συναλλαγών
 
 ```http
 GET /v1/private/user/trade-overview?type=1M
@@ -168,10 +184,10 @@ GET /v1/private/user/trade-overview?type=1M
 | `todayVolume`        | string | Ο σημερινός όγκος συναλλαγών συμβολαίων                                      |
 | `totalVolume`        | string | Σωρευτικός όγκος συναλλαγών συμβολαίων                                   |
 | `totalPnl`           | string | Σωρευτικό πραγματοποιηθέν PnL                                              |
-| `maxDrawdown30d`     | string | Μέγιστο ποσό ανάληψης τις τελευταίες 30 ημέρες                        |
-| `maxDrawdown30dRate` | string | Μέγιστο ποσοστό ανάληψης τις τελευταίες 30 ημέρες, δεκαδικό από `0` έως `1` |
-| `transferIn`         | string | Σωρευτικά μεταφερόμενα κεφάλαια                                      |
-| `transferOut`        | string | Σωρευτικά μεταφερόμενα κεφάλαια                                     |
+| `maxDrawdown30d`     | string | Ποσό μέγιστης υποχώρησης κατά τις τελευταίες 30 ημέρες                        |
+| `maxDrawdown30dRate` | string | Ποσοστό μέγιστης υποχώρησης κατά τις τελευταίες 30 ημέρες, ως δεκαδικός αριθμός από `0` έως `1` |
+| `transferIn`         | string | Συνολικό ποσό εισερχόμενων μεταφορών                                      |
+| `transferOut`        | string | Συνολικό ποσό εξερχόμενων μεταφορών                                     |
 | `items[]`            | array  | Δεδομένα τάσεων περιουσιακών στοιχείων                                                     |
 
 <span id="asset-overview-summary" data-sixmm-canonical-anchor="asset-overview-summary" aria-hidden="true"></span>
@@ -203,7 +219,7 @@ GET /v1/private/user/asset/overview/trend?type=1M
 | Πεδίο                  | Τύπος   | Περιγραφή                     |
 | ---------------------- | ------ | ------------------------------- |
 | `items[].snapshotTime` | int64  | Χρόνος στιγμιότυπου                   |
-| `items[].balance`      | string | Ισοζύγιο τρεχουσών συναλλαγών         |
+| `items[].balance`      | string | Τρέχον υπόλοιπο λογαριασμού         |
 | `items[].pnl`          | string | PnL για την τρέχουσα περίοδο      |
 | `items[].pnlRate`      | string | Ποσοστό PnL για την τρέχουσα περίοδο |
 | `items[].totalPnl`     | string | Αθροιστικό PnL                  |
@@ -241,7 +257,7 @@ GET /v1/private/user/favorite-symbols
 
 | Πεδίο     | Τύπος      | Περιγραφή          |
 | --------- | --------- | -------------------- |
-| `symbols` | συμβολοσειρά\[] | Λίστα αγαπημένων συμβόλων |
+| `symbols` | string\[] | Λίστα αγαπημένων συμβόλων |
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 

@@ -149,13 +149,13 @@ TransferAllOutResponse resp = client.transferAllOut(
 `amount` en la respuesta es el monto real transferido.
 
 
+<span id="orden-inverso" data-sixmm-anchor-target="reverse-order" aria-hidden="true"></span>
+
 <span id="reverse-order" data-sixmm-canonical-anchor="reverse-order" aria-hidden="true"></span>
 
-## Orden inverso
+## Orden de reversión
 
-La inversión se utiliza para compensar una orden de transferencia exitosa cuando el backend
-apoya el flujo inverso. Los casos típicos incluyen excepciones de pedidos locales de socios
-o reversión manual de la conciliación.
+Si el servidor admite la reversión de transferencias, puede revertir una transferencia que se haya completado correctamente. Por ejemplo, puede ser necesario hacerlo si ocurre un error al procesar la orden en el sistema del socio o si la conciliación manual requiere deshacer la transferencia.
 
 ```java
 import com.sixmm.agent.model.ReverseOrderRequest;
@@ -174,15 +174,14 @@ Campos:
 | Campo | Tipo | Requerido | Descripción |
 | --- | --- | --- | --- |
 | `origOrderNo` | string | Sí | Número de orden de transferencia original |
-| `reverseOrderNo` | string | Sí | Número de orden inverso único a nivel mundial |
-| `reverseReason` | string | Sí | Razón inversa |
+| `reverseOrderNo` | string | Sí | Número de la orden de reversión, único a nivel global |
+| `reverseReason` | string | Sí | Motivo de la reversión |
 
 Notas:
 
-- La marcha atrás no es una operación de cancelación normal.
-- Las órdenes inversas también deben ser idempotentes por número de orden.
-- Después de revertir una orden original, webhook puede empujar la orden original
-`REVERSED` estado final.
+- La reversión de una transferencia no es una cancelación ordinaria.
+- Las órdenes de reversión también deben procesarse de forma idempotente por número de orden.
+- Tras la reversión, el Webhook puede notificar que la orden original ha pasado al estado final `REVERSED`.
 
 
 <span id="query-order" data-sixmm-canonical-anchor="query-order" aria-hidden="true"></span>

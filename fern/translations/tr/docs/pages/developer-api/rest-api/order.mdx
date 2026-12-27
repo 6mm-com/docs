@@ -1,17 +1,19 @@
 ---
-title: "Düzen"
-description: "İzinleri, tanımlayıcıları ve yaşam döngüsü durumlarını işlerken sürekli siparişleri oluşturmak, sorgulamak, iptal etmek ve yönetmek için 6MM sıra uç noktalarını kullanın."
+title: "Emir"
+description: "6MM emir uç noktalarıyla sürekli vadeli işlem emirlerini oluşturun, sorgulayın, iptal edin ve yönetin. İzinleri, emir kimliklerini ve emirlerin yaşam döngüsü durumlarını inceleyin."
 slug: developer-api/rest-api/order
 canonical-url: https://docs.6mm.com/tr/developer-api/rest-api/order
 ---
 
 > **Not**
 >
-> Sipariş uç noktaları işlem izni gerektirir.
+> Emir uç noktaları işlem izni gerektirir.
+
+<span id="yer-siparişi" data-sixmm-anchor-target="place-order" aria-hidden="true"></span>
 
 <span id="place-order" data-sixmm-canonical-anchor="place-order" aria-hidden="true"></span>
 
-## Yer Siparişi
+## Emir gönderme
 
 ```http
 POST /v1/private/order/place
@@ -27,10 +29,10 @@ Content-Type: application/json
 | `side`          | string | Evet                    | `BUY` / `SELL`                                                                                                                |
 | `positionSide`  | string | Hayır                     | `BOTH` / `LONG` / `SHORT`, varsayılan `BOTH`                                                                                     |
 | `price`         | string | Koşullu olarak gereklidir | Limit emirleri için gerekli                                                                                                     |
-| `quantity`      | string | Koşullu olarak gereklidir | Miktar. Atlandığında `closePosition=true`                                                                            |
+| `quantity`      | string | Koşullu olarak gereklidir | Emir miktarı. `closePosition=true` olduğunda atlanabilir. |
 | `timeInForce`   | string | Hayır                     | `GTC` / `IOC` / `FOK`, varsayılan `GTC`                                                                                          |
 | `reduceOnly`    | bool   | Hayır                     | Sadece azalt, varsayılan `false`                                                                                                  |
-| `makerOnly`     | bool   | Hayır                     | Sadece üretici için, varsayılan `false`                                                                                                   |
+| `makerOnly`     | bool   | Hayır                     | Yalnızca Maker olarak gerçekleştir, varsayılan değer `false` |
 | `closePosition` | bool   | Hayır                     | Tüm pozisyonu kapat, varsayılan `false`                                                                                    |
 | `clientOrderId` | string | Hayır                     | İstemci tarafından tanımlanan sipariş kimliği                                                                                                       |
 | `placeType`     | string | Hayır                     | Sipariş yerleştirme tipi işaretleyici                                                                                                   |
@@ -55,14 +57,16 @@ Content-Type: application/json
 
 | Saha           | Tip   | Tanım             |
 | --------------- | ------ | ----------------------- |
-| `orderId`       | string | Sunucu sipariş kimliği         |
+| `orderId`       | string | Sunucu emir kimliği         |
 | `clientOrderId` | string | İstemci tarafından tanımlanan sipariş kimliği |
-| `status`        | string | Sipariş durumu            |
+| `status`        | string | Emir durumu            |
 | `timestamp`     | int64  | Zaman damgası               |
+
+<span id="toplu-siparişler" data-sixmm-anchor-target="batch-place-orders" aria-hidden="true"></span>
 
 <span id="batch-place-orders" data-sixmm-canonical-anchor="batch-place-orders" aria-hidden="true"></span>
 
-## Toplu Siparişler
+## Toplu emir gönderme
 
 ```http
 POST /v1/private/order/batch-place
@@ -90,13 +94,15 @@ Content-Type: application/json
 
 | Saha          | Tip  | Tanım                 |
 | -------------- | ----- | --------------------------- |
-| `successCount` | int32 | Başarılı sipariş sayısı |
+| `successCount` | int32 | Başarılı emir sayısı |
 | `failedCount`  | int32 | Başarısız emir sayısı     |
-| `results[]`    | array | Her sipariş için sonuç       |
+| `results[]`    | array | Her emir için sonuç       |
+
+<span id="yer-koşulu-sırası" data-sixmm-anchor-target="place-condition-order" aria-hidden="true"></span>
 
 <span id="place-condition-order" data-sixmm-canonical-anchor="place-condition-order" aria-hidden="true"></span>
 
-## Yer Koşulu Sırası
+## Koşullu emir gönderme
 
 ```http
 POST /v1/private/order/place-condition
@@ -112,28 +118,30 @@ Content-Type: application/json
 | `side`          | string | Evet                    | `BUY` / `SELL`                                                                              |
 | `positionSide`  | string | Hayır                     | `BOTH` / `LONG` / `SHORT`                                                                   |
 | `price`         | string | Koşullu olarak gereklidir | `STOP_LIMIT` / `TAKE_PROFIT_LIMIT` için zorunlu                                             |
-| `quantity`      | string | Koşullu olarak gereklidir | Miktar. Atlandığında `closePosition=true`                                          |
+| `quantity`      | string | Koşullu olarak gereklidir | Emir miktarı. `closePosition=true` olduğunda atlanabilir. |
 | `timeInForce`   | string | Hayır                     | `GTC` / `IOC` / `FOK` / `GTE_GTC`                                                           |
 | `reduceOnly`    | bool   | Hayır                     | Sadece azalt                                                                                 |
 | `clientOrderId` | string | Hayır                     | İstemci tarafından tanımlanan sipariş kimliği                                                                     |
 | `stopPrice`     | string | Koşullu olarak gereklidir | Tetikleyici fiyat                                                                               |
 | `workingType`   | string | Hayır                     | `MARK_PRICE` / `CONTRACT_PRICE`, varsayılan `CONTRACT_PRICE`                                   |
-| `priceProtect`  | bool   | Hayır                     | Fiyat korumasının mümkün olup olmadığı                                                         |
-| `activatePrice` | string | Koşullu olarak gereklidir | Takip eden emir aktivasyon fiyatı                                                             |
-| `callbackRate`  | string | Koşullu olarak gereklidir | Takip eden sipariş geri çağrı oranı                                                                |
+| `priceProtect`  | bool   | Hayır                     | Fiyat korumasının etkin olup olmadığı |
+| `activatePrice` | string | Koşullu olarak gereklidir | Takip eden durdurma (trailing stop) emrinin etkinleşme fiyatı |
+| `callbackRate`  | string | Koşullu olarak gereklidir | Takip eden durdurma (trailing stop) emrinin geri çekilme oranı |
 | `closePosition` | bool   | Hayır                     | Tüm pozisyonu kapat                                                                   |
 
 **Yanıt alanları:**
 
 | Saha             | Tip   | Tanım            |
 | ----------------- | ------ | ---------------------- |
-| `conditionId`     | string | Durum Sırası Kimliği     |
-| `conditionStatus` | string | Durum sırası durumu |
+| `conditionId`     | string | Koşullu emir kimliği     |
+| `conditionStatus` | string | Koşullu emir durumu |
 | `timestamp`       | int64  | Zaman damgası              |
+
+<span id="yerleştirme-stratejisi-sırası" data-sixmm-anchor-target="place-strategy-order" aria-hidden="true"></span>
 
 <span id="place-strategy-order" data-sixmm-canonical-anchor="place-strategy-order" aria-hidden="true"></span>
 
-## Yerleştirme Stratejisi Sırası
+## Strateji emri gönderme
 
 ```http
 POST /v1/private/order/place-strategy
@@ -145,17 +153,17 @@ Content-Type: application/json
 | Parametre      | Tip   | Gerekli | Tanım             |
 | -------------- | ------ | -------- | ----------------------- |
 | `strategyType` | string | Evet      | `OTOCO` / `OTO` / `OCO` |
-| `subOrderList` | array  | Evet      | Alt sıralar listesi          |
+| `subOrderList` | array  | Evet      | Alt emir listesi          |
 
 `subOrderList[]`'daki alanlar çoğunlukla normal mertebeler ve koşul sıralarıyla aynıdır, ek bağımlılık alanları içerir:
 
 | Parametre        | Tip   | Tanım                                     |
 | ---------------- | ------ | ----------------------------------------------- |
-| `strategySubId`  | int64  | Alt sıra ID'si                                    |
-| `firstDrivenId`  | int64  | İlk sürüş emri kimliği. `0` bağımlılık yok demektir |
-| `firstDrivenOn`  | string | İlk tetikleme durumu                         |
+| `strategySubId`  | int64  | Alt emir kimliği                                    |
+| `firstDrivenId`  | int64  | Alt emrin bağlı olduğu ilk emrin kimliği. `0` bağımlılık olmadığını gösterir |
+| `firstDrivenOn`  | string | İlk tetikleme koşulu                         |
 | `firstTrigger`   | string | İlk tetikleme eylemi                            |
-| `secondDrivenId` | int64  | İkinci sürüş emri kimliği                         |
+| `secondDrivenId` | int64  | Alt emrin bağlı olduğu ikinci emrin kimliği                         |
 | `secondDrivenOn` | string | İkinci tetikleyici koşulu                        |
 | `secondTrigger`  | string | İkinci tetikleme eylemi                           |
 
@@ -167,9 +175,11 @@ Content-Type: application/json
 | `strategyStatus` | string | Strateji durumu |
 | `timestamp`      | int64  | Zaman damgası       |
 
+<span id="tek-sıra-sorgu" data-sixmm-anchor-target="query-single-order" aria-hidden="true"></span>
+
 <span id="query-single-order" data-sixmm-canonical-anchor="query-single-order" aria-hidden="true"></span>
 
-## Tek Sıra Sorgu
+## Tek emir sorgulama
 
 ```http
 GET /v1/private/order?symbol=BTCUSDT&orderId=2022543809547603968
@@ -185,9 +195,11 @@ GET /v1/private/order?symbol=BTCUSDT&orderId=2022543809547603968
 
 En az `orderId` ve `clientOrderId` biri sağlanmalıdır. Her ikisi de sağlanırsa, sunucu her iki koşulda da tam bir eşleşme gerçekleştirir.
 
+<span id="mevcut-normal-siparişler" data-sixmm-anchor-target="current-normal-orders" aria-hidden="true"></span>
+
 <span id="current-normal-orders" data-sixmm-canonical-anchor="current-normal-orders" aria-hidden="true"></span>
 
-## Mevcut Normal Siparişler
+## Mevcut normal emirler
 
 ```http
 GET /v1/private/order/current?symbol=BTCUSDT
@@ -198,7 +210,7 @@ GET /v1/private/order/current?symbol=BTCUSDT
 | Parametre     | Tip   | Gerekli | Tanım        |
 | ------------- | ------ | -------- | ------------------ |
 | `symbol`      | string | Hayır       | Sembol             |
-| `limit`       | int32  | Hayır       | Dönüş sayısı sınırı |
+| `limit`       | int32  | Hayır       | Döndürülecek kayıt sayısı sınırı |
 | `lastOrderId` | int64  | Hayır       | İmleç alanı       |
 
 **Yanıt alanları:**
@@ -206,11 +218,13 @@ GET /v1/private/order/current?symbol=BTCUSDT
 | Saha    | Tip  | Tanım               |
 | -------- | ----- | ------------------------- |
 | `list[]` | array | Mevcut normal sıralar listesi |
-| `total`  | int32 | Kont                     |
+| `total`  | int32 | Kayıt sayısı                     |
+
+<span id="mevcut-durum-emirleri" data-sixmm-anchor-target="current-condition-orders" aria-hidden="true"></span>
 
 <span id="current-condition-orders" data-sixmm-canonical-anchor="current-condition-orders" aria-hidden="true"></span>
 
-## Mevcut Durum Emirleri
+## Mevcut koşullu emirler
 
 ```http
 GET /v1/private/order/current-condition?symbol=BTCUSDT
@@ -222,9 +236,11 @@ GET /v1/private/order/current-condition?symbol=BTCUSDT
 | --------- | ------ | -------- | ----------- |
 | `symbol`  | string | Hayır       | Sembol      |
 
+<span id="tarihsel-normal-emirler" data-sixmm-anchor-target="historical-normal-orders" aria-hidden="true"></span>
+
 <span id="historical-normal-orders" data-sixmm-canonical-anchor="historical-normal-orders" aria-hidden="true"></span>
 
-## Tarihsel Normal Emirler
+## Normal emir geçmişi
 
 ```http
 GET /v1/private/order/history?symbol=BTCUSDT&page=1&pageSize=20
@@ -245,9 +261,11 @@ GET /v1/private/order/history?symbol=BTCUSDT&page=1&pageSize=20
 | `page`          | int64  | Hayır       | Sayfa numarası, varsayılan `1`                 |
 | `pageSize`      | int64  | Hayır       | Sayfa başına öğeler, varsayılan `20`             |
 
+<span id="tarihi-durum-emirleri" data-sixmm-anchor-target="historical-condition-orders" aria-hidden="true"></span>
+
 <span id="historical-condition-orders" data-sixmm-canonical-anchor="historical-condition-orders" aria-hidden="true"></span>
 
-## Tarihi Durum Emirleri
+## Koşullu emir geçmişi
 
 ```http
 GET /v1/private/order/history-condition?symbol=BTCUSDT&page=1&pageSize=20
@@ -265,9 +283,11 @@ GET /v1/private/order/history-condition?symbol=BTCUSDT&page=1&pageSize=20
 | `page`      | int64  | Hayır       | Sayfa numarası, varsayılan `1`       |
 | `pageSize`  | int64  | Hayır       | Sayfa başına öğeler, varsayılan `20`   |
 
+<span id="ticaret-kayıtları" data-sixmm-anchor-target="trade-records" aria-hidden="true"></span>
+
 <span id="trade-records" data-sixmm-canonical-anchor="trade-records" aria-hidden="true"></span>
 
-## Ticaret Kayıtları
+## İşlem kayıtları
 
 ```http
 GET /v1/private/order/trades?symbol=BTCUSDT&page=1&pageSize=20
@@ -303,9 +323,11 @@ GET /v1/private/order/trades?symbol=BTCUSDT&page=1&pageSize=20
 | `list[].createdAt`    | int64  | Takas süresi        |
 | `total`               | int64  | Toplam sayım       |
 
+<span id="i̇ptal-siparişi" data-sixmm-anchor-target="cancel-order" aria-hidden="true"></span>
+
 <span id="cancel-order" data-sixmm-canonical-anchor="cancel-order" aria-hidden="true"></span>
 
-## İptal Siparişi
+## Emir iptali
 
 ```http
 POST /v1/private/order/cancel
@@ -323,9 +345,11 @@ Content-Type: application/json
 
 `clientOrderId` ayrıca bir siparişi iptal etmek için de kullanılabilir.
 
+<span id="değişiklik-emri" data-sixmm-anchor-target="amend-order" aria-hidden="true"></span>
+
 <span id="amend-order" data-sixmm-canonical-anchor="amend-order" aria-hidden="true"></span>
 
-## Değişiklik Emri
+## Emir değiştirme
 
 ```http
 POST /v1/private/order/move
@@ -345,9 +369,11 @@ Content-Type: application/json
 
 `quantity` , değişiklikten sonraki nihai toplam sipariş miktarıdır, kalan miktar değil.
 
+<span id="parti-değişikliği-emirleri" data-sixmm-anchor-target="batch-amend-orders" aria-hidden="true"></span>
+
 <span id="batch-amend-orders" data-sixmm-canonical-anchor="batch-amend-orders" aria-hidden="true"></span>
 
-## Parti Değişikliği Emirleri
+## Toplu emir değiştirme
 
 ```http
 POST /v1/private/order/batch-move
@@ -369,9 +395,11 @@ Content-Type: application/json
 }
 ```
 
+<span id="parti-i̇ptal-emirleri" data-sixmm-anchor-target="batch-cancel-orders" aria-hidden="true"></span>
+
 <span id="batch-cancel-orders" data-sixmm-canonical-anchor="batch-cancel-orders" aria-hidden="true"></span>
 
-## Parti İptal Emirleri
+## Toplu emir iptali
 
 ```http
 POST /v1/private/order/batch-cancel
@@ -391,9 +419,11 @@ Content-Type: application/json
 }
 ```
 
+<span id="her-şeyi-i̇ptal-et" data-sixmm-anchor-target="cancel-all" aria-hidden="true"></span>
+
 <span id="cancel-all" data-sixmm-canonical-anchor="cancel-all" aria-hidden="true"></span>
 
-## Her Şeyi İptal Et
+## Tüm emirleri iptal et
 
 ```http
 POST /v1/private/order/batch-cancel-all
@@ -409,9 +439,11 @@ Content-Type: application/json
 
 Normal siparişler için iptal etme asenkron olarak kabul edilir. Nihai durum WebSocket `ORDER_TRADE_UPDATE` veya sorgu uç noktalarına göre belirlenmelidir.
 
+<span id="şart-i̇ptal-emiri" data-sixmm-anchor-target="cancel-condition-order" aria-hidden="true"></span>
+
 <span id="cancel-condition-order" data-sixmm-canonical-anchor="cancel-condition-order" aria-hidden="true"></span>
 
-## Şart İptal Emiri
+## Koşullu emir iptali
 
 ```http
 POST /v1/private/order/cancel-condition
@@ -427,9 +459,11 @@ Content-Type: application/json
 }
 ```
 
+<span id="strateji-siparişi-detayı" data-sixmm-anchor-target="strategy-order-detail" aria-hidden="true"></span>
+
 <span id="strategy-order-detail" data-sixmm-canonical-anchor="strategy-order-detail" aria-hidden="true"></span>
 
-## Strateji Siparişi Detayı
+## Strateji emri ayrıntıları
 
 ```http
 GET /v1/private/order/strategy?strategyId=2022543809547603968
@@ -451,6 +485,6 @@ GET /v1/private/order/strategy?strategyId=2022543809547603968
 ## İlgili belgeler
 
 - [Emir Türleri](/tr/trading/order-types)
-- [Common Enums](/tr/developer-api/common-enums)
+- [Ortak enum değerleri](/tr/developer-api/common-enums)
 - [Özel Kullanıcı Kanalı](/tr/developer-api/websocket/private-user-channel)
 - [Entegrasyon Önerileri](/tr/developer-api/integration-recommendations)

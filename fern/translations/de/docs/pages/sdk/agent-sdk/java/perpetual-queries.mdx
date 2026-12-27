@@ -50,16 +50,16 @@ Die Bestellabfrage muss `orderCategory=NORMAL` oder `CONDITIONAL` bestehen. Verw
 
 | Abfrage | Verfügbare Geschäftsfilter |
 | --- | --- |
-| Aktuelle Bestellung | `orderCategory`, `symbol` |
-| historische Ordnung | `orderCategory`, `symbol`, `startTime`, `endTime`, `orderId`, `conditionId`, `clientOrderId`, `side`, `status` |
-| einen Deal machen | `symbol`, `startTime`, `endTime`, `orderId` |
+| Aktuelle Orders | `orderCategory`, `symbol` |
+| Orderhistorie | `orderCategory`, `symbol`, `startTime`, `endTime`, `orderId`, `conditionId`, `clientOrderId`, `side`, `status` |
+| Orderausführungen | `symbol`, `startTime`, `endTime`, `orderId` |
 | Aktuelle Position | `symbol` |
 | Historische Positionen | `symbol`, `startTime`, `endTime`, `positionSide` |
-| Vertragsänderungen | `startTime`, `endTime`, `assetType`, `changeType` |
+| Kontobewegungen auf dem Kontraktkonto | `startTime`, `endTime`, `assetType`, `changeType` |
 
 Die Zeit der historischen Abfrage beträgt Unix **Millisekunden** und das Intervall beträgt `[startTime, endTime)`; Die Zeit für die Signaturanforderung beträgt `timestamp` und beträgt unter Unix **Sekunden**. Es wird empfohlen, das Zeitfenster UTC festzulegen und segmentweise abzufragen. Verwenden Sie UTC für den täglichen Abgleich. Status und Typ verwenden die Aufzählung von Plattformverträgen und werden nicht selbst in chinesische Zeichenfolgen übersetzt.
 
-`limit` Der Standardwert ist 500, der Bereich liegt zwischen 1 und 1000; Die Seitengröße garantiert nicht, dass jedes Mal dieselbe Zahl zurückgegeben wird. Die sechs Schnittstellen teilen sich derzeit ein Abfragekontingent von 2 Mal pro Sekunde und 4 Bursts pro Händler, und die maximale Parallelitätsgrenze für jeden Händler innerhalb der Instanz beträgt 2. Die Händlerseite verwendet eine einheitliche Warteschlange, und es wird empfohlen, mit sequenziellem Paging und einem kleineren Verlaufsfenster zu beginnen.
+Der Standardwert für `limit` ist 500, zulässig sind Werte von 1 bis 1000. Die Anzahl der Datensätze kann je nach Seite variieren. Für alle sechs Endpunkte zusammen gilt pro Händler ein Kontingent von 2 Anfragen pro Sekunde mit kurzfristigen Spitzen von bis zu 4 Anfragen. Pro Instanz und Händler sind höchstens 2 gleichzeitige Anfragen zulässig. Verwenden Sie eine gemeinsame Warteschlange je Händler. Rufen Sie historische Daten zunächst für einen kurzen Zeitraum Seite für Seite ab.
 
 <span id="java-query-examples" data-sixmm-canonical-anchor="java-query-examples" aria-hidden="true"></span>
 
@@ -76,7 +76,7 @@ current.limit = 100;
 PerpetualResponse currentPage = client.listCurrentPerpetualOrders(current);
 ```
 
-Fragen Sie die Vertragsänderungen der letzten Stunde ab und verarbeiten Sie den Cursor. Das folgende Beispiel führt keinen automatischen Wiederholungsversuch durch; Wenn bei der eigentlichen Anwendung eine aktuelle Einschränkung oder ein vorübergehender Fehler auftritt, befolgen Sie die verlinkte entsprechende Anleitung, um dieselbe Seite wiederherzustellen.
+Das Beispiel ruft die Buchungen der letzten Stunde auf dem Konto für Perpetual-Kontrakte per Cursor seitenweise ab. Es gibt keine automatischen Wiederholungen. Fordern Sie bei einer Ratenbegrenzung oder einem vorübergehenden Fehler dieselbe Seite wie unten beschrieben erneut an. Die umgebende Methode muss die `InterruptedException` von `Thread.sleep` abfangen oder `throws InterruptedException` deklarieren.
 
 ```java
 PerpetualLedgerRequest ledger = new PerpetualLedgerRequest();
@@ -107,7 +107,7 @@ while (true) {
 
 ### Rückgabestruktur und Sparregeln
 
-Sehen [Gemeinsame Antwort und Paginierung](#common-response-and-pagination) für gemeinsam genutzte Felder. Ressourcenfelder sind in dokumentiert [Bestellungen](/de/sdk/agent-sdk/java/perpetual-orders), [Handelsfüllungen](/de/sdk/agent-sdk/java/perpetual-trades), [Positionen](/de/sdk/agent-sdk/java/perpetual-positions) Und [Vertragsbuch](/de/sdk/agent-sdk/java/perpetual-ledger).
+Sehen [Gemeinsame Antwort und Paginierung](#common-response-and-pagination) für gemeinsam genutzte Felder. Ressourcenfelder sind in dokumentiert [Orders](/de/sdk/agent-sdk/java/perpetual-orders), [Orderausführungen](/de/sdk/agent-sdk/java/perpetual-trades), [Positionen](/de/sdk/agent-sdk/java/perpetual-positions) Und [Kontobewegungen auf dem Kontraktkonto](/de/sdk/agent-sdk/java/perpetual-ledger).
 
 Die sechs Schnittstellen geben einheitlich `PerpetualResponse` zurück:
 
@@ -133,7 +133,7 @@ Der Cursor ist die Paging-Position einer Abfrage, weder ein zuverlässiges inkre
 
 ### Fehler und Wiederherstellung
 
-HTTP Erfolg bedeutet nicht gleich Geschäftserfolg, Sie müssen `code` überprüfen. Java SDK gibt einen Geschäftsfehler als `AgentApiException` aus.
+Prüfen Sie `code` auch bei einer erfolgreichen HTTP-Anfrage. Gibt die API für den Vorgang einen Code ungleich null zurück, löst das Java SDK eine `AgentApiException` aus. Bei einer leeren Liste `platformUserIds` löst das SDK vor dem Senden der Anfrage eine `AgentSdkException` aus. Daher liegt kein Fehlercode des Servers vor.
 
 | Geschäftscode | Typische Bedeutung | Handhabung |
 | --- | --- | --- |
@@ -143,9 +143,9 @@ HTTP Erfolg bedeutet nicht gleich Geschäftserfolg, Sie müssen `code` überprü
 | `6001` | Signaturfehler | Überprüfen Sie Schlüssel-, Array-Serialisierungs- und Signaturfelder |
 | `6009` | Die Zugriffsmethode oder der Zugriffsbereich des Händlers ist nicht zulässig | Überprüfen Sie die Händlerberechtigungen und den Besitz des Spielers |
 | `6904` | Der Dienst ist vorübergehend nicht verfügbar, Parallelität oder Abfrageressourcenschutz | Parallelität reduzieren und Fenster verkleinern; Wenden Sie sich an den Support, wenn der Fehler weiterhin besteht |
-| `6905` | Das gemeinsame Kontingent für sechs Abfragearten ist erschöpft | Machen Sie einen Schritt zurück und versuchen Sie es erneut mit der ursprünglichen fehlgeschlagenen Seite |
+| `6905` | Das gemeinsame Kontingent für sechs Abfragearten ist erschöpft | Warten Sie vor dem erneuten Abruf derselben Seite |
 
-Der `cursor` und alle Filterbedingungen der ursprünglich fehlgeschlagenen Seite bleiben nach Strombegrenzung, Zeitüberschreitung oder vorübergehendem Ausfall erhalten; Jedes Mal, wenn SDK erneut aufgerufen wird, werden neue `timestamp`, `nonce`, `sign` generiert. Sie können nicht direkt zur nächsten Seite springen und Fehler nicht als leere Ergebnisse behandeln. SDK ist nicht für die automatische Wiederholung von Geldtransaktionen verantwortlich.
+Fordern Sie bei einer Ratenbegrenzung, einer Zeitüberschreitung oder einem vorübergehenden Fehler dieselbe Seite mit unverändertem `cursor` und allen ursprünglichen Filtern erneut an. Bei jedem SDK-Aufruf werden neue Werte für `timestamp`, `nonce` und `sign` erzeugt. Wechseln Sie nicht direkt zur nächsten Seite und werten Sie einen Fehler nicht als leeres Ergebnis. Das SDK wiederholt Geldtransaktionen nicht automatisch.
 
 
 <span id="common-response-and-pagination" data-sixmm-canonical-anchor="common-response-and-pagination" aria-hidden="true"></span>
@@ -172,11 +172,11 @@ Die Struktur jedes `data.items[]`:
 
 | Ressourcen abfragen | `entityType` | `entityId` Korrespondenz |
 | --- | --- | --- |
-| Gewöhnliche Ordnung | `ORDER` | `data.orderId` |
-| bedingte Bestellungen | `CONDITION_ORDER` | `data.conditionId` |
-| Details zur Handelsfüllung | `TRADE_FILL` | `data.fillId`, nicht tradeId |
+| Normale Orders | `ORDER` | `data.orderId` |
+| Bedingte Orders | `CONDITION_ORDER` | `data.conditionId` |
+| Orderausführungen | `TRADE_FILL` | `data.fillId`, nicht tradeId |
 | Aktuelle/historische Positionen | `POSITION` | `data.positionId` |
-| Vertragsbuchaufzeichnungen | `ACCOUNT_LEDGER` | Identifizierung einzelner Kontoänderungsdetails, ** sind keine Daten.ledgerId** |
+| Kontobewegungen auf dem Kontraktkonto | `ACCOUNT_LEDGER` | ID eines einzelnen Buchungsdetails. **Verwenden Sie `data.ledgerId` nicht als Ersatz für diese ID.** |
 
 Dasselbe `ledgerId` kann mehrere Details wie Bearbeitungsgebühren, Gewinn und Verlust usw. trennen; Das Drücken von ledgerId zum Entfernen von Duplikaten führt zu Datenverlust. IDs verschiedener Ressourcen können nicht gemischt werden. Informationen zu Paging- und Feldspeicherregeln finden Sie im verlinkten zugehörigen Leitfaden des Access Guide.
 
@@ -208,14 +208,14 @@ Dasselbe `ledgerId` kann mehrere Details wie Bearbeitungsgebühren, Gewinn und V
 
 Die Schreibweise von CANCELED für eine gewöhnliche Bestellung unterscheidet sich von der Schreibweise von CANCELLED für eine bedingte Bestellung. Das Auslösen einer bedingten Bestellung bedeutet nicht, dass die generierte normale Bestellung ausgeführt wurde. Verwenden Sie nicht für alle Ressourcen denselben Satz von Statusübersetzungstabellen wieder.
 
-Bedingte Reihenfolge marginMode gibt CROSS / ISOLATED zurück; Historische gewöhnliche Aufträge und Positionen geben derzeit „1“ / „2“ zurück, wobei es sich jeweils um Kreuz-/isolierte Margen handelt. marginMode ist derzeit nicht für normale Bestellungen verfügbar. Händler können in ihrer eigenen Anzeigeebene nach Ressourcen normalisieren, die Originalwerte müssen jedoch weiterhin gespeichert werden.
+Bei bedingten Orders hat marginMode den Wert CROSS oder ISOLATED. Historische normale Orders sowie aktuelle und historische Positionen liefern "1" (Cross-Margin) oder "2" (isolierte Margin). Bei aktuellen normalen Orders fehlt marginMode. Partner können die Anzeige je nach Ressource vereinheitlichen und müssen die Originalwerte speichern.
 
 
 <span id="fields-declared-in-the-model-but-not-provided-in-this-query" data-sixmm-canonical-anchor="fields-declared-in-the-model-but-not-provided-in-this-query" aria-hidden="true"></span>
 
 ## Felder, die im Modell deklariert, aber in dieser Abfrage nicht bereitgestellt werden
 
-Generic RecordData / Java Das PerpetualData-Modell deklariert auch die folgenden Felder, aber die aktuelle Produktionsleselogik mit sechs Kategorien füllt sie nicht. **Sollten weder als verfügbare Geschäftsdaten aufgeführt werden, noch sollten Feldstandards durch echte Ergebnisse ersetzt werden. **
+Das gemeinsame Modell RecordData und das Java-Modell PerpetualData deklarieren auch die folgenden Felder. Die sechs Abfragen in der Produktionsumgebung befüllen sie derzeit nicht. **Führen Sie diese Felder nicht als verfügbare Geschäftsdaten auf und ersetzen Sie tatsächliche Ergebnisse nicht durch Standardwerte.**
 
 | Feld | Modelltyp | aktuelle Grenze |
 | --- | --- | --- |

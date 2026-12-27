@@ -29,9 +29,9 @@ canonical-url: https://docs.6mm.com/ja/developer-api/integration-recommendations
 
 ## 注文と状態WebSocket
 
-- キャンセル、キャンセル、または修正操作後の最終状態を決定する [私設 WebSocket イベント](/ja/developer-api/websocket/private-user-channel) あるいは、問い合わせ REST 。
+- 注文のキャンセル、一括キャンセル、変更を行った後は、[プライベート WebSocket イベント](/ja/developer-api/websocket/private-user-channel)または REST での照会結果から最終状態を確認します。
 - すべての再接続を新しい WebSocket セッションとして扱い、必要なすべてのサブスクリプションを復元します。
-- 注文書の連続性を `endVersion`と確認します。バージョンギャップが発生した場合はローカルブックを破棄し、新しいスナップショットのために再購読します。
+- `endVersion` を使って注文板の更新が連続していることを確認します。バージョンに欠落がある場合は、ローカルの注文板を破棄し、再購読して新しいスナップショットを取得します。
 - 残高、ポジション、パートナーレコードに適用する前に、プライベート注文および口座イベントを重複解除すること。
 
 <span id="logging-monitoring-and-retries" data-sixmm-canonical-anchor="logging-monitoring-and-retries" aria-hidden="true"></span>
@@ -39,8 +39,8 @@ canonical-url: https://docs.6mm.com/ja/developer-api/integration-recommendations
 ## ログ記録、監視、再試行
 
 - リクエストID、クライアント注文ID、 HTTP ステータス、 API ビジネスコード、レイテンシ、再試行カウントを秘密や完全なトークンを記録せずに記録すること。
-- 安全と記載された再試行のみの操作で、有界指数的バックオフとジッターを用います。
-- 認証失敗、署名エラー、レート制限応答、 WebSocket 再接続ループ、シーケンスギャップ、順序調整の違いに対するアラート。
+- 再試行しても安全であるとドキュメントに明記された操作だけを、ジッターを加えた上限付きの指数バックオフで再試行します。
+- 認証失敗、署名エラー、レート制限の応答、WebSocket の再接続ループ、シーケンスの欠落、注文照合時の不一致に対してアラートを設定します。
 - 認証と署名がタイムスタンプに依存しているため、サーバークロックを同期させる。
 
 <span id="before-production" data-sixmm-canonical-anchor="before-production" aria-hidden="true"></span>

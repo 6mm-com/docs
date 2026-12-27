@@ -7,18 +7,20 @@ canonical-url: https://docs.6mm.com/ja/developer-api/rest-api/position
 
 > **注**
 >
-> ポジションエンドポイントには取引許可が必要です。
+> ポジションエンドポイントには取引権限が必要です。
+
+<span id="セイトレバレッジ" data-sixmm-anchor-target="set-leverage" aria-hidden="true"></span>
 
 <span id="set-leverage" data-sixmm-canonical-anchor="set-leverage" aria-hidden="true"></span>
 
-## セイトレバレッジ
+## レバレッジの設定
 
 ```http
 POST /v1/private/position/leverage
 Content-Type: application/json
 ```
 
-要請本体:
+リクエストボディ:
 
 ```json
 {
@@ -35,16 +37,18 @@ Content-Type: application/json
 | `leverage`  | int32  | レバレッジ    |
 | `timestamp` | int64  | タイムスタンプ   |
 
+<span id="マージンモードを設定してください" data-sixmm-anchor-target="set-margin-mode" aria-hidden="true"></span>
+
 <span id="set-margin-mode" data-sixmm-canonical-anchor="set-margin-mode" aria-hidden="true"></span>
 
-## マージンモードを設定してください
+## マージンモードの設定
 
 ```http
 POST /v1/private/position/margin-mode
 Content-Type: application/json
 ```
 
-要請本体:
+リクエストボディ:
 
 ```json
 {
@@ -53,7 +57,7 @@ Content-Type: application/json
 }
 ```
 
-`marginMode`: `1` 交差、 `2` 孤立。
+`marginMode`：`1` クロスマージン、`2` 分離マージン。
 
 <span id="position-settings" data-sixmm-canonical-anchor="position-settings" aria-hidden="true"></span>
 
@@ -68,7 +72,7 @@ GET /v1/private/position/settings?symbol=BTCUSDT
 | フィールド        | 種類   | 概要             |
 | ------------ | ------ | ----------------------- |
 | `symbol`     | string | シンボル                  |
-| `marginMode` | int32  | `1` 十字架、 `2` 孤立している |
+| `marginMode` | int32  | `1` クロスマージン、`2` 分離マージン |
 | `leverage`   | int32  | レバレッジ                |
 
 <span id="current-positions" data-sixmm-canonical-anchor="current-positions" aria-hidden="true"></span>
@@ -94,20 +98,22 @@ GET /v1/private/position/positions?symbol=BTCUSDT
 | `positions[].positionSide`    | string | ポジション側              |
 | `positions[].leverage`        | int32  | レバレッジ                   |
 | `positions[].quantity`        | string | ポジション量          |
-| `positions[].entryPrice`      | string | 入場価格                |
+| `positions[].entryPrice`      | string | エントリー価格                |
 | `positions[].breakEvenPrice`  | string | 損益分岐点           |
 | `positions[].liqPrice`        | string | 清算価格          |
-| `positions[].marginRatio`     | string | マージン比率               |
+| `positions[].marginRatio`     | string | 証拠金比率                |
 | `positions[].unrealizedPnl`   | string | 未実現PnL             |
 | `positions[].roe`             | string | 自己資本利益率           |
-| `positions[].nextFundingFee`  | string | 次の資金提供料の推定 |
+| `positions[].nextFundingFee`  | string | 次回の推定資金調達手数料 |
 | `positions[].fundingFeeAccum` | string | 累積資金料    |
-| `positions[].tpPrice`         | string | 利益切入価格          |
+| `positions[].tpPrice`         | string | 利益確定価格          |
 | `positions[].slPrice`         | string | ストップロス価格            |
+
+<span id="ポジションの歴史" data-sixmm-anchor-target="position-history" aria-hidden="true"></span>
 
 <span id="position-history" data-sixmm-canonical-anchor="position-history" aria-hidden="true"></span>
 
-## ポジションの歴史
+## ポジション履歴
 
 ```http
 GET /v1/private/position/history?symbol=BTCUSDT&page=1&pageSize=20
@@ -120,7 +126,7 @@ GET /v1/private/position/history?symbol=BTCUSDT&page=1&pageSize=20
 | `symbol`    | string | いいえ       | シンボル                       |
 | `side`      | string | いいえ       | `long` / `short`             |
 | `startTime` | int64  | いいえ       | 開始時間                   |
-| `endTime`   | int64  | いいえ       | 終焉                     |
+| `endTime`   | int64  | いいえ       | 終了時間                     |
 | `page`      | int64  | いいえ       | ページ番号、デフォルトで `1`     |
 | `pageSize`  | int64  | いいえ       | ページごとの項目数、デフォルト `20` |
 
@@ -132,15 +138,15 @@ GET /v1/private/position/history?symbol=BTCUSDT&page=1&pageSize=20
 | `list[].positionSide`    | string | ポジション側             |
 | `list[].leverage`        | int32  | レバレッジ                  |
 | `list[].maxQuantity`     | string | 最大ポジション量 |
-| `list[].entryPrice`      | string | 入場価格               |
-| `list[].closePrice`      | string | 終値               |
+| `list[].entryPrice`      | string | エントリー価格               |
+| `list[].closePrice`      | string | ポジションの決済価格               |
 | `list[].pnl`             | string | 実現されたPnL              |
 | `list[].roe`             | string | 自己資本利益率          |
 | `list[].marginMode`      | string | マージンモード               |
 | `list[].triggerMode`     | int32  | クローズトリガーモード        |
 | `list[].fundingFeeAccum` | string | 累積資金料   |
-| `list[].openedAt`        | int64  | 開放時間                 |
-| `list[].closedAt`        | int64  | 終了時間                |
+| `list[].openedAt`        | int64  | ポジションのオープン時刻                 |
+| `list[].closedAt`        | int64  | ポジションの決済時刻                |
 | `total`                  | int64  | 総数               |
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>

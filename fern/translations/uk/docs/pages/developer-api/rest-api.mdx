@@ -33,15 +33,15 @@ canonical-url: https://docs.6mm.com/uk/developer-api/rest-api
 | Кінцева точка                 | Метод | Шлях                                      | Дозвіл   | Опис                                 |
 | ------------------------ | ------ | ----------------------------------------- | ------------ | ------------------------------------------- |
 | Інформація про користувача                | GET    | `/v1/private/user/info`                   | Читати         | Запит на поточний профіль користувача                  |
-| Користувацькі ресурси              | GET    | `/v1/private/user/asset`                  | Читати         | Запит щодо балансу гаманця та використання маржі       |
+| Активи користувача              | GET    | `/v1/private/user/asset`                  | Читати         | Запит щодо балансу гаманця та використання маржі       |
 | Створіть listenKey         | POST   | `/v1/private/user/listen-key`             | Читати         | Створіть приватний WebSocket ключ автентифікації |
-| Оновити listenKey          | PUT    | `/v1/private/user/listen-key`             | Читати         | Розширення listenKey дійсності                   |
-| Close listenKey          | DELETE | `/v1/private/user/listen-key`             | Читати         | Close listenKey                             |
-| Журнали змін облікових записів      | GET    | `/v1/private/user/account-change-log`     | Читати         | Записи про переміщення фонду запиту                 |
+| Продовжити строк дії listenKey          | PUT    | `/v1/private/user/listen-key`             | Читати         | Продовжити строк дії listenKey                   |
+| Закрити listenKey          | DELETE | `/v1/private/user/listen-key`             | Читати         | Закрити listenKey                             |
+| Історія руху коштів      | GET    | `/v1/private/user/account-change-log`     | Читати         | Записи про переміщення фонду запиту                 |
 | Статистика обсягів за 30 днів | GET    | `/v1/private/user/volume-stats`           | Читати         | Запит щодо останнього обсягу торгівлі за 30 днів та комісій |
-| Історія балансу          | GET    | `/v1/private/user/balance-history`        | Читати         | Історія балансу запитів                       |
+| Історія балансу          | GET    | `/v1/private/user/balance-history`        | Читати         | Отримати історію балансу                       |
 | Огляд торгівлі           | GET    | `/v1/private/user/trade-overview`         | Читати         | Запит PnL, обсяг і тренд активів          |
-| Огляд активів   | GET    | `/v1/private/user/asset/overview/summary` | Читати         | Метрики резюме активів запиту                 |
+| Підсумкові показники активів   | GET    | `/v1/private/user/asset/overview/summary` | Читати         | Метрики резюме активів запиту                 |
 | Тенденція огляду активів     | GET    | `/v1/private/user/asset/overview/trend`   | Читати         | Тренд активів запиту                           |
 | Зберегти улюблені символи    | POST   | `/v1/private/user/favorite-symbols`       | Читати         | Перезаписати улюблені символи                  |
 | Отримайте улюблені символи     | GET    | `/v1/private/user/favorite-symbols`       | Читати         | Запит на улюблені символи                      |
@@ -61,45 +61,47 @@ API Key кінцеві точки управління приймають лиш
 | Видалити API Key      | POST   | `/v1/private/user/api-key/delete`     | Видалити вказану API Key                          |
 | Видалити всі API Keys | POST   | `/v1/private/user/api-key/delete-all` | Видалити всі API ключі поточного користувача             |
 
+<span id="кінцеві-точки-порядку" data-sixmm-anchor-target="order-endpoints" aria-hidden="true"></span>
+
 <span id="order-endpoints" data-sixmm-canonical-anchor="order-endpoints" aria-hidden="true"></span>
 
-## Кінцеві точки порядку
+## Кінцеві точки ордерів
 
-Кінцеві точки замовлення потребують дозволу на торгівлю.
+Кінцеві точки ордерів потребують дозволу на торгівлю.
 
 | Кінцева точка                    | Метод | Шлях                                  | Опис                                                       |
 | --------------------------- | ------ | ------------------------------------- | ----------------------------------------------------------------- |
-| Запит у однопорядковому порядку          | GET    | `/v1/private/order`                   | Точний запит від `symbol + orderId/clientOrderId`                   |
-| Оформити замовлення                 | POST   | `/v1/private/order/place`             | Лімітний або ринковий ордер                                             |
-| Ордер розташування умов       | POST   | `/v1/private/order/place-condition`   | Стоп-лосс, тейк-профит, трейлінг-стоп та інші умовні накази |
-| Поставити стратегічний ордер        | POST   | `/v1/private/order/place-strategy`    | OTO / OCO / OTOCO ордер стратегії                                  |
-| Замовлення на пакетне розміщення          | POST   | `/v1/private/order/batch-place`       | Подайте кілька звичайних замовлень                                     |
-| Скасувати замовлення                | POST   | `/v1/private/order/cancel`            | Скасувати заданий нормальний ордер                                   |
-| Наказ про внесення змін                 | POST   | `/v1/private/order/move`              | Змініть звичайну ціну та кількість очікуваного ордеру                    |
-| Накази про внесення змін у групу          | POST   | `/v1/private/order/batch-move`        | Пакетна модифікація звичайних очікуваних замовлень для того ж символу            |
-| Замовлення на скасування пакетів         | POST   | `/v1/private/order/batch-cancel`      | Пакетне скасування звичайних замовлень                                        |
-| Скасувати все                  | POST   | `/v1/private/order/batch-cancel-all`  | Пакетні замовлення на скасування за типом                                       |
-| Ордер скасування умови      | POST   | `/v1/private/order/cancel-condition`  | Скасувати заданий ордер умов                                |
-| Поточні нормальні порядки       | GET    | `/v1/private/order/current`           | Запит на поточні нормальні очікування наказів                               |
-| Поточні порядки стану    | GET    | `/v1/private/order/current-condition` | Запит на поточні порядки неактивованих умов                        |
-| Історичні нормальні порядки    | GET    | `/v1/private/order/history`           | Пагінуйте історичні нормальні порядки                                 |
-| Історичні порядки стану | GET    | `/v1/private/order/history-condition` | Історичні порядки стану пагінат                              |
-| Торгові рекорди               | GET    | `/v1/private/order/trades`            | Торгові записи пагінате                                            |
-| Деталі порядку стратегії       | GET    | `/v1/private/order/strategy`          | Ордер і підпорядки стратегії запиту                               |
+| Запит одного ордера | GET    | `/v1/private/order`                   | Точний пошук за `symbol + orderId/clientOrderId` |
+| Розмістити ордер | POST   | `/v1/private/order/place`             | Лімітний або ринковий ордер                                             |
+| Розмістити умовний ордер | POST   | `/v1/private/order/place-condition`   | Стоп-лос, тейк-профіт, трейлінг-стоп та інші умовні ордери |
+| Розмістити ордер стратегії | POST   | `/v1/private/order/place-strategy`    | Ордер стратегії OTO / OCO / OTOCO |
+| Пакетне розміщення ордерів | POST   | `/v1/private/order/batch-place`       | Надіслати кілька звичайних ордерів |
+| Скасувати ордер | POST   | `/v1/private/order/cancel`            | Скасувати вказаний звичайний ордер |
+| Змінити ордер | POST   | `/v1/private/order/move`              | Змінити ціну та кількість у відкритому звичайному ордері |
+| Пакетна зміна ордерів | POST   | `/v1/private/order/batch-move`        | Змінити відкриті звичайні ордери однієї торгової пари одним запитом |
+| Пакетне скасування ордерів | POST   | `/v1/private/order/batch-cancel`      | Скасувати кілька звичайних ордерів |
+| Скасувати все                  | POST   | `/v1/private/order/batch-cancel-all`  | Пакетне скасування ордерів за типом |
+| Скасувати умовний ордер | POST   | `/v1/private/order/cancel-condition`  | Скасувати вказаний умовний ордер |
+| Поточні звичайні ордери | GET    | `/v1/private/order/current`           | Запитати поточні відкриті звичайні ордери |
+| Поточні умовні ордери | GET    | `/v1/private/order/current-condition` | Запитати поточні умовні ордери, які ще не спрацювали |
+| Історія звичайних ордерів | GET    | `/v1/private/order/history`           | Отримати історію звичайних ордерів посторінково |
+| Історія умовних ордерів | GET    | `/v1/private/order/history-condition` | Отримати історію умовних ордерів посторінково |
+| Історія угод | GET    | `/v1/private/order/trades`            | Отримати історію угод посторінково |
+| Деталі ордера стратегії | GET    | `/v1/private/order/strategy`          | Запитати ордер стратегії та його дочірні ордери |
 
 <span id="position-endpoints" data-sixmm-canonical-anchor="position-endpoints" aria-hidden="true"></span>
 
 ## Кінцеві точки позицій
 
-Кінцеві точки позиції потребують дозволу на торгівлю.
+Кінцеві точки позицій потребують дозволу на торгівлю.
 
 | Кінцева точка          | Метод | Шлях                               | Опис                                  |
 | ----------------- | ------ | ---------------------------------- | -------------------------------------------- |
-| Встановити режим поля   | POST   | `/v1/private/position/margin-mode` | Перемикач ізольований / крос-марж               |
-| Важіль встановлення      | POST   | `/v1/private/position/leverage`    | Важіль символів множин                          |
-| Налаштування позицій | GET    | `/v1/private/position/settings`    | Важіль запиту та режим поля для символу  |
-| Поточні посади | GET    | `/v1/private/position/positions`   | Запит на поточні позиції                      |
-| Історія позиції  | GET    | `/v1/private/position/history`     | Запит історичних позицій та близьких записів |
+| Налаштування режиму маржі | POST   | `/v1/private/position/margin-mode` | Перемикання між ізольованою та крос-маржею      |
+| Встановити кредитне плече | POST   | `/v1/private/position/leverage`    | Встановити кредитне плече для торгової пари |
+| Налаштування позицій | GET    | `/v1/private/position/settings`    | Отримання кредитного плеча та режиму маржі для символу |
+| Поточні позиції | GET    | `/v1/private/position/positions`   | Запит на поточні позиції                      |
+| Історія позиції  | GET    | `/v1/private/position/history`     | Запит історії позицій і записів про їх закриття |
 
 <span id="endpoint-groups" data-sixmm-canonical-anchor="endpoint-groups" aria-hidden="true"></span>
 
@@ -107,6 +109,6 @@ API Key кінцеві точки управління приймають лиш
 
 - [Публічні кінцеві точки](/uk/developer-api/rest-api/public-endpoints)
 - [Користувач і обліковий запис](/uk/developer-api/rest-api/user-and-account)
-- [Накази](/uk/developer-api/rest-api/order)
+- [Ордери](/uk/developer-api/rest-api/order)
 - [Позиції](/uk/developer-api/rest-api/position)
 - [Ринкові дані](/uk/developer-api/rest-api/market-data)

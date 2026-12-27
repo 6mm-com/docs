@@ -31,15 +31,15 @@ Sử dụng các khuyến nghị này làm cơ sở sẵn sàng sản xuất. Ch
 
 - Xác định trạng thái cuối cùng sau các thao tác hủy, hủy toàn bộ hoặc sửa đổi từ [sự kiện WebSocket riêng tư](/vi/developer-api/websocket/private-user-channel) hoặc truy vấn REST .
 - Xem mỗi lần kết nối lại như một phiên WebSocket mới và khôi phục tất cả các đăng ký cần thiết.
-- Kiểm tra tính liên tục của sổ đơn hàng với `endVersion`. Nếu xuất hiện khoảng trống phiên bản, hãy loại bỏ sách cục bộ và đăng ký lại để nhận ảnh chụp mới.
+- Kiểm tra tính liên tục của các bản cập nhật sổ lệnh bằng `endVersion`. Nếu phát hiện khoảng trống trong chuỗi phiên bản, hãy loại bỏ sổ lệnh cục bộ và đăng ký lại để nhận snapshot mới.
 - Loại bỏ trùng lặp các sự kiện lệnh và tài khoản riêng trước khi áp dụng cho số dư, vị thế hoặc bản ghi đối tác.
 
 <span id="logging-monitoring-and-retries" data-sixmm-canonical-anchor="logging-monitoring-and-retries" aria-hidden="true"></span>
 
 ## Ghi nhật ký, giám sát và thử lại
 
-- Ghi lại ID yêu cầu, ID đơn hàng khách hàng, trạng thái HTTP , mã kinh doanh API , độ trễ và số lần thử lại mà không cần lưu lại bí mật hoặc token đầy đủ.
-- Chỉ thử lại các thao tác đã được chứng minh là an toàn, sử dụng chế độ lùi hàm mũ bị giới hạn và jitter.
+- Ghi lại ID yêu cầu, ID lệnh của khách hàng, trạng thái HTTP, mã nghiệp vụ API, độ trễ và số lần thử lại. Không ghi khóa bí mật hoặc token đầy đủ vào nhật ký.
+- Chỉ thử lại những thao tác được tài liệu xác nhận là có thể thử lại an toàn. Áp dụng cơ chế lùi theo hàm mũ có giới hạn kèm độ trễ ngẫu nhiên.
 - Cảnh báo khi thất bại xác thực, lỗi chữ ký, phản hồi giới hạn tốc độ, vòng lặp kết nối lại WebSocket , khoảng trống chuỗi và sự khác biệt trong đối chiếu lệnh.
 - Giữ đồng bộ đồng hồ máy chủ vì xác thực và ký phụ thuộc vào dấu thời gian.
 

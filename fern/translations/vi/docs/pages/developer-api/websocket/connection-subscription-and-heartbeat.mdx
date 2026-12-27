@@ -56,7 +56,7 @@ Xác nhận đăng ký thành công:
 
 ## Phong bì tin nhắn
 
-Các đợt đẩy công khai sử dụng giới hạn nhất quán:
+Các thông điệp từ kênh công khai sử dụng cùng một cấu trúc bên ngoài:
 
 ```json
 {
@@ -71,32 +71,36 @@ Các đợt đẩy công khai sử dụng giới hạn nhất quán:
 
 ## Khuyến nghị vận hành
 
-- Tạo một `id` phía khách hàng duy nhất cho mỗi yêu cầu đăng ký, hủy đăng ký và ping.
-- Xem reconnect như một phiên mới và đăng ký lại các chủ đề bắt buộc.
+- Tạo một `id` duy nhất ở phía ứng dụng khách cho mỗi yêu cầu đăng ký, hủy đăng ký và ping.
+- Coi mỗi lần kết nối lại là một phiên mới và đăng ký lại thủ công các chủ đề dữ liệu thị trường công khai cần thiết.
 - Xác minh rằng `topic` trả về phù hợp với kênh mà dịch vụ của bạn mong đợi.
-- Giữ cho xử lý tin nhắn luôn hiệu quả khi liên quan đến các sự kiện đơn hàng riêng tư hoặc tài khoản.
+- Khi xử lý sự kiện riêng tư về lệnh hoặc tài khoản, hãy bảo đảm việc xử lý thông điệp có tính lũy đẳng.
 - Ghi lại thay đổi trạng thái kết nối, xác nhận đăng ký và ngắt kết nối bất thường.
+
+<span id="kết-nối-lại-quy-trình-làm-việc" data-sixmm-anchor-target="reconnect-workflow" aria-hidden="true"></span>
 
 <span id="reconnect-workflow" data-sixmm-canonical-anchor="reconnect-workflow" aria-hidden="true"></span>
 
-## Kết nối lại quy trình làm việc
+## Quy trình kết nối lại
 
 1. Đóng hoặc loại bỏ socket trước đó và tạo kết nối mới.
 2. Xác thực lại luồng riêng tư bằng listenKey hoặc mã truy cập hợp lệ.
-3. Đăng ký lại tất cả các chủ đề bắt buộc và chờ đợi các phần xác nhận thành công.
-4. Thay thế trạng thái sổ đơn hàng cục bộ bằng một snapshot mới trước khi áp dụng cập nhật tăng dần.
+3. Đăng ký lại thủ công tất cả các chủ đề dữ liệu thị trường công khai cần thiết và chờ xác nhận đăng ký thành công cho từng chủ đề.
+4. Thay thế trạng thái sổ lệnh cục bộ bằng một snapshot mới trước khi áp dụng các bản cập nhật gia tăng.
 5. Đối chiếu các lệnh mở, vị thế và số dư thông qua REST nếu có thể đã bỏ sót các sự kiện riêng tư.
 
-Sử dụng lùi theo hàm mũ bị giới hạn với jitter cho các lần thử kết nối lại. Một thiết bị khách liên tục kết nối lại nên cảnh báo cho nhà điều hành thay vì thử lại vô thời hạn mà không có khả năng hiển thị.
+Khi kết nối lại, hãy tăng thời gian chờ theo cấp số nhân, có giới hạn trên và độ lệch ngẫu nhiên. Nếu liên tục thử kết nối lại, ứng dụng khách cần cảnh báo người vận hành để tránh thử lại vô thời hạn mà không có sự giám sát.
+
+<span id="nhịp-tim-và-những-kết-nối-cũ-kỹ" data-sixmm-anchor-target="heartbeat-and-stale-connections" aria-hidden="true"></span>
 
 <span id="heartbeat-and-stale-connections" data-sixmm-canonical-anchor="heartbeat-and-stale-connections" aria-hidden="true"></span>
 
-## Nhịp tim và những kết nối cũ kỹ
+## Heartbeat và kết nối hết hiệu lực
 
 - Theo dõi tin nhắn đến gần đây nhất và xác nhận ping thành công.
-- Sử dụng khoảng nhịp tim và ngưỡng nhàn rỗi đã được phê duyệt cho môi trường sản xuất.
+- Sử dụng khoảng thời gian giữa các lần gửi heartbeat và ngưỡng không hoạt động đã được phê duyệt cho môi trường triển khai thực tế.
 - Coi kết nối là lỗi khi vượt ngưỡng đã cấu hình, ngay cả khi socket TCP vẫn còn mở.
-- Không tái sử dụng các gói đăng ký từ ổ cắm cũ; Đăng ký lại một cách rõ ràng sau mỗi lần kết nối lại.
+- Không dùng lại trạng thái đăng ký của kết nối cũ. Sau khi xác thực thành công, máy chủ tự động đăng ký kênh riêng của người dùng hiện tại cho kết nối này. Không cần đăng ký thủ công kênh đó.
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 

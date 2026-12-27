@@ -5,7 +5,7 @@ slug: developer-api/websocket/connection-subscription-and-heartbeat
 canonical-url: https://docs.6mm.com/pt-BR/developer-api/websocket/connection-subscription-and-heartbeat
 ---
 
-Use WebSocket streams para dados de mercado e atualizações privadas do estado dos usuários que devem se manter atualizadas sem necessidade de pesquisas.
+Use fluxos WebSocket para manter os dados de mercado e as atualizações privadas do estado do usuário em dia sem consultas periódicas.
 
 <span id="connection-url" data-sixmm-canonical-anchor="connection-url" aria-hidden="true"></span>
 
@@ -15,7 +15,7 @@ Use WebSocket streams para dados de mercado e atualizações privadas do estado 
 wss://ws.6mm.com/ws
 ```
 
-Fluxos privados requerem contexto de autenticação, como um token de listenKey ou acesso, conforme descrito na documentação do canal privado.
+Os fluxos privados exigem um contexto de autenticação, como uma listenKey ou um token de acesso, conforme descrito na documentação do canal privado.
 
 <span id="subscribe" data-sixmm-canonical-anchor="subscribe" aria-hidden="true"></span>
 
@@ -25,7 +25,7 @@ Fluxos privados requerem contexto de autenticação, como um token de listenKey 
 { "id": "1772007814666", "op": "subscribe", "args": ["market.depth.BTCUSDT"] }
 ```
 
-Reconhecimento de assinatura bem-sucedido:
+Confirmação de assinatura bem-sucedida:
 
 ```json
 {
@@ -72,10 +72,10 @@ Push públicos usam um envelope consistente:
 ## Recomendações operacionais
 
 - Gerar um `id` único do lado do cliente para cada assinatura, cancelamento e solicitação de ping.
-- Tratar a reconexão como uma nova sessão e se inscrever novamente nos tópicos exigidos.
+- Trate cada reconexão como uma nova sessão e assine de novo manualmente os tópicos de dados públicos de mercado necessários.
 - Validar que o `topic` devolvido corresponde ao canal que seu serviço espera.
 - Manter o processamento de mensagens idempotente quando eventos privados de ordem ou conta estão envolvidos.
-- Alterações no estado da conexão do log, confirmações de assinatura e desconexões anormais.
+- Registrar as alterações no estado da conexão, as confirmações de assinatura e as desconexões anormais.
 
 <span id="reconnect-workflow" data-sixmm-canonical-anchor="reconnect-workflow" aria-hidden="true"></span>
 
@@ -83,7 +83,7 @@ Push públicos usam um envelope consistente:
 
 1. Feche ou descarte o soquete anterior e crie uma nova conexão.
 2. Re-autenticar fluxos privados com um listenKey ou token de acesso válido.
-3. Assine novamente todos os tópicos exigidos e aguarde por confirmações bem-sucedidas.
+3. Assine de novo manualmente todos os tópicos de dados públicos de mercado necessários e aguarde a confirmação de que cada assinatura foi realizada com sucesso.
 4. Substituir o estado do livro de ordens local por um novo snapshot antes de aplicar atualizações incrementais.
 5. Reconciliar ordens abertas, posições e saldos por meio de REST caso eventos privados possam ter sido perdidos.
 
@@ -94,9 +94,9 @@ Use backoff exponencial limitado com jitter para tentativas de reconexão. Um cl
 ## Batimentos cardíacos e conexões estagnadas
 
 - Rastrear a mensagem de entrada mais recente e o reconhecimento de ping bem-sucedido.
-- Utilizar o intervalo de batimentos cardíacos e o limiar de ociosidade aprovados para o ambiente de produção.
+- Usar o intervalo de heartbeat e o limite de inatividade aprovados para o ambiente de produção.
 - Tratar uma conexão como obsoleta quando o limiar configurado é ultrapassado, mesmo que o soquete TCP ainda pareça aberto.
-- Não reutilizar assinaturas de um socket antigo; reassinar explicitamente após cada reconexão.
+- Não reutilize as assinaturas da conexão anterior. Após a autenticação bem-sucedida, o servidor ativa automaticamente para essa conexão a assinatura do canal privado do usuário atual. Não é preciso assinar esse canal manualmente.
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 

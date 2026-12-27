@@ -1,6 +1,6 @@
 ---
 title: "WebSocket Canales de Datos de Mercado Público"
-description: "Transmite 6MM libros de pedidos, operaciones, candelabros y datos de tickers a través de canales públicos de WebSocket con orientación de suscripción y reconexión."
+description: "Recibe libros de órdenes, operaciones, velas y datos de tickers de 6MM a través de canales públicos de WebSocket con instrucciones de suscripción y reconexión."
 slug: developer-api/websocket/public-market-channels
 canonical-url: https://docs.6mm.com/es-ES/developer-api/websocket/public-market-channels
 ---
@@ -25,7 +25,7 @@ Para el ciclo de vida de la conexión, darse de baja, hacer ping y reconectarse,
 
 | Canal                            | Descripción                                                        |
 | ---------------------------------- | ------------------------------------------------------------------ |
-| `market.depth.{symbol}`            | Profundidad de libro de pedidos. Envía primero una instantánea y luego actualizaciones incrementales |
+| `market.depth.{symbol}`            | Profundidad del libro de órdenes. Envía primero una instantánea y luego actualizaciones incrementales |
 | `market.trade.{symbol}`            | Últimas operaciones                                                      |
 | `market.kline.{symbol}.{interval}` | Klines                                                             |
 | `market.ticker.{symbol}`           | Resumen del ticker de un solo símbolo                                       |
@@ -37,9 +37,9 @@ Para el ciclo de vida de la conexión, darse de baja, hacer ping y reconectarse,
 
 | Necesidad de aplicación | Canal |
 | --- | --- |
-| Construye o mantén un libro de pedidos | `market.depth.{symbol}` |
-| Mostrar una transmisión de trading en directo | `market.trade.{symbol}` |
-| Dibuja un gráfico de candelabros | `market.kline.{symbol}.{interval}` |
+| Construye o mantén un libro de órdenes | `market.depth.{symbol}` |
+| Muestra las operaciones en tiempo real | `market.trade.{symbol}` |
+| Dibuja un gráfico de velas | `market.kline.{symbol}.{interval}` |
 | Mostrar un resumen del mercado | `market.ticker.{symbol}` |
 | Mantener una visión general del mercado | `market.tickers` |
 
@@ -66,9 +66,11 @@ Para el ciclo de vida de la conexión, darse de baja, hacer ping y reconectarse,
 
 Utiliza `topic` para enrutar cada mensaje al manejador correcto y `ts` para observar el momento de entrega. El objeto `data` contiene la carga útil del canal suscrito.
 
+<span id="gestión-de-la-libreta-de-pedidos" data-sixmm-anchor-target="order-book-handling" aria-hidden="true"></span>
+
 <span id="order-book-handling" data-sixmm-canonical-anchor="order-book-handling" aria-hidden="true"></span>
 
-## Gestión de la libreta de pedidos
+## Gestión del libro de órdenes
 
 El canal de profundidad envía primero una instantánea y luego actualizaciones incrementales. Inicializa el libro local desde la instantánea antes de aplicar actualizaciones. Después de reconectar, crea una nueva sesión, suscríbete de nuevo y reconstruye el libro local desde la siguiente instantánea en lugar de continuar desde un estado de memoria obsoleto.
 
@@ -80,7 +82,7 @@ El canal de profundidad envía primero una instantánea y luego actualizaciones 
 - Confirmar los acuses de recibo de suscripción antes de considerar un canal como activo.
 - Suscribirse de nuevo a todos los temas requeridos tras reconectar.
 - Mantener las lecturas de red separadas de los procesamientos más lentos de bases de datos o interfaces de usuario.
-- Frecuencia de desconexión del monitor, retraso en el procesamiento de mensajes y cargas útiles deformadas.
+- Supervisar la frecuencia de las desconexiones, el retraso en el procesamiento de mensajes y las cargas útiles mal formadas.
 - Utilizar [Canal de Usuario Privado](/es-ES/developer-api/websocket/private-user-channel) para actualizaciones autenticadas de cuentas y pedidos.
 
 <span id="related-api-docs" data-sixmm-canonical-anchor="related-api-docs" aria-hidden="true"></span>

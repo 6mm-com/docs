@@ -11,23 +11,25 @@ canonical-url: https://docs.6mm.com/uk/sdk/trading-widget/instance-methods
 
 | метод | призначення |
 | --- | --- |
-| знищити() | Видаліть iframe і звільніть прослуховувачі подій. |
+| destroy() | Видаліть iframe і звільніть прослуховувачі подій. |
 | getState() | Прочитайте поточний стан життєвого циклу SDK. |
 | whenReady() | Зачекайте, поки iframe завершить ініціалізацію. |
-| setSymbol(символ) | Переключіть торгову пару в iframe. |
-| setTheme(тема) | Оновіть параметр теми iframe. |
-| setLocale(локаль) | Змініть мову iframe. |
-| setSize(ширина, висота) | Оновіть розміри iframe. |
-| перезавантажити() | Перезавантажте поточний iframe. |
-| refreshAuth(причина) | Запустити процес оновлення авторизації віджета. |
-| setTokenProvider(постачальник) | Замініть постачальника, який використовується в режимі маркера партнера. |
-| on(подія, обробник) | Підпишіться на події виконання та отримайте функцію скасування підписки. |
+| setSymbol(symbol) | Переключіть торгову пару в iframe. |
+| setTheme(theme) | Оновіть параметр теми iframe. |
+| setLocale(locale) | Змініть мову iframe. |
+| setSize(width, height) | Оновіть розміри iframe. |
+| reload() | Перезавантажте поточний iframe. |
+| refreshAuth(reason) | Запустити процес оновлення авторизації віджета. |
+| setTokenProvider(provider) | Замініть постачальника, який використовується в режимі маркера партнера. |
+| on(event, handler) | Підпишіться на події виконання та отримайте функцію скасування підписки. |
 
-<span id="destroy" data-sixmm-canonical-anchor="destroy" aria-hidden="true"></span>
+<span id="знищити" data-sixmm-anchor-target="destroy" aria-hidden="true"></span>
 
-## знищити()
+<span data-sixmm-canonical-anchor="destroy" aria-hidden="true"></span>
 
-Видаліть iframe, очистіть прослуховувачі та видаліть один раз для поточного екземпляра.
+## destroy()
+
+Видаляє iframe та обробники подій і один раз генерує подію destroyed для поточного екземпляра.
 
 ```js
 widget.destroy()
@@ -43,7 +45,7 @@ widget.destroy()
 const state = widget.getState()
 ```
 
-Повернуті значення включають завантаження, автентифікацію, готовність, помилку та знищено.
+Серед можливих значень, які повертає метод, є loading, authenticating, ready, error і destroyed.
 
 <span data-sixmm-canonical-anchor="whenready" aria-hidden="true"></span>
 
@@ -55,9 +57,11 @@ const state = widget.getState()
 await widget.whenReady()
 ```
 
+<span id="setsymbolсимвол" data-sixmm-anchor-target="setsymbol-symbol" aria-hidden="true"></span>
+
 <span id="setsymbol-symbol" data-sixmm-canonical-anchor="setsymbol-symbol" aria-hidden="true"></span>
 
-## setSymbol(символ)
+## setSymbol(symbol)
 
 Переключіть торгову пару в iframe. Якщо iframe все ще ініціалізується, SDK ставить команду в чергу та надсилає її після завершення.
 
@@ -65,9 +69,11 @@ await widget.whenReady()
 widget.setSymbol('ETHUSDT')
 ```
 
+<span id="setthemeтема" data-sixmm-anchor-target="settheme-theme" aria-hidden="true"></span>
+
 <span id="settheme-theme" data-sixmm-canonical-anchor="settheme-theme" aria-hidden="true"></span>
 
-## setTheme(тема)
+## setTheme(theme)
 
 Оновіть параметр теми, який використовується вбудованим торговим iframe.
 
@@ -76,9 +82,11 @@ widget.setTheme('dark')
 widget.setTheme('light')
 ```
 
+<span id="setlocaleлокаль" data-sixmm-anchor-target="setlocale-locale" aria-hidden="true"></span>
+
 <span id="setlocale-locale" data-sixmm-canonical-anchor="setlocale-locale" aria-hidden="true"></span>
 
-## setLocale(локаль)
+## setLocale(locale)
 
 Змініть мову iframe. Підтримувані значення: en, en-US і zh-CN.
 
@@ -88,9 +96,11 @@ widget.setLocale('en-US')
 widget.setLocale('zh-CN')
 ```
 
+<span id="setsizeширина-висота" data-sixmm-anchor-target="setsize-width-height" aria-hidden="true"></span>
+
 <span id="setsize-width-height" data-sixmm-canonical-anchor="setsize-width-height" aria-hidden="true"></span>
 
-## setSize(ширина, висота)
+## setSize(width, height)
 
 Оновіть розмір iframe DOM і повідомте iframe про новий зовнішній розмір. Числові значення перетворюються на px.
 
@@ -98,29 +108,36 @@ widget.setLocale('zh-CN')
 widget.setSize('100%', 720)
 ```
 
-<span id="reload" data-sixmm-canonical-anchor="reload" aria-hidden="true"></span>
+<span id="перезавантажити" data-sixmm-anchor-target="reload" aria-hidden="true"></span>
 
-## перезавантажити()
+<span data-sixmm-canonical-anchor="reload" aria-hidden="true"></span>
+
+## reload()
 
 Перезавантажте поточний iframe і зачекайте, доки він знову ініціалізується.
 
 ```js
 widget.reload()
+await widget.whenReady()
 ```
+
+<span id="refreshauthпричина" data-sixmm-anchor-target="refreshauth-reason" aria-hidden="true"></span>
 
 <span id="refreshauth-reason" data-sixmm-canonical-anchor="refreshauth-reason" aria-hidden="true"></span>
 
-## refreshAuth(причина)
+## refreshAuth(reason)
 
-Попросіть iframe оновити поточний потік автентифікації. Додаткове значення причини пересилається для журналювання та керування потоком.
+Цей метод доступний лише в режимі `partner-token`. Попросіть iframe оновити поточний потік автентифікації. Додаткове значення причини пересилається для журналювання та керування потоком.
 
 ```js
 widget.refreshAuth('manual')
 ```
 
+<span id="settokenproviderпостачальник" data-sixmm-anchor-target="settokenprovider-provider" aria-hidden="true"></span>
+
 <span id="settokenprovider-provider" data-sixmm-canonical-anchor="settokenprovider-provider" aria-hidden="true"></span>
 
-## setTokenProvider(постачальник)
+## setTokenProvider(provider)
 
 Замініть tokenProvider, який використовується режимом маркера партнера. SDK викликає постачальника, коли iframe запитує новий маркер вбудовування.
 
@@ -137,9 +154,11 @@ widget.setTokenProvider(async ({ channelId, symbol, reason }) => {
 })
 ```
 
+<span id="onподія-обробник" data-sixmm-anchor-target="on-event-handler" aria-hidden="true"></span>
+
 <span id="on-event-handler" data-sixmm-canonical-anchor="on-event-handler" aria-hidden="true"></span>
 
-## on(подія, обробник)
+## on(event, handler)
 
 Підпишіться на подію виконання. Повернена функція видаляє слухача.
 

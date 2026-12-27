@@ -1,15 +1,17 @@
 ---
 title: "市場數據"
-description: "利用未認證的 6MM 市場資料 REST 端點來取得符號、行情、訂單簿、交易及其他公開交易資訊。"
+description: "透過 6MM 公開行情 REST 端點查詢交易對設定、資金費率設定、目前與歷史資金費率及 K 線資料。"
 slug: developer-api/rest-api/market-data
 canonical-url: https://docs.6mm.com/zh-TW/developer-api/rest-api/market-data
 ---
 
 市場資料 REST 端點不需要認證。
 
+<span id="符號配置" data-sixmm-anchor-target="symbol-configuration" aria-hidden="true"></span>
+
 <span id="symbol-configuration" data-sixmm-canonical-anchor="symbol-configuration" aria-hidden="true"></span>
 
-## 符號配置
+## 交易對設定
 
 ```http
 GET /v1/public/market/symbols
@@ -17,27 +19,29 @@ GET /v1/public/market/symbols
 
 常見的回應欄位：
 
-| 場地                      | 類型   | 描述                   |
+| 欄位 | 類型 | 描述 |
 | -------------------------- | ------ | ----------------------------- |
-| `list[].symbol`            | string | 象徵                        |
+| `list[].symbol` | string | 交易對 |
 | `list[].baseAsset`         | string | 基礎資產                    |
 | `list[].quoteAsset`        | string | 報價資產                   |
 | `list[].minQuantity`       | string | 最小訂單數量        |
 | `list[].minNotional`       | string | 最小名義價值        |
-| `list[].tickSize`          | string | 價格刻度大小               |
-| `list[].stepSize`          | string | 步長            |
+| `list[].tickSize` | string | 價格步長 |
+| `list[].stepSize` | string | 數量步長 |
 | `list[].pricePrecision`    | int64  | 價格精確度               |
 | `list[].maxLimitOrderQty`  | string | 最大限價單數量  |
 | `list[].maxMarketOrderQty` | string | 最大市價單數量 |
-| `list[].maxOpenOrders`     | int64  | 每位用戶最大未完成訂單  |
+| `list[].maxOpenOrders` | int64 | 每位使用者的掛單數量上限 |
 | `list[].defaultLeverage`   | int64  | 預設槓桿              |
-| `list[].defaultMarginMode` | int64  | 預設邊距模式           |
+| `list[].defaultMarginMode` | int64 | 預設保證金模式 |
 | `list[].leverageTiers[]`   | array  | 槓桿保證金層級         |
-| `handlingFeeLevelConfig[]` | array  | 費用層級配置        |
+| `handlingFeeLevelConfig[]` | array | 手續費等級設定 |
+
+<span id="資金利率配置" data-sixmm-anchor-target="funding-rate-configuration" aria-hidden="true"></span>
 
 <span id="funding-rate-configuration" data-sixmm-canonical-anchor="funding-rate-configuration" aria-hidden="true"></span>
 
-## 資金利率配置
+## 資金費率設定
 
 ```http
 GET /v1/public/market/funding-rate?symbol=BTCUSDT
@@ -45,13 +49,15 @@ GET /v1/public/market/funding-rate?symbol=BTCUSDT
 
 請求參數：
 
-| 參數 | 類型   | 必修 | 描述                     |
+| 參數 | 類型 | 必填 | 描述 |
 | --------- | ------ | -------- | ------------------------------- |
-| `symbol`  | string | 不       | 若省略，則回傳所有符號 |
+| `symbol` | string | 否 | 省略時回傳所有交易對 |
+
+<span id="目前資金率" data-sixmm-anchor-target="current-funding-rate" aria-hidden="true"></span>
 
 <span id="current-funding-rate" data-sixmm-canonical-anchor="current-funding-rate" aria-hidden="true"></span>
 
-## 目前資金率
+## 目前資金費率
 
 ```http
 GET /v1/public/market/funding-rate/current?symbol=BTCUSDT&page=1&pageSize=20
@@ -59,15 +65,17 @@ GET /v1/public/market/funding-rate/current?symbol=BTCUSDT&page=1&pageSize=20
 
 請求參數：
 
-| 參數  | 類型   | 必修 | 描述                  |
+| 參數 | 類型 | 必填 | 描述 |
 | ---------- | ------ | -------- | ---------------------------- |
-| `symbol`   | string | 不       | 象徵                       |
-| `page`     | int32  | 不       | 頁碼，預設 `1`     |
-| `pageSize` | int32  | 不       | 每頁項目數，預設 `20` |
+| `symbol` | string | 否 | 交易對 |
+| `page`     | int32  | 否       | 頁碼，預設 `1`     |
+| `pageSize` | int32  | 否       | 每頁項目數，預設 `20` |
+
+<span id="資金利率歷史" data-sixmm-anchor-target="funding-rate-history" aria-hidden="true"></span>
 
 <span id="funding-rate-history" data-sixmm-canonical-anchor="funding-rate-history" aria-hidden="true"></span>
 
-## 資金利率歷史
+## 歷史資金費率
 
 ```http
 GET /v1/public/market/funding-rate/history?symbol=BTCUSDT&page=1&pageSize=20
@@ -75,17 +83,19 @@ GET /v1/public/market/funding-rate/history?symbol=BTCUSDT&page=1&pageSize=20
 
 請求參數：
 
-| 參數   | 類型   | 必修 | 描述                  |
+| 參數 | 類型 | 必填 | 描述 |
 | ----------- | ------ | -------- | ---------------------------- |
-| `symbol`    | string | 是的      | 象徵                       |
-| `startTime` | int64  | 不       | 開賽時間                   |
-| `endTime`   | int64  | 不       | 終結時間                     |
-| `page`      | int32  | 不       | 頁碼，預設 `1`     |
-| `pageSize`  | int32  | 不       | 每頁項目數，預設 `20` |
+| `symbol` | string | 是 | 交易對 |
+| `startTime` | int64 | 否 | 開始時間 |
+| `endTime` | int64 | 否 | 結束時間 |
+| `page`      | int32  | 否       | 頁碼，預設 `1`     |
+| `pageSize`  | int32  | 否       | 每頁項目數，預設 `20` |
+
+<span id="克萊恩" data-sixmm-anchor-target="klines" aria-hidden="true"></span>
 
 <span id="klines" data-sixmm-canonical-anchor="klines" aria-hidden="true"></span>
 
-## 克萊恩
+## K 線
 
 ```http
 GET /v1/public/market/klines?symbol=BTCUSDT&interval=1m&limit=500
@@ -93,40 +103,40 @@ GET /v1/public/market/klines?symbol=BTCUSDT&interval=1m&limit=500
 
 請求參數：
 
-| 參數   | 類型   | 必修 | 描述                                                              |
+| 參數 | 類型 | 必填 | 描述 |
 | ----------- | ------ | -------- | ------------------------------------------------------------------------ |
-| `symbol`    | string | 是的      | 象徵                                                                   |
-| `interval`  | string | 是的      | 區間，例如 `1m`、 `5m`、 `15m`、 `30m`、 `1h`、 `4h`、 `1d`、 `1w`、 `1M` |
-| `priceType` | string | 不       | `indexPrice` / `markPrice`。若省略，則回傳交易價格為Klines。       |
-| `startTime` | int64  | 不       | 開賽時間                                                               |
-| `endTime`   | int64  | 不       | 終結時間                                                                 |
-| `limit`     | int32  | 不       | 退回物品數量、預設 `500`、最大 `1000`                  |
+| `symbol` | string | 是 | 交易對 |
+| `interval`  | string | 是      | 區間，例如 `1m`、 `5m`、 `15m`、 `30m`、 `1h`、 `4h`、 `1d`、 `1w`、 `1M` |
+| `priceType` | string | 否 | `indexPrice` / `markPrice`，省略時回傳成交價 K 線 |
+| `startTime` | int64 | 否 | 開始時間 |
+| `endTime` | int64 | 否 | 結束時間 |
+| `limit` | int32 | 否 | 回傳筆數，預設為 `500`，上限為 `1000` |
 
 回應欄位：
 
-| 場地              | 類型   | 描述 |
+| 欄位 | 類型 | 描述 |
 | ------------------ | ------ | ----------- |
-| `list[].openTime`  | int64  | 開放時間   |
-| `list[].open`      | string | 公開價  |
-| `list[].high`      | string | 高價  |
-| `list[].low`       | string | 低價   |
+| `list[].openTime` | int64 | 開盤時間 |
+| `list[].open` | string | 開盤價 |
+| `list[].high` | string | 最高價 |
+| `list[].low` | string | 最低價 |
 | `list[].close`     | string | 收盤價 |
-| `list[].volume`    | string | 音量      |
-| `list[].closeTime` | int64  | 收工時間  |
+| `list[].volume` | string | 成交量 |
+| `list[].closeTime` | int64 | 收盤時間 |
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 
 ## 相關文件
 
-- [公共端點]（/developer-api/rest-api/public-endpoints）
-- [公共 WebSocket 頻道]（/developer-api/websocket/public-market-channels）
-- [市場深度與利差]（/solutions/market-depth-spread）
+- [公共端點](/zh-TW/developer-api/rest-api/public-endpoints)
+- [公共 WebSocket 頻道](/zh-TW/developer-api/websocket/public-market-channels)
+- [市場深度與價差](/zh-TW/solutions/market-depth-spread)
 {/* sixmm-localized-link-repair:start */}
-<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" aria-hidden="true"></span>
+<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" data-sixmm-related-locales="zh-TW pt-PT ar" data-sixmm-related-fallback="related-documentation" aria-hidden="true"></span>
 
 ## 相關頁面
 
 - [公共端點](/zh-TW/developer-api/rest-api/public-endpoints)
 - [WebSocket 公開市場資料管道](/zh-TW/developer-api/websocket/public-market-channels)
-- [市場深度與利差](/zh-TW/solutions/market-depth-spread)
+- [市場深度與價差](/zh-TW/solutions/market-depth-spread)
 {/* sixmm-localized-link-repair:end */}

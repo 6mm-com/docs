@@ -7,9 +7,11 @@ canonical-url: https://docs.6mm.com/zh-TW/developer-api/api-key-management
 
 API Key 管理端點只接受 JWT 認證。
 
+<span id="創造-api-key" data-sixmm-anchor-target="create-api-key" aria-hidden="true"></span>
+
 <span id="create-api-key" data-sixmm-canonical-anchor="create-api-key" aria-hidden="true"></span>
 
-## 創造 API Key
+## 建立 API Key
 
 ```http
 POST /v1/private/user/api-key/create
@@ -19,11 +21,11 @@ Content-Type: application/json
 
 請求參數：
 
-| 參數     | 類型      | 必修 | 描述                                                           |
+| 參數 | 類型 | 必填 | 描述 |
 | ------------- | --------- | -------- | --------------------------------------------------------------------- |
-| `label`       | string    | 是的      | API Key 標籤，長度1至64                                          |
-| `permissions` | 智力       | 不       | 權限位元掩蓋、預設 `1`、範圍 `1` - `7`                      |
-| `ipWhitelist` | 弦\[] | 不       | IP 白名單，最多可錄20個條目。若省略，來源 IP 為無限制 |
+| `label`       | string    | 是      | API Key 標籤，長度1至64                                          |
+| `permissions` | int | 否 | 權限位元遮罩，預設為 `1`，範圍為 `1` 至 `7` |
+| `ipWhitelist` | string\[] | 否       | IP 白名單，最多可錄20個條目。若省略，來源 IP 為無限制 |
 
 請求範例：
 
@@ -56,9 +58,11 @@ curl -X POST https://api.6mm.com/v1/private/user/api-key/create \
 
 每位使用者最多可建立 30 把 API 鑰匙。
 
+<span id="api-鑰匙列表" data-sixmm-anchor-target="list-api-keys" aria-hidden="true"></span>
+
 <span id="list-api-keys" data-sixmm-canonical-anchor="list-api-keys" aria-hidden="true"></span>
 
-## API 鑰匙列表
+## API Key 清單
 
 ```http
 GET /v1/private/user/api-key/list
@@ -67,16 +71,16 @@ Authorization: Bearer YOUR_ACCESS_TOKEN
 
 回應欄位：
 
-| 場地                | 類型      | 描述                       |
+| 欄位 | 類型 | 描述 |
 | -------------------- | --------- | --------------------------------- |
 | `list[].id`          | string    | API Key ID                        |
-| `list[].label`       | string    | 唱片公司                             |
+| `list[].label` | string | 標籤 |
 | `list[].apiKey`      | string    | 公開 API Key 識別碼         |
-| `list[].permissions` | 智力       | 權限位元掩模                |
-| `list[].ipWhitelist` | 弦\[] | IP 白名單                      |
-| `list[].status`      | 智力       | 狀態： `1` 啟用， `0` 停用 |
+| `list[].permissions` | int | 權限位元遮罩 |
+| `list[].ipWhitelist` | string\[] | IP 白名單                      |
+| `list[].status`      | int       | 狀態： `1` 啟用， `0` 停用 |
 | `list[].lastUsedAt`  | int64     | 最後使用時間                    |
-| `list[].createdAt`   | int64     | 創作時間                     |
+| `list[].createdAt` | int64 | 建立時間 |
 
 <span id="update-api-key" data-sixmm-canonical-anchor="update-api-key" aria-hidden="true"></span>
 
@@ -90,13 +94,13 @@ Content-Type: application/json
 
 請求參數：
 
-| 參數     | 類型      | 必修 | 描述               |
+| 參數 | 類型 | 必填 | 描述 |
 | ------------- | --------- | -------- | ------------------------- |
-| `id`          | string    | 是的      | API Key ID                |
-| `label`       | string    | 不       | 新唱片公司                 |
-| `permissions` | 智力       | 不       | 新權限位元遮罩    |
-| `ipWhitelist` | 弦\[] | 不       | 新 IP 白名單          |
-| `status`      | 智力       | 不       | `1` 啟用， `0` 停用 |
+| `id`          | string    | 是      | API Key ID                |
+| `label` | string | 否 | 新標籤 |
+| `permissions` | int       | 否       | 新權限位元遮罩    |
+| `ipWhitelist` | string\[] | 否       | 新 IP 白名單          |
+| `status`      | int       | 否       | `1` 啟用， `0` 停用 |
 
 <span id="delete-api-key" data-sixmm-canonical-anchor="delete-api-key" aria-hidden="true"></span>
 
@@ -114,9 +118,11 @@ Content-Type: application/json
 { "id": "1001" }
 ```
 
+<span id="刪除所有-api-鍵" data-sixmm-anchor-target="delete-all-api-keys" aria-hidden="true"></span>
+
 <span id="delete-all-api-keys" data-sixmm-canonical-anchor="delete-all-api-keys" aria-hidden="true"></span>
 
-## 刪除所有 API 鍵
+## 刪除所有 API Key
 
 ```http
 POST /v1/private/user/api-key/delete-all
@@ -126,7 +132,7 @@ Content-Type: application/json
 
 回應欄位：
 
-| 場地     | 類型  | 描述                |
+| 欄位 | 類型 | 描述 |
 | --------- | ----- | -------------------------- |
 | `deleted` | int64 | 刪除 API 鑰匙數量 |
 
@@ -134,17 +140,17 @@ Content-Type: application/json
 
 ## 相關安全指南
 
-- [認證]（/developer-api/authentication）
-- [請求簽署]（/developer-api/request-signing）
-- 【秘密與簽名】（/sdk/security/secrets-signing）
-- [整合建議]（/developer-api/integration-recommendations）
+- [認證](/zh-TW/developer-api/authentication)
+- [請求簽署](/zh-TW/developer-api/request-signing)
+- [密鑰與簽章](/zh-TW/sdk/security/secrets-signing)
+- [整合建議](/zh-TW/developer-api/integration-recommendations)
 {/* sixmm-localized-link-repair:start */}
-<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" aria-hidden="true"></span>
+<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" data-sixmm-related-locales="zh-TW ar" data-sixmm-related-fallback="related-security-guides" aria-hidden="true"></span>
 
 ## 相關頁面
 
 - [6MM API 認證： JWT 與 API 金鑰](/zh-TW/developer-api/authentication)
 - [請求簽署](/zh-TW/developer-api/request-signing)
-- [Agent SDK 祕密與 HMAC 手語](/zh-TW/sdk/security/secrets-signing)
+- [Agent SDK 密鑰與 HMAC 簽章](/zh-TW/sdk/security/secrets-signing)
 - [整合建議](/zh-TW/developer-api/integration-recommendations)
 {/* sixmm-localized-link-repair:end */}

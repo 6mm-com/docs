@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { frames } from './performance-metrics.mjs';
+import { checkDocsDestination, frames } from './performance-metrics.mjs';
 
 // Cold desktop loads of the public site; kept out of offline CI and regression.
 const origin = 'https://docs.6mm.com';
@@ -40,9 +40,15 @@ try {
         const request = requests.get(requestId);
         if (request) request.bytes = encodedDataLength;
       });
+      session.on('Network.loadingFailed', ({ requestId, errorText, canceled }) => {
+        const request = requests.get(requestId);
+        if (request && !canceled) request.error ??= errorText;
+      });
       session.on('Network.responseReceived', ({ requestId, response }) => {
         const request = requests.get(requestId);
-        if (new URL(response.url).pathname !== '/widget/widget.js' || !request) return;
+        if (!request) return;
+        if (response.status >= 400) request.error = 'HTTP ' + response.status;
+        if (new URL(response.url).pathname !== '/widget/widget.js') return;
         const timing = response.timing;
         request.widgetTiming = {
           reused: response.connectionReused,
@@ -55,25 +61,34 @@ try {
       const response = await page.goto(url.href, { waitUntil: 'load' });
       assert.equal(response?.status(), 200);
       await frames(page, 90);
+      checkDocsDestination(url, page.url());
+      assert.ok(await page.locator('main article').first().isVisible(), 'Missing visible documentation article');
       const navigation = await page.evaluate(() => {
         const nav = performance.getEntriesByType('navigation')[0];
+        const paint = performance.getEntriesByType('paint').find(entry => entry.name === 'first-contentful-paint');
+        if (!Number.isFinite(paint?.startTime)) throw new Error('Missing first contentful paint');
         return {
           responseMs: Math.round(nav.responseStart), loadMs: Math.round(nav.loadEventEnd),
-          fcpMs: Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime || 0),
+          fcpMs: Math.round(paint.startTime),
           eagerLinks: [...document.querySelectorAll('a[data-astro-prefetch="load"], a[data-astro-prefetch="viewport"]')]
             .map(link => link.pathname).slice(0, 10),
         };
       });
       const completed = [];
+      const failures = [];
       const bytes = {}, summarize = ({ url, type, initiator, bytes }) => ({
         path: url.pathname, type, via: initiator.startsWith('https://') ? new URL(initiator).pathname : initiator, bytes,
       });
       for (const request of requests.values()) {
         const url = new URL(request.url);
+        if (request.error) failures.push({ origin: url.origin, path: url.pathname, type: request.type, error: request.error });
         const key = `${url.hostname} ${request.type}`;
         bytes[key] = (bytes[key] || 0) + (request.bytes || 0);
         if (request.bytes > 0) completed.push({ ...request, url });
       }
+      if (failures.length) console.warn('failed requests:', JSON.stringify(failures));
+      assert.ok(!failures.some(entry => entry.origin === origin && ['Script', 'Stylesheet'].includes(entry.type)),
+        'A same-origin script or stylesheet failed to load');
       console.log(path, JSON.stringify(navigation));
       console.log('transfer bytes:', JSON.stringify(bytes));
       const widget = completed.find(request => request.widgetTiming);

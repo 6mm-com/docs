@@ -1,13 +1,13 @@
 ---
-title: "위치"
-description: "6MM 포지션 엔드포인트를 사용하여 오픈 포지션, 마진 세부사항, 레버리지, 미실현 손익, 포지션 관련 거래를 조회합니다."
+title: "포지션"
+description: "6MM 포지션 엔드포인트로 현재 보유 포지션, 증거금 세부 정보, 레버리지, 미실현 손익 및 포지션 관련 작업을 조회합니다."
 slug: developer-api/rest-api/position
 canonical-url: https://docs.6mm.com/ko/developer-api/rest-api/position
 ---
 
 > **주**
 >
-> 포지션 엔드포인트는 거래 허가가 필요합니다.
+> 포지션 엔드포인트에는 거래 권한이 필요합니다.
 
 <span id="set-leverage" data-sixmm-canonical-anchor="set-leverage" aria-hidden="true"></span>
 
@@ -31,7 +31,7 @@ Content-Type: application/json
 
 | 필드       | 유형   | 설명 |
 | ----------- | ------ | ----------- |
-| `symbol`    | string | 상징      |
+| `symbol`    | string | 거래쌍 심볼      |
 | `leverage`  | int32  | 레버리지    |
 | `timestamp` | int64  | 타임스탬프   |
 
@@ -53,11 +53,13 @@ Content-Type: application/json
 }
 ```
 
-`marginMode`: `1` 교차, `2` 고립됐어.
+`marginMode`: `1` 교차 마진, `2` 격리 마진.
+
+<span id="위치-설정" data-sixmm-anchor-target="position-settings" aria-hidden="true"></span>
 
 <span id="position-settings" data-sixmm-canonical-anchor="position-settings" aria-hidden="true"></span>
 
-## 위치 설정
+## 포지션 설정
 
 ```http
 GET /v1/private/position/settings?symbol=BTCUSDT
@@ -67,13 +69,15 @@ GET /v1/private/position/settings?symbol=BTCUSDT
 
 | 필드        | 유형   | 설명             |
 | ------------ | ------ | ----------------------- |
-| `symbol`     | string | 상징                  |
-| `marginMode` | int32  | `1` 십자가, `2` 고립 |
+| `symbol`     | string | 거래쌍 심볼                  |
+| `marginMode` | int32  | `1` 교차 마진, `2` 격리 마진 |
 | `leverage`   | int32  | 레버리지                |
+
+<span id="현재-직책" data-sixmm-anchor-target="current-positions" aria-hidden="true"></span>
 
 <span id="current-positions" data-sixmm-canonical-anchor="current-positions" aria-hidden="true"></span>
 
-## 현재 직책
+## 현재 포지션
 
 ```http
 GET /v1/private/position/positions?symbol=BTCUSDT
@@ -83,31 +87,33 @@ GET /v1/private/position/positions?symbol=BTCUSDT
 
 | 매개변수 | 유형   | 필수 | 설명 |
 | --------- | ------ | -------- | ----------- |
-| `symbol`  | string | 아니       | 상징      |
+| `symbol`  | string | 아니       | 거래쌍 심볼      |
 
 응답 필드:
 
 | 필드                         | 유형   | 설명                |
 | ----------------------------- | ------ | -------------------------- |
-| `positions[].symbol`          | string | 상징                     |
+| `positions[].symbol`          | string | 거래쌍 심볼                     |
 | `positions[].marginMode`      | string | 마진 모드                |
 | `positions[].positionSide`    | string | 포지션 사이드              |
 | `positions[].leverage`        | int32  | 레버리지                   |
-| `positions[].quantity`        | string | 위치 수량          |
-| `positions[].entryPrice`      | string | 입장 가격                |
+| `positions[].quantity`        | string | 포지션 수량          |
+| `positions[].entryPrice`      | string | 진입 가격                |
 | `positions[].breakEvenPrice`  | string | 손익분기점           |
 | `positions[].liqPrice`        | string | 청산 가격          |
 | `positions[].marginRatio`     | string | 마진 비율               |
 | `positions[].unrealizedPnl`   | string | 실현되지 않은 PnL             |
 | `positions[].roe`             | string | 자기자본수익률           |
-| `positions[].nextFundingFee`  | string | 예상 다음 자금 지원 수수료 |
-| `positions[].fundingFeeAccum` | string | 누적 자금 지원 수수료    |
+| `positions[].nextFundingFee`  | string | 다음 예상 펀딩 수수료 |
+| `positions[].fundingFeeAccum` | string | 누적 펀딩 수수료    |
 | `positions[].tpPrice`         | string | 이익 실현 가격          |
 | `positions[].slPrice`         | string | 스톱로스 가격            |
 
+<span id="직책-역사" data-sixmm-anchor-target="position-history" aria-hidden="true"></span>
+
 <span id="position-history" data-sixmm-canonical-anchor="position-history" aria-hidden="true"></span>
 
-## 직책 역사
+## 포지션 내역
 
 ```http
 GET /v1/private/position/history?symbol=BTCUSDT&page=1&pageSize=20
@@ -117,10 +123,10 @@ GET /v1/private/position/history?symbol=BTCUSDT&page=1&pageSize=20
 
 | 매개변수   | 유형   | 필수 | 설명                  |
 | ----------- | ------ | -------- | ---------------------------- |
-| `symbol`    | string | 아니       | 상징                       |
+| `symbol`    | string | 아니       | 거래쌍 심볼                       |
 | `side`      | string | 아니       | `long` / `short`             |
 | `startTime` | int64  | 아니       | 시작 시간                   |
-| `endTime`   | int64  | 아니       | 종말                     |
+| `endTime`   | int64  | 아니       | 종료 시간                     |
 | `page`      | int64  | 아니       | 페이지 번호, 기본 `1`     |
 | `pageSize`  | int64  | 아니       | 페이지당 항목 수, 기본 `20` |
 
@@ -128,20 +134,20 @@ GET /v1/private/position/history?symbol=BTCUSDT&page=1&pageSize=20
 
 | 필드                    | 유형   | 설명               |
 | ------------------------ | ------ | ------------------------- |
-| `list[].symbol`          | string | 상징                    |
+| `list[].symbol`          | string | 거래쌍 심볼                    |
 | `list[].positionSide`    | string | 포지션 사이드             |
 | `list[].leverage`        | int32  | 레버리지                  |
-| `list[].maxQuantity`     | string | 최대 위치 양 |
-| `list[].entryPrice`      | string | 입장 가격               |
-| `list[].closePrice`      | string | 종가               |
+| `list[].maxQuantity`     | string | 최대 포지션 수량 |
+| `list[].entryPrice`      | string | 진입 가격               |
+| `list[].closePrice`      | string | 포지션 종료 가격               |
 | `list[].pnl`             | string | 실현된 PnL              |
 | `list[].roe`             | string | 자기자본수익률          |
 | `list[].marginMode`      | string | 마진 모드               |
 | `list[].triggerMode`     | int32  | 클로즈 트리거 모드        |
-| `list[].fundingFeeAccum` | string | 누적 자금 지원 수수료   |
-| `list[].openedAt`        | int64  | 오픈 타임                 |
-| `list[].closedAt`        | int64  | 마감 시간                |
-| `total`                  | int64  | 총 집단               |
+| `list[].fundingFeeAccum` | string | 누적 펀딩 수수료   |
+| `list[].openedAt`        | int64  | 포지션 진입 시각                 |
+| `list[].closedAt`        | int64  | 포지션 종료 시각                |
+| `total`                  | int64  | 전체 건수               |
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 

@@ -5,7 +5,7 @@ slug: developer-api/websocket/connection-subscription-and-heartbeat
 canonical-url: https://docs.6mm.com/de/developer-api/websocket/connection-subscription-and-heartbeat
 ---
 
-Nutzen Sie WebSocket Streams für Marktdaten und private User-State-Updates, die ohne Umfragen aktuell bleiben müssen.
+Nutzen Sie WebSocket-Streams für Marktdaten und private Aktualisierungen des Benutzerstatus, die ohne wiederholte Abfragen aktuell bleiben müssen.
 
 <span id="connection-url" data-sixmm-canonical-anchor="connection-url" aria-hidden="true"></span>
 
@@ -36,9 +36,11 @@ Erfolgreiche Abonnementbestätigung:
 }
 ```
 
+<span id="abmelden" data-sixmm-anchor-target="unsubscribe" aria-hidden="true"></span>
+
 <span id="unsubscribe" data-sixmm-canonical-anchor="unsubscribe" aria-hidden="true"></span>
 
-## Abmelden
+## Abonnement beenden
 
 ```json
 { "id": "1772007814667", "op": "unsubscribe", "args": ["market.depth.BTCUSDT"] }
@@ -56,7 +58,7 @@ Erfolgreiche Abonnementbestätigung:
 
 ## Nachrichtenumschlag
 
-Öffentliche Vorstöße nutzen eine einheitliche Grenze:
+Nachrichten aus öffentlichen Kanälen verwenden eine einheitliche äußere Struktur:
 
 ```json
 {
@@ -71,32 +73,34 @@ Erfolgreiche Abonnementbestätigung:
 
 ## Betriebsempfehlungen
 
-- Generiere eine eindeutige clientseitige `id` für jede Abonnieren-, Abmelde- und Ping-Anfrage.
-- Behandeln Sie die Wiederverbindung als neue Sitzung und abonnieren Sie erneut erforderliche Themen.
-- Überprüfen Sie, dass die zurückgegebene `topic` mit dem Kanal übereinstimmt, den Ihr Dienst erwartet.
-- Halte die Nachrichtenverarbeitung idempotent, wenn private Bestellungen oder Kontoereignisse betroffen sind.
+- Erzeugen Sie für jede Anfrage zum Abonnieren, zum Abbestellen und für jeden Ping eine eindeutige clientseitige `id`.
+- Behandeln Sie jede Wiederverbindung als neue Sitzung und abonnieren Sie die benötigten öffentlichen Marktdatenthemen erneut manuell.
+- Prüfen Sie, ob der zurückgegebene Wert von `topic` mit dem Kanal übereinstimmt, den Ihr Dienst erwartet.
+- Verarbeiten Sie Nachrichten zu privaten Order- und Kontoereignissen idempotent.
 - Protokollieren Sie Verbindungszustandsänderungen, Abonnementbestätigungen und abnormale Verbindungsabbrüche.
 
 <span id="reconnect-workflow" data-sixmm-canonical-anchor="reconnect-workflow" aria-hidden="true"></span>
 
 ## Workflow Wiederverbinden
 
-1. Schließe oder entsorge die vorherige Buchse und stelle eine neue Verbindung her.
+1. Schließen oder verwerfen Sie den bisherigen Socket und stellen Sie eine neue Verbindung her.
 2. Private Streams mit einem gültigen listenKey oder Zugriffstoken erneut authentifizieren.
-3. Abonniere jedes erforderliche Thema erneut und warte auf erfolgreiche Danksagungen.
-4. Ersetze den lokalen Orderbuch-Status durch einen neuen Snapshot, bevor du inkrementelle Updates anwendest.
-5. Offene Befehle, Positionen und Bilanzen durch REST abzustimmen, falls private Ereignisse übersehen wurden.
+3. Abonnieren Sie alle benötigten öffentlichen Marktdatenthemen erneut manuell und warten Sie auf die Erfolgsbestätigung für jedes Abonnement.
+4. Ersetzen Sie den lokalen Orderbuchzustand durch einen neuen Snapshot, bevor Sie inkrementelle Updates anwenden.
+5. Wenn möglicherweise private Ereignisse verpasst wurden, gleichen Sie offene Orders, Positionen und Kontostände über REST ab.
 
-Nutze bounded exponential backoff mit Jitter für Wiederverbindungsversuche. Ein kontinuierlich wiederverbundener Client sollte die Bediener alarmieren, anstatt es unbegrenzt ohne Sicht zu versuchen.
+Verwenden Sie für Wiederverbindungsversuche eine begrenzte, exponentiell wachsende Wartezeit mit zufälliger Streuung. Wenn ein Client fortlaufend versucht, die Verbindung wiederherzustellen, sollte er das Betriebsteam alarmieren, um endlose unüberwachte Versuche zu vermeiden.
+
+<span id="herzschlag-und-abgestandene-verbindungen" data-sixmm-anchor-target="heartbeat-and-stale-connections" aria-hidden="true"></span>
 
 <span id="heartbeat-and-stale-connections" data-sixmm-canonical-anchor="heartbeat-and-stale-connections" aria-hidden="true"></span>
 
-## Herzschlag und abgestandene Verbindungen
+## Heartbeat und inaktive Verbindungen
 
 - Verfolgen Sie die aktuellste eingehende Nachricht und die erfolgreiche Ping-Bestätigung.
-- Verwenden Sie das für die Produktionsumgebung genehmigte Herzschlagintervall und Leerlaufschwelle.
-- Behandle eine Verbindung als veraltet, wenn der konfigurierte Schwellenwert überschritten wird, selbst wenn der TCP Sockel noch offen erscheint.
-- Keine Abonnements von einem alten Socket wiederverwenden; Abonniere dich nach jeder Wiederverbindung ausdrücklich wieder.
+- Verwenden Sie das für die Produktionsumgebung freigegebene Heartbeat-Intervall und den dort festgelegten Schwellenwert für Inaktivität.
+- Behandeln Sie die Verbindung als veraltet, sobald der konfigurierte Schwellenwert überschritten ist, auch wenn der TCP-Socket noch offen zu sein scheint.
+- Verwenden Sie keine Abonnements der alten Verbindung weiter. Nach erfolgreicher Authentifizierung richtet der Server für die Verbindung automatisch das Abonnement des privaten Kanals des aktuellen Nutzers ein. Für diesen Kanal ist kein manuelles Abonnement erforderlich.
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 

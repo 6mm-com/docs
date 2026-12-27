@@ -9,21 +9,21 @@ canonical-url: https://docs.6mm.com/ja/sdk/trading-widget/options-events
 
 ## オプション
 
-| 分野 | タイプ | デフォルト | 注意事項 |
+| フィールド | タイプ | デフォルト | 注意事項 |
 | --- | --- | --- | --- |
 | baseUrl | string | SDK スクリプトの起源 | iframe ドメイン。パートナーページで明示的に渡します。 |
-| シンボル | string | BTCUSDT | 大文字とストリップ - / _ に正規化されます。 |
-| テーマ | 暗い \| ライト | 暗い | テーマの初期パラメータ。 |
-| ロケール | ja \| en-US \| zh-CN | ブラウザ/デフォルト | 英語と簡体字中国語がサポートされています。 |
-| レイアウト | デフォルト \| コンパクト | デフォルト | 予約されたレイアウト オプション。 |
-| 画面 | object | `showHeader: false`、`showTicker: false`、`hidden: []` | コントロールには、シェル領域と高レベルの取引コンテナが埋め込まれています。 |
-| 認証 | object | なし | 新しい SSO 統合にはパートナー トークンを使用します。 |
+| symbol | string | BTCUSDT | シンボルを大文字に変換し、ハイフン（`-`）とアンダースコア（`_`）を削除します。 |
+| theme | dark \| light | dark | テーマの初期パラメータ。 |
+| locale | en \| en-US \| zh-CN | ブラウザ/デフォルト | 英語と簡体字中国語がサポートされています。 |
+| layout | default \| compact | default | 予約されたレイアウト オプション。 |
+| display | object | `showHeader: false`、`showTicker: false`、`hidden: []` | コントロールには、シェル領域と高レベルの取引コンテナが埋め込まれています。 |
+| auth | object | なし | 新しい SSO 統合にはパートナー トークンを使用します。 |
 
 <span id="display-controls" data-sixmm-canonical-anchor="display-controls" aria-hidden="true"></span>
 
 ## 表示コントロール
 
-`display` は、埋め込まれた取引ページのシェルと高レベルのコンテナを制御します。パートナーの埋め込みでは、PC ヘッダーと底値市場ティッカーはデフォルトで非表示になります。
+`display` は、埋め込まれた取引ページのシェルと高レベルのコンテナを制御します。パートナーの埋め込みでは、PC ヘッダーと画面下部の市場ティッカーはデフォルトで非表示になります。
 
 ```js
 display: {
@@ -33,21 +33,21 @@ display: {
 }
 ```
 
-| 分野 | タイプ | デフォルト | 注意事項 |
+| フィールド | タイプ | デフォルト | 注意事項 |
 | --- | --- | --- | --- |
-| showHeader | boolean | 間違い | iframe 内に PC 埋め込みヘッダーを表示するかどうか。 |
-| showTicker | boolean | 間違い | 埋め込みシェルで底値市場ティッカーを表示するかどうか。 |
-| 隠れた | 弦[] | [] | 取引ページで高レベルのコンテナを非表示にします。 |
+| showHeader | boolean | false | iframe 内に PC 埋め込みヘッダーを表示するかどうか。 |
+| showTicker | boolean | false | 埋め込みシェルで画面下部の市場ティッカーを表示するかどうか。 |
+| hidden | string[] | [] | 取引ページで高レベルのコンテナを非表示にします。 |
 
 サポートされている `display.hidden` 値:
 
-| 価値 | 容器 |
+| 値 | コンテナ |
 | --- | --- |
-| チャート | チャートコンテナ |
+| chart | チャートコンテナ |
 | orderBook | オーダーブックコンテナ |
 | orderForm | オーダーフォームパネル |
-| ポジション | 底値ポジションとオープン注文パネル |
-| アカウント | アカウント資産コンテナ |
+| positions | 画面下部のポジションと未約定注文のパネル |
+| account | アカウント資産コンテナ |
 
 `display.hidden` はコンテナ全体のみを非表示にします。コンテナ内の個々のボタン、フィールド、ツールは非表示になりません。現在のビューポートにマップされない値は無視されます。
 
@@ -57,15 +57,15 @@ display: {
 
 | イベント | トリガー |
 | --- | --- |
-| 準備ができて | iframeの初期化が完了しました。 |
-| エラー | SDK、iframe、または認証エラー。 |
-| 状態変更済み | SDK ライフサイクル状態が変更されました。 |
+| ready | iframeの初期化が完了しました。 |
+| error | SDK、iframe、または認証エラー。 |
+| state_changed | SDK ライフサイクル状態が変更されました。 |
 | auth_state_changed | パートナートークンの認証状態が変更されました。 |
-| シンボル変更済み | 実際の iframe シンボルが変更されました。 |
-| ロケール_変更済み | 実際の iframe ロケールが変更されました。 |
-| 注文_作成済み | ユーザーが iframe 内で注文を作成しました。 |
-| 注文_失敗 | 注文の送信に失敗しました。 |
-| 破壊された | SDK インスタンスが破壊されました。 |
+| symbol_changed | 実際の iframe シンボルが変更されました。 |
+| locale_changed | 実際の iframe ロケールが変更されました。 |
+| order_created | ユーザーが iframe 内で注文を作成しました。 |
+| order_failed | 注文の送信に失敗しました。 |
+| destroyed | SDK インスタンスが破壊されました。 |
 
 <span id="related-widget-guides" data-sixmm-canonical-anchor="related-widget-guides" aria-hidden="true"></span>
 
@@ -82,7 +82,7 @@ display: {
 
 Java Agent SDK とブラウザ Trading Widget SDK は独立してバージョン管理されています。秒単位の取引の場合は、現在のウィジェット機能を使用し、ページと取引モードの両方を明示的に選択します。
 
-| オプション | 価値観 | 意味 |
+| オプション | 値 | 意味 |
 | --- | --- | --- |
 | `page` | `up-down`、`high-low`、`grid-prediction` | 秒取引の商品ページです。 |
 | `tradingMode` | `real`、`demo` | デフォルトは `real` です。バックエンドの資金調達環境と明示的に一致します。 |

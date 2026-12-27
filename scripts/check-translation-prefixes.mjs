@@ -20,6 +20,15 @@ assert.match(lines[5], /^## /);
 assert.match(lines[6], /^- /);
 assert.match(lines[7], /^1\. /);
 assert.equal(lines[9], "const comparison = a > b;", "Fenced code stays untouched");
+const titles = extractDocumentRecords([
+  "---", "---", "> **Planned — not yet launched**", "> > **Check SDK access**  \r", "> **SDK**",
+  "> **See** the other section.",
+].join("\n"));
+const [planned, nested, inline] = titles.records;
+assert.equal(planned.text, "Planned — not yet launched");
+assert.equal(planned.prefix + planned.restore("  لم يتم الإطلاق بعد  ") + planned.suffix, "> **لم يتم الإطلاق بعد**");
+assert.equal(nested.prefix + nested.restore(nested.text) + nested.suffix, titles.lines[3]);
+assert.equal(inline.text, "**See** the other section.");
 assert.deepEqual(extractDocumentRecords("Title\n---\nBody").records, [], "A later separator cannot open frontmatter");
 const indented = extractDocumentRecords(" ---\r\ntitle: Example\r\n---\r\n  ```js\r\nHidden\r\n  ```\r\nVisible");
 assert.deepEqual(indented.records.map(record => record.text), ["Example", "Visible"]);
@@ -44,4 +53,40 @@ const mixed = extractDocumentRecords([
 assert.deepEqual(mixed.records.map(record => record.text), ["Name", "Read", "Guide", "More"]);
 assert.equal(mixed.lines[2], "|  [[[attr000000]]]  | int64 | [[[[attr000001]]]](/guide) | 中文 |");
 assert.equal(mixed.lines[3], '<Card title="[[[attr000002]]]"><b>  [[[attr000003]]]  </b></Card>');
-console.log("Translation prefix checks passed: linked quotes, nested quotes, headings, lists and fenced code.");
+const types = extractDocumentRecords([
+  "---", "---", "| int | string\\[] | string[] | bool | An int value |",
+].join("\n"));
+assert.deepEqual(types.records.map(record => record.text), ["An int value"]);
+assert.equal(types.lines[2], "| int | string\\[] | string[] | bool | [[[attr000000]]] |");
+const widget = extractDocumentRecords([
+  "---", "---", "| Field | Type | Default | Notes |", "| --- | --- | --- | --- |",
+  "| theme | dark \\| light | dark | Initial theme |",
+  "| showTicker | boolean | false | Market ticker |", "",
+  "| Event | Trigger |", "| --- | --- |", "| ready | Loaded |",
+].join("\n"), "docs/pages/sdk/trading-widget/options-events.mdx");
+assert.deepEqual(widget.records.map(record => record.text), [
+  "Field", "Type", "Default", "Notes", "Initial theme", "Market ticker", "Event", "Trigger", "Loaded",
+]);
+assert.ok(widget.lines[4].startsWith("| theme | dark \\| light | dark |"));
+const methods = extractDocumentRecords([
+  "---", "---", "## destroy()", "## Summary", "", "| Method | Purpose |",
+  "| --- | --- |", "| setTheme(theme) | Change the theme |",
+].join("\n"), "docs/pages/sdk/trading-widget/instance-methods.mdx");
+assert.deepEqual(methods.records.map(record => record.text), ["Summary", "Method", "Purpose", "Change the theme"]);
+for (const term of ["partner-token", "agent-sso", "auth_exchange_failed", "token_provider_missing",
+  "auth.tokenProvider", "TradingWidget.create()"]) {
+  const protectedTerm = protectText(term);
+  assert.equal(protectedTerm.text, "[[[ph000000]]]");
+  assert.equal(protectedTerm.restore(protectedTerm.text), term);
+}
+const contact = extractDocumentRecords([
+  "---", "---", "[Telegram](https://t.me/example)", "[Contact](mailto:support@example.com)",
+  "[Upgrade](https://example.com/sdk#旧-sdk-升级)",
+].join("\n"));
+assert.deepEqual(contact.records.map(record => record.text), ["[[[ph000000]]]", "Contact", "Upgrade"]);
+assert.equal(contact.records[0].restore(contact.records[0].text), "Telegram");
+assert.deepEqual(contact.lines.slice(2), [
+  "[[[[attr000000]]]](https://t.me/example)", "[[[[attr000001]]]](mailto:support@example.com)",
+  "[[[[attr000002]]]](https://example.com/sdk#旧-sdk-升级)",
+]);
+console.log("Translation prefix checks passed: linked quotes, nested quotes, headings, lists, contacts and fenced code.");

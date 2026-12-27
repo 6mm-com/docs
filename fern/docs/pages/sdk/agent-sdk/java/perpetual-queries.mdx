@@ -50,15 +50,15 @@ The order query must pass `orderCategory=NORMAL` or `CONDITIONAL`. Use `orderId`
 | Query | Available business filters |
 | --- | --- |
 | Current order | `orderCategory`, `symbol` |
-| historical order | `orderCategory`, `symbol`, `startTime`, `endTime`, `orderId`, `conditionId`, `clientOrderId`, `side`, `status` |
-| make a deal | `symbol`, `startTime`, `endTime`, `orderId` |
+| Order history | `orderCategory`, `symbol`, `startTime`, `endTime`, `orderId`, `conditionId`, `clientOrderId`, `side`, `status` |
+| Trade fills | `symbol`, `startTime`, `endTime`, `orderId` |
 | Current position | `symbol` |
 | Historical positions | `symbol`, `startTime`, `endTime`, `positionSide` |
-| Contract changes | `startTime`, `endTime`, `assetType`, `changeType` |
+| Contract ledger entries | `startTime`, `endTime`, `assetType`, `changeType` |
 
 The time of historical query is Unix **milliseconds**, and the interval is `[startTime, endTime)`; the time of requesting signature is `timestamp` is Unix **seconds**. It is recommended to fix the UTC time window and query in segments; use UTC for daily reconciliation. Status and type use platform contract enumeration and are not translated into Chinese strings by themselves.
 
-`limit` Default is 500, range is 1~1000; the page size does not guarantee that the same number will be returned every time. The six interfaces currently share a query quota of 2 times per second and 4 bursts per merchant, and the maximum concurrency limit for each merchant within the instance is 2. The merchant side uses a unified queue, and it is recommended to start with sequential paging and a smaller history window.
+`limit` defaults to 500 and accepts values from 1 to 1000. The number of records returned may vary by page. All six endpoints share a per-merchant quota of 2 requests per second with a burst allowance of 4 requests. Each instance allows up to 2 concurrent queries per merchant. Use a single queue per merchant. Start with sequential pagination and a small time window for historical queries.
 
 <span data-sixmm-canonical-anchor="java-query-examples" aria-hidden="true"></span>
 
@@ -75,7 +75,7 @@ current.limit = 100;
 PerpetualResponse currentPage = client.listCurrentPerpetualOrders(current);
 ```
 
-Query the contract changes in the last hour and process the cursor. The following example does not automatically retry; when the actual application encounters current limitation or temporary failure, follow the linked related guide to restore the same page.
+This example pages through the last hour of perpetual account ledger entries using a cursor. It does not retry automatically. If a request is rate limited or fails temporarily, retry the same page as described below. The enclosing method must catch `InterruptedException` from `Thread.sleep` or declare `throws InterruptedException`.
 
 ```java
 PerpetualLedgerRequest ledger = new PerpetualLedgerRequest();
@@ -132,7 +132,7 @@ The cursor is the paging position of a query, not a reliable incremental subscri
 
 ### Errors and recovery
 
-HTTP success does not mean business success, you must check `code`. Java SDK will throw a business error as `AgentApiException`.
+Check `code` even when the HTTP request succeeds. The Java SDK throws `AgentApiException` if the API returns a nonzero business code. An empty `platformUserIds` list triggers `AgentSdkException` locally before the SDK sends a request, so there is no server error code.
 
 | Business code | Typical meaning | Handling |
 | --- | --- | --- |
@@ -144,7 +144,7 @@ HTTP success does not mean business success, you must check `code`. Java SDK wil
 | `6904` | Service is temporarily unavailable, concurrency or query resource protection | Reduce concurrency and shrink windows; contact support if the error persists |
 | `6905` | The shared quota for six types of queries has been exhausted | Back off, then retry the original failed page |
 
-The `cursor` and all filter conditions of the original failed page will be retained after current limiting, timeout or temporary failure; each time SDK is re-called, new `timestamp`, `nonce`, `sign` will be generated. You cannot jump directly to the next page, and you cannot treat failures as empty results. SDK is not responsible for automatically retrying fund transactions.
+After a rate limit, timeout or temporary failure, retry the failed page with the same `cursor` and filters. Each SDK call generates fresh values for `timestamp`, `nonce` and `sign`. Do not skip to the next page or treat a failure as an empty result. The SDK does not automatically retry fund transactions.
 
 
 <span data-sixmm-canonical-anchor="common-response-and-pagination" aria-hidden="true"></span>
@@ -175,7 +175,7 @@ The structure of each `data.items[]`:
 | conditional orders | `CONDITION_ORDER` | `data.conditionId` |
 | Trade fill details | `TRADE_FILL` | `data.fillId`, not tradeId |
 | Current/historical positions | `POSITION` | `data.positionId` |
-| Contract ledger records | `ACCOUNT_LEDGER` | Single account change detail identification, ** is not data.ledgerId** |
+| Contract ledger records | `ACCOUNT_LEDGER` | ID of a single ledger detail. **Do not substitute `data.ledgerId` for this ID.** |
 
 The same `ledgerId` can separate multiple details such as handling fees, profit and loss, etc.; pressing ledgerId to remove duplicates will cause data loss. IDs from different resources cannot be mixed. See the linked related guide of the Access Guide for paging and field saving rules.
 
@@ -207,14 +207,14 @@ The same `ledgerId` can separate multiple details such as handling fees, profit 
 
 The spelling of CANCELED for an ordinary order is different from that of CANCELLED for a conditional order; triggering of a conditional order does not mean that the generated ordinary order has been filled. Do not reuse the same set of status translation tables for all resources.
 
-Conditional order marginMode returns CROSS / ISOLATED; historical ordinary orders and positions currently return "1" / "2", which are cross/isolated margin respectively. marginMode is currently not available for ordinary orders. Merchants can normalize by resource in their own display layer, and the original values ​​still need to be saved.
+For CONDITIONAL orders, marginMode is CROSS or ISOLATED. Historical NORMAL orders and both current and historical positions return "1" (cross margin) or "2" (isolated margin). Current NORMAL orders omit marginMode. Partners may normalize the values by resource for display and must retain the original values.
 
 
 <span data-sixmm-canonical-anchor="fields-declared-in-the-model-but-not-provided-in-this-query" aria-hidden="true"></span>
 
 ## Fields declared in the model but not provided in this query
 
-Generic RecordData / Java The PerpetualData model also declares the following fields, but the current six-category production read logic does not populate them. **Should not be listed as available business data, nor should field defaults be substituted for real results. **
+The shared RecordData model and the Java PerpetualData model declare the following fields. The six production queries currently leave them unpopulated. **Do not list these fields as available business data or use their default values in place of actual results.**
 
 | Field | Model type | current boundary |
 | --- | --- | --- |

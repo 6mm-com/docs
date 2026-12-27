@@ -1,6 +1,6 @@
 ---
 title: "Підписання запитів"
-description: "Підписуйте 6MM API запити за допомогою HMAC-SHA256 з використанням необхідного корисного навантаження, часової познаки, ключа API , заголовків підписів і правил верифікації."
+description: "Підписуйте запити до API 6MM за допомогою HMAC-SHA256. Передавайте X-API-KEY у заголовку, а timestamp і signature у рядку запиту URL."
 slug: developer-api/request-signing
 canonical-url: https://docs.6mm.com/uk/developer-api/request-signing
 ---
@@ -13,12 +13,14 @@ canonical-url: https://docs.6mm.com/uk/developer-api/request-signing
 | -------- | ----------- | ------------------- | --------------------------------------------- |
 | Заголовок   | `X-API-KEY` | Так                 | `apiKey` повертається, коли створюється API Key |
 | Запит    | `timestamp` | Так                 | Мілісекундний часовий штамп Unix                    |
-| Запит    | `signature` | Так                 | HMAC-SHA256 підпис, малий шестилітник   |
-| Кузов     | JSON        | Залежить від кінцевої точки | POST / PUT / DELETE запит              |
+| Запит    | `signature` | Так                 | Підпис HMAC-SHA256 у вигляді шістнадцяткового рядка з малими літерами   |
+| Тіло     | JSON        | Залежить від кінцевої точки | Тіло запиту POST / PUT / DELETE              |
+
+<span id="сигнатурне-корисне-навантаження" data-sixmm-anchor-target="signature-payload" aria-hidden="true"></span>
 
 <span id="signature-payload" data-sixmm-canonical-anchor="signature-payload" aria-hidden="true"></span>
 
-## Сигнатурне корисне навантаження
+## Дані для підпису
 
 ```
 payload = queryStringWithoutSignature + requestBody
@@ -32,7 +34,7 @@ signature = HMAC-SHA256(apiSecret, payload)
 * Сервер перевіряє початковий рядок запиту після видалення `signature`; він не змінює порядок параметрів запиту.
 * Порядок параметра запиту, який використовується для підписання, повинен відповідати фактичному запиту URL.
 * Якщо існує тіло запиту, JSON рядок, що використовується для підписання, повинен точно збігатися з фактичним переданим тілом.
-* Шляхи, пов'язані з порядком, виконують перевірки повтору підпису. Повторне використання одного й того ж підпису протягом короткого періоду повертає `Signature replay detected`.
+* На шляхах, пов’язаних з ордерами, перевіряється повторне використання підпису. Повторне використання одного й того ж підпису протягом короткого періоду повертає `Signature replay detected`.
 
 <span id="server-time" data-sixmm-canonical-anchor="server-time" aria-hidden="true"></span>
 

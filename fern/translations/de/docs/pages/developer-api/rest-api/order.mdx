@@ -7,11 +7,13 @@ canonical-url: https://docs.6mm.com/de/developer-api/rest-api/order
 
 > **Anmerkung**
 >
-> Order-Endpunkte benötigen Handelsberechtigungen.
+> Order-Endpunkte erfordern eine Handelsberechtigung.
+
+<span id="platzanordnung" data-sixmm-anchor-target="place-order" aria-hidden="true"></span>
 
 <span id="place-order" data-sixmm-canonical-anchor="place-order" aria-hidden="true"></span>
 
-## Platzanordnung
+## Order platzieren
 
 ```http
 POST /v1/private/order/place
@@ -57,12 +59,14 @@ Content-Type: application/json
 | --------------- | ------ | ----------------------- |
 | `orderId`       | string | Server-Order-ID         |
 | `clientOrderId` | string | Client-definierte Order-ID |
-| `status`        | string | Status des Ordens            |
+| `status`        | string | Orderstatus            |
 | `timestamp`     | int64  | Zeitstempel               |
+
+<span id="chargenorders" data-sixmm-anchor-target="batch-place-orders" aria-hidden="true"></span>
 
 <span id="batch-place-orders" data-sixmm-canonical-anchor="batch-place-orders" aria-hidden="true"></span>
 
-## ChargenOrders
+## Mehrere Orders platzieren
 
 ```http
 POST /v1/private/order/batch-place
@@ -91,12 +95,14 @@ Content-Type: application/json
 | Spielfeld          | Typ  | Beschreibung                 |
 | -------------- | ----- | --------------------------- |
 | `successCount` | int32 | Anzahl erfolgreicher Orders |
-| `failedCount`  | int32 | Anzahl fehlgeschlagener Aufträge     |
+| `failedCount`  | int32 | Anzahl fehlgeschlagener Orders     |
 | `results[]`    | array | Ergebnis für jede Order       |
+
+<span id="platzzustandsreihenfolge" data-sixmm-anchor-target="place-condition-order" aria-hidden="true"></span>
 
 <span id="place-condition-order" data-sixmm-canonical-anchor="place-condition-order" aria-hidden="true"></span>
 
-## Platzzustandsreihenfolge
+## Bedingte Order platzieren
 
 ```http
 POST /v1/private/order/place-condition
@@ -116,24 +122,26 @@ Content-Type: application/json
 | `timeInForce`   | string | Nein                     | `GTC` / `IOC` / `FOK` / `GTE_GTC`                                                           |
 | `reduceOnly`    | bool   | Nein                     | Nur reduzieren                                                                                 |
 | `clientOrderId` | string | Nein                     | Client-definierte Order-ID                                                                     |
-| `stopPrice`     | string | Bedingt erforderlich | Abzugspreis                                                                               |
+| `stopPrice`     | string | Bedingt erforderlich | Auslösepreis                                                                               |
 | `workingType`   | string | Nein                     | `MARK_PRICE` / `CONTRACT_PRICE`, Standard `CONTRACT_PRICE`                                   |
 | `priceProtect`  | bool   | Nein                     | Ob Preisschutz aktiviert ist                                                         |
-| `activatePrice` | string | Bedingt erforderlich | Nachlaufender Order-Aktivierungspreis                                                             |
-| `callbackRate`  | string | Bedingt erforderlich | Rückruf-Rate für nachfolgende Orders                                                                |
+| `activatePrice` | string | Bedingt erforderlich | Aktivierungspreis der Trailing-Stop-Order |
+| `callbackRate`  | string | Bedingt erforderlich | Callback-Rate der Trailing-Stop-Order |
 | `closePosition` | bool   | Nein                     | Schließen Sie die gesamte Position                                                                   |
 
 **Antwortfelder:**
 
 | Spielfeld             | Typ   | Beschreibung            |
 | ----------------- | ------ | ---------------------- |
-| `conditionId`     | string | Zustandsordnungs-ID     |
-| `conditionStatus` | string | Status der Zustandsordnung |
+| `conditionId`     | string | ID der bedingten Order     |
+| `conditionStatus` | string | Status der bedingten Order |
 | `timestamp`       | int64  | Zeitstempel              |
+
+<span id="platzierungsstrategie-reihenfolge" data-sixmm-anchor-target="place-strategy-order" aria-hidden="true"></span>
 
 <span id="place-strategy-order" data-sixmm-canonical-anchor="place-strategy-order" aria-hidden="true"></span>
 
-## Platzierungsstrategie-Reihenfolge
+## Strategieorder platzieren
 
 ```http
 POST /v1/private/order/place-strategy
@@ -145,19 +153,19 @@ Content-Type: application/json
 | Parameter      | Typ   | Erforderlich | Beschreibung             |
 | -------------- | ------ | -------- | ----------------------- |
 | `strategyType` | string | Ja      | `OTOCO` / `OTO` / `OCO` |
-| `subOrderList` | array  | Ja      | Unterordnungsliste          |
+| `subOrderList` | array  | Ja      | Liste der Unterorders          |
 
 Felder in `subOrderList[]` sind größtenteils identisch mit Normalordnungen und Bedingungsordnungen, mit zusätzlichen Abhängigkeitsfeldern:
 
 | Parameter        | Typ   | Beschreibung                                     |
 | ---------------- | ------ | ----------------------------------------------- |
-| `strategySubId`  | int64  | Unterordnungs-ID                                    |
-| `firstDrivenId`  | int64  | Erste Fahrbefehls-ID. `0` bedeutet keine Abhängigkeit |
+| `strategySubId`  | int64  | ID der Unterorder                                    |
+| `firstDrivenId`  | int64  | ID der ersten Order, von der die Unterorder abhängt. `0` bedeutet keine Abhängigkeit |
 | `firstDrivenOn`  | string | Erste Auslöserbedingung                         |
-| `firstTrigger`   | string | Erste Abzugswirkung                            |
-| `secondDrivenId` | int64  | Zweiter Fahrbefehls-ID                         |
+| `firstTrigger`   | string | Erste Auslöseaktion                            |
+| `secondDrivenId` | int64  | ID der zweiten Order, von der die Unterorder abhängt                         |
 | `secondDrivenOn` | string | Zweite Auslöserbedingung                        |
-| `secondTrigger`  | string | Zweite Abzugswirkung                           |
+| `secondTrigger`  | string | Zweite Auslöseaktion                           |
 
 **Antwortfelder:**
 
@@ -167,9 +175,11 @@ Felder in `subOrderList[]` sind größtenteils identisch mit Normalordnungen und
 | `strategyStatus` | string | Strategiestatus |
 | `timestamp`      | int64  | Zeitstempel       |
 
+<span id="abfrage-einzelordnung" data-sixmm-anchor-target="query-single-order" aria-hidden="true"></span>
+
 <span id="query-single-order" data-sixmm-canonical-anchor="query-single-order" aria-hidden="true"></span>
 
-## Abfrage-Einzelordnung
+## Einzelne Order abfragen
 
 ```http
 GET /v1/private/order?symbol=BTCUSDT&orderId=2022543809547603968
@@ -185,9 +195,11 @@ GET /v1/private/order?symbol=BTCUSDT&orderId=2022543809547603968
 
 Mindestens eines von `orderId` und `clientOrderId` muss bereitgestellt werden. Wenn beide angegeben sind, führt der Server unter beiden Bedingungen eine exakte Übereinstimmung durch.
 
+<span id="aktuelle-normalordnungen" data-sixmm-anchor-target="current-normal-orders" aria-hidden="true"></span>
+
 <span id="current-normal-orders" data-sixmm-canonical-anchor="current-normal-orders" aria-hidden="true"></span>
 
-## Aktuelle Normalordnungen
+## Aktuelle reguläre Orders
 
 ```http
 GET /v1/private/order/current?symbol=BTCUSDT
@@ -198,7 +210,7 @@ GET /v1/private/order/current?symbol=BTCUSDT
 | Parameter     | Typ   | Erforderlich | Beschreibung        |
 | ------------- | ------ | -------- | ------------------ |
 | `symbol`      | string | Nein       | Symbol             |
-| `limit`       | int32  | Nein       | Rücklauf-Zählbegrenzung |
+| `limit`       | int32  | Nein       | Höchstzahl der zurückgegebenen Einträge |
 | `lastOrderId` | int64  | Nein       | Cursorfeld       |
 
 **Antwortfelder:**
@@ -206,11 +218,13 @@ GET /v1/private/order/current?symbol=BTCUSDT
 | Spielfeld    | Typ  | Beschreibung               |
 | -------- | ----- | ------------------------- |
 | `list[]` | array | Aktuelle Normalordnungsliste |
-| `total`  | int32 | Graf                     |
+| `total`  | int32 | Anzahl                     |
+
+<span id="befehle-zum-aktuellen-zustand" data-sixmm-anchor-target="current-condition-orders" aria-hidden="true"></span>
 
 <span id="current-condition-orders" data-sixmm-canonical-anchor="current-condition-orders" aria-hidden="true"></span>
 
-## Befehle zum aktuellen Zustand
+## Aktuelle bedingte Orders
 
 ```http
 GET /v1/private/order/current-condition?symbol=BTCUSDT
@@ -222,9 +236,11 @@ GET /v1/private/order/current-condition?symbol=BTCUSDT
 | --------- | ------ | -------- | ----------- |
 | `symbol`  | string | Nein       | Symbol      |
 
+<span id="historische-normalordnungen" data-sixmm-anchor-target="historical-normal-orders" aria-hidden="true"></span>
+
 <span id="historical-normal-orders" data-sixmm-canonical-anchor="historical-normal-orders" aria-hidden="true"></span>
 
-## Historische Normalordnungen
+## Historische reguläre Orders
 
 ```http
 GET /v1/private/order/history?symbol=BTCUSDT&page=1&pageSize=20
@@ -245,9 +261,11 @@ GET /v1/private/order/history?symbol=BTCUSDT&page=1&pageSize=20
 | `page`          | int64  | Nein       | Seitenzahl, Standard- `1`                 |
 | `pageSize`      | int64  | Nein       | Elemente pro Seite, Standard `20`             |
 
+<span id="historische-zustandsordnungen" data-sixmm-anchor-target="historical-condition-orders" aria-hidden="true"></span>
+
 <span id="historical-condition-orders" data-sixmm-canonical-anchor="historical-condition-orders" aria-hidden="true"></span>
 
-## Historische Zustandsordnungen
+## Historische bedingte Orders
 
 ```http
 GET /v1/private/order/history-condition?symbol=BTCUSDT&page=1&pageSize=20
@@ -265,9 +283,11 @@ GET /v1/private/order/history-condition?symbol=BTCUSDT&page=1&pageSize=20
 | `page`      | int64  | Nein       | Seitenzahl, Standard- `1`       |
 | `pageSize`  | int64  | Nein       | Elemente pro Seite, Standard `20`   |
 
+<span id="handelsrekorde" data-sixmm-anchor-target="trade-records" aria-hidden="true"></span>
+
 <span id="trade-records" data-sixmm-canonical-anchor="trade-records" aria-hidden="true"></span>
 
-## Handelsrekorde
+## Ausführungshistorie
 
 ```http
 GET /v1/private/order/trades?symbol=BTCUSDT&page=1&pageSize=20
@@ -323,9 +343,11 @@ Content-Type: application/json
 
 `clientOrderId` kann auch verwendet werden, um eine Order zu stornieren.
 
+<span id="änderungsanordnung" data-sixmm-anchor-target="amend-order" aria-hidden="true"></span>
+
 <span id="amend-order" data-sixmm-canonical-anchor="amend-order" aria-hidden="true"></span>
 
-## Änderungsanordnung
+## Order ändern
 
 ```http
 POST /v1/private/order/move
@@ -345,9 +367,11 @@ Content-Type: application/json
 
 `quantity` ist die endgültige GesamtOrdersmenge nach der Änderung, nicht die verbleibende Menge.
 
+<span id="chargenänderungsanordnungen" data-sixmm-anchor-target="batch-amend-orders" aria-hidden="true"></span>
+
 <span id="batch-amend-orders" data-sixmm-canonical-anchor="batch-amend-orders" aria-hidden="true"></span>
 
-## Chargenänderungsanordnungen
+## Mehrere Orders ändern
 
 ```http
 POST /v1/private/order/batch-move
@@ -369,9 +393,11 @@ Content-Type: application/json
 }
 ```
 
+<span id="orders-in-chargen-stornieren" data-sixmm-anchor-target="batch-cancel-orders" aria-hidden="true"></span>
+
 <span id="batch-cancel-orders" data-sixmm-canonical-anchor="batch-cancel-orders" aria-hidden="true"></span>
 
-## Orders in Chargen stornieren
+## Mehrere Orders stornieren
 
 ```http
 POST /v1/private/order/batch-cancel
@@ -391,9 +417,11 @@ Content-Type: application/json
 }
 ```
 
+<span id="alle-abbrechen" data-sixmm-anchor-target="cancel-all" aria-hidden="true"></span>
+
 <span id="cancel-all" data-sixmm-canonical-anchor="cancel-all" aria-hidden="true"></span>
 
-## Alle abbrechen
+## Alle Orders stornieren
 
 ```http
 POST /v1/private/order/batch-cancel-all
@@ -405,13 +433,15 @@ Content-Type: application/json
 | Parameter    | Typ   | Erforderlich | Beschreibung                                                                         |
 | ------------ | ------ | -------- | ----------------------------------------------------------------------------------- |
 | `symbol`     | string | Nein       | Symbol                                                                              |
-| `cancelType` | int32  | Nein       | `0` alle Normalbefehle, `1` nur Limitbefehle, `2` alle Bedingungsbefehle. Standard- `0` |
+| `cancelType` | int32  | Nein       | `0` alle regulären Orders, `1` nur Limit-Orders, `2` alle bedingten Orders. Standardwert `0` |
 
 Stornieren-alle für normale Orders wird asynchron akzeptiert. Der Endstatus sollte durch WebSocket `ORDER_TRADE_UPDATE` - oder Abfrage-Endpunkte bestimmt werden.
 
+<span id="bedingungsbefehl-abbrechen" data-sixmm-anchor-target="cancel-condition-order" aria-hidden="true"></span>
+
 <span id="cancel-condition-order" data-sixmm-canonical-anchor="cancel-condition-order" aria-hidden="true"></span>
 
-## Bedingungsbefehl abbrechen
+## Bedingte Order stornieren
 
 ```http
 POST /v1/private/order/cancel-condition
@@ -427,9 +457,11 @@ Content-Type: application/json
 }
 ```
 
+<span id="details-der-strategiereihenfolge" data-sixmm-anchor-target="strategy-order-detail" aria-hidden="true"></span>
+
 <span id="strategy-order-detail" data-sixmm-canonical-anchor="strategy-order-detail" aria-hidden="true"></span>
 
-## Details der Strategiereihenfolge
+## Details zur Strategieorder
 
 ```http
 GET /v1/private/order/strategy?strategyId=2022543809547603968
@@ -451,6 +483,6 @@ GET /v1/private/order/strategy?strategyId=2022543809547603968
 ## Verwandte Dokumentation
 
 - [Befehlstypen](/de/trading/order-types)
-- [Gemeine Enume](/de/developer-api/common-enums)
+- [Gemeinsame Enums](/de/developer-api/common-enums)
 - [Privatbenutzerkanal](/de/developer-api/websocket/private-user-channel)
 - [Integrationsempfehlungen](/de/developer-api/integration-recommendations)

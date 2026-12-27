@@ -15,8 +15,8 @@ Alle vier Ereignistypen verwenden den einzelnen konfigurierten Rückruf des Hän
 
 | `event` | Bedeutung | `targetStatus` / Deduplizierungsschlüssel |
 | --- | --- | --- |
-| `transfer.completed` | Terminalstatus übertragen, einschließlich einer Aktualisierung der ursprünglichen Bestellung nach der Stornierung; nicht unbedingt erfolgreich | `SUCCESS` / `FAILED` / `REVERSED`; `orderType:orderId:targetStatus` |
-| `reverse.completed` | Status des Umkehrauftragsterminals | `SUCCESS` / `FAILED`; `orderType:orderId:targetStatus` |
+| `transfer.completed` | Endstatus der Übertragung, einschließlich der Aktualisierung des ursprünglichen Auftrags nach der Rückbuchung. Die Übertragung war nicht unbedingt erfolgreich | `SUCCESS` / `FAILED` / `REVERSED`; `orderType:orderId:targetStatus` |
+| `reverse.completed` | Endstatus des Rückbuchungsauftrags | `SUCCESS` / `FAILED`; `orderType:orderId:targetStatus` |
 | `transfer.dead` | Der endgültige Status der Mittelbestellung bleibt nach Wiederholungsversuchen unbestätigt und muss manuell abgeglichen werden. kein bestätigter Fehler | `DEAD`; `orderType:orderId:targetStatus` |
 | `liquidation.warning` | Warnung vor Liquidationsrisiko, ohne Order-Terminal-State-Felder | `liquidation.warning:notificationId` |
 
@@ -40,10 +40,10 @@ Behalten Sie die Deduplizierung im Händler- und `environment`-Bereich bei und �
 | `occurredAt` | JSON Nummer; Unix-Millisekunden, als die Warnung ausgelöst wurde, nicht als die HTTP-Lieferung eintraf. |
 | `object` | `type=CROSS`: Cross-Margin-Konto mit leeren Zeichenfolgen für `symbol`, `side` und `positionId`. `ISOLATED`: Position mit isolierter Marge, die den entsprechenden Vertrag, die entsprechende Seite und die entsprechende Positions-ID trägt. |
 | `episode` | Zeichenfolge; aktuelle Warnfolge. `FIRST` bedeutet nicht die allererste Warnung des Benutzers. |
-| `stateVersion` / `configVersion` | Saiten; Upstream-Status/Konfigurationsversion. Verwerfen Sie Benachrichtigungen, die auf diesen Feldern basieren, nicht unabhängig voneinander. |
+| `stateVersion` / `configVersion` | Zeichenfolgen; Upstream-Status/Konfigurationsversion. Verwerfen Sie Benachrichtigungen, die auf diesen Feldern basieren, nicht unabhängig voneinander. |
 | `riskRatio` / `minLargePositionValue` / `liquidationHighRiskThreshold` | Dezimalzeichenfolgen für das Risikoverhältnis, den normalen Warnschwellenwert und den Schwellenwert für hohes Risiko. Präzision bewahren; Upstream berechnet die Schwellenwertregeln. |
 | `environment` | `PRODUCTION` / `SIMULATED`; durch die konfigurierte Fondsumgebung isolieren, nicht durch einen Servernamen. |
-| `agentId` / `agentCode` / `agentUserId` | Saiten; Agenten-ID, Agentencode und händlerseitige Benutzer-ID. |
+| `agentId` / `agentCode` / `agentUserId` | Zeichenfolgen; Agenten-ID, Agentencode und händlerseitige Benutzer-ID. |
 | `platformUserId` | Zeichenfolge; Benutzer-ID der öffentlichen Plattform, die mit dem Bindungsergebnis übereinstimmt, nicht mit dem internen `user_id` des Dienstes. |
 
 ```json

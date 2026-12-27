@@ -1,6 +1,6 @@
 ---
 title: "Подписание запросов"
-description: "Подписывайте 6MM API запросы с помощью HMAC—SHA256 с использованием необходимой полезной нагрузки, временной метки, ключа API , заголовков подписи и правил верификации."
+description: "Подписывайте запросы к API 6MM с помощью HMAC-SHA256. Передавайте X-API-KEY в заголовке, а timestamp и signature в строке запроса URL."
 slug: developer-api/request-signing
 canonical-url: https://docs.6mm.com/ru/developer-api/request-signing
 ---
@@ -13,12 +13,14 @@ canonical-url: https://docs.6mm.com/ru/developer-api/request-signing
 | -------- | ----------- | ------------------- | --------------------------------------------- |
 | Заголовок   | `X-API-KEY` | Да                 | `apiKey` возвращается при создании API Key |
 | Запрос    | `timestamp` | Да                 | Миллисекундная метка Unix                    |
-| Запрос    | `signature` | Да                 | HMAC-SHA256 подпись, строчная шестигранная строка   |
-| Кузов     | JSON        | Зависит от конечной точки | POST / PUT / DELETE запрос              |
+| Запрос    | `signature` | Да                 | Подпись HMAC-SHA256 в виде шестнадцатеричной строки со строчными буквами   |
+| Тело     | JSON        | Зависит от конечной точки | Тело запроса POST / PUT / DELETE              |
+
+<span id="полезная-нагрузка-signature" data-sixmm-anchor-target="signature-payload" aria-hidden="true"></span>
 
 <span id="signature-payload" data-sixmm-canonical-anchor="signature-payload" aria-hidden="true"></span>
 
-## Полезная нагрузка Signature
+## Данные для подписи
 
 ```
 payload = queryStringWithoutSignature + requestBody
@@ -32,7 +34,7 @@ signature = HMAC-SHA256(apiSecret, payload)
 * Сервер проверяет исходную строку запроса после удаления `signature`; Он не меняет порядок параметров запроса.
 * Порядок параметров запроса, используемый для подписания, должен совпадать с фактическим запросом URL.
 * Если существует тело запроса, JSON строка, используемая для подписания, должна точно совпадать с фактически передаваемым телом.
-* Пути, связанные с порядком, выполняют проверки повторов подписи. Повторное использование той же подписи за короткий период возвращает `Signature replay detected`.
+* На путях, связанных с ордерами, проверяется повторное использование подписи. Повторное использование той же подписи за короткий период возвращает `Signature replay detected`.
 
 <span id="server-time" data-sixmm-canonical-anchor="server-time" aria-hidden="true"></span>
 
@@ -163,5 +165,5 @@ print(signed_request("GET", "/v1/private/order/current", {"symbol": "BTCUSDT"}))
 
 - [Аутентификация](/ru/developer-api/authentication)
 - [API Key Менеджмент](/ru/developer-api/api-key-management)
-- [Секреты и автографы](/ru/sdk/security/secrets-signing)
+- [Секреты и подписание](/ru/sdk/security/secrets-signing)
 - [Коды ошибок и устранение неполадок](/ru/developer-api/error-codes-and-troubleshooting)

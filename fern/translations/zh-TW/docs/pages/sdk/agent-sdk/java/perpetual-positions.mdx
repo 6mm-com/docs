@@ -1,6 +1,6 @@
 ---
-title: "永久頭寸"
-subtitle: "永久倉位：Agent Java SDK v0.3.0 集成、示例、參數和響應語義。"
+title: "永續合約倉位"
+subtitle: "永續合約倉位：Agent Java SDK v0.3.0 集成、示例、參數和響應語義。"
 slug: sdk/agent-sdk/java/perpetual-positions
 canonical-url: https://docs.6mm.com/zh-TW/sdk/agent-sdk/java/perpetual-positions
 ---
@@ -44,14 +44,14 @@ System.out.println(response.data.nextCursor);
 
 ### 請求字段
 
-| 場地 | Java 類型 | 必需的 | 意義 |
+| 欄位 | Java 類型 | 必需的 | 意義 |
 | --- | --- | --- | --- |
-| `platformUserIds` | `java.util.List<String>` | 有條件的 | 1–100 個唯一的公共 ID；成交和有條件訂單所需。省略直接玩家範圍支持的查詢； []無效。 |
+| `platformUserIds` | `java.util.List<String>` | 不 | 省略時僅查詢目前商戶有權存取的直屬玩家。若指定此欄位，須在授權範圍內提供 1–100 個不重複的玩家公開平台 ID。每個 ID 均為首位非零的 10 位數字字串。空陣列 [] 無效。 |
 | `symbol` | `String` | 不 | 可選的交易對過濾器。 |
 | `limit` | `Integer` | 不 | 默認500； 1–1000。 |
 | `cursor` | `String` | 不 | 使用返回的 nextCursor 和未更改的過濾器；當 hasMore 為 false 時停止。 |
 
-該示例讀取一頁。對於必填字段、播放器範圍、過濾器語義、限制、光標和有界重試，請遵循 [查詢概覽](/zh-TW/sdk/agent-sdk/java/perpetual-queries)。分頁時保持所有過濾器不變；不要將錯誤解釋為空結果。
+該示例讀取一頁。對於必填字段、玩家範圍、過濾器語義、限制、游標和有界重試，請遵循 [查詢概覽](/zh-TW/sdk/agent-sdk/java/perpetual-queries)。分頁時保持所有過濾器不變；不要將錯誤解釋為空結果。
 
 <span data-sixmm-canonical-anchor="listperpetualpositionhistory" aria-hidden="true"></span>
 
@@ -80,41 +80,43 @@ System.out.println(response.data.nextCursor);
 
 ### 請求字段
 
-| 場地 | Java 類型 | 必需的 | 意義 |
+| 欄位 | Java 類型 | 必需的 | 意義 |
 | --- | --- | --- | --- |
-| `platformUserIds` | `java.util.List<String>` | 有條件的 | 1–100 個唯一的公共 ID；成交和有條件訂單所需。省略直接玩家範圍支持的查詢； []無效。 |
+| `platformUserIds` | `java.util.List<String>` | 不 | 省略時僅查詢目前商戶有權存取的直屬玩家。若指定此欄位，須在授權範圍內提供 1–100 個不重複的玩家公開平台 ID。每個 ID 均為首位非零的 10 位數字字串。空陣列 [] 無效。 |
 | `symbol` | `String` | 不 | 可選的交易對過濾器。 |
-| `positionSide` | `String` | 不 | 使用源位置端枚舉進行過濾。 |
+| `positionSide` | `String` | 不 | 依來源的倉位方向列舉值篩選。 |
 | `startTime` | `Long` | 不 | 包含 Unix 毫秒；使用固定的 UTC 歷史窗口。 |
 | `endTime` | `Long` | 不 | Unix 獨有的毫秒。 |
 | `limit` | `Integer` | 不 | 默認500； 1–1000。 |
 | `cursor` | `String` | 不 | 使用返回的 nextCursor 和未更改的過濾器；當 hasMore 為 false 時停止。 |
 
-該示例讀取一頁。對於必填字段、播放器範圍、過濾器語義、限制、光標和有界重試，請遵循 [查詢概覽](/zh-TW/sdk/agent-sdk/java/perpetual-queries)。分頁時保持所有過濾器不變；不要將錯誤解釋為空結果。
+該示例讀取一頁。對於必填字段、玩家範圍、過濾器語義、限制、游標和有界重試，請遵循 [查詢概覽](/zh-TW/sdk/agent-sdk/java/perpetual-queries)。分頁時保持所有過濾器不變；不要將錯誤解釋為空結果。
+
+<span id="職位當前和歷史" data-sixmm-anchor-target="positions-current-and-historical" aria-hidden="true"></span>
 
 <span id="positions-current-and-historical" data-sixmm-canonical-anchor="positions-current-and-historical" aria-hidden="true"></span>
 
-## 職位：當前和歷史
+## 倉位：目前與歷史
 
-| `data` 字段 | 類型 | 當前位置 | 歷史立場 | 意義 |
+| `data` 字段 | 類型 | 目前倉位 | 歷史倉位 | 意義 |
 | --- | --- | --- | --- | --- |
-| `positionId` | string | 供應 | 供應 | 位置ID，對應entityId |
+| `positionId` | string | 供應 | 供應 | 倉位 ID，對應 entityId |
 | `symbol` | string | 供應 | 供應 | 交易對 |
-| `positionSide` | string | 供應 | 供應 | LONG / SHORT / BOTH 等位置方向 |
-| `status` | string | 供應 | 供應 | 帶有職位數字狀態的字符串，請參閱查詢概述 |
+| `positionSide` | string | 供應 | 供應 | LONG / SHORT / BOTH 等倉位方向 |
+| `status` | string | 供應 | 供應 | 以字串表示的倉位狀態數值，請參閱查詢概覽 |
 | `leverage` | integer | 供應 | 供應 | 多重槓桿 |
-| `marginMode` | string | 供應 | 供應 | 數字枚舉字符串“1”表示全位置，“2”表示隔離位置 |
+| `marginMode` | string | 供應 | 供應 | 保證金模式字串為"1"（全倉）或"2"（逐倉）。 |
 | `quantity` | string | 供應 | 無法使用 | 當前持倉數量 |
 | `entryPrice` | string | 供應 | 供應 | 持倉平均開倉價 |
 | `margin` | string | 供應 | 無法使用 | 當前持倉保證金金額，並非用戶整個合約錢包餘額 |
-| `maxQuantity` | string | 無法使用 | 供應 | 本次歷史持倉記錄最大持倉數 |
-| `closeQuantity` | string | 無法使用 | 供應 | 歷史持倉生命週期內累計平倉數量 |
+| `maxQuantity` | string | 無法使用 | 供應 | 該筆歷史倉位記錄中的最大持倉數量 |
+| `closeQuantity` | string | 無法使用 | 供應 | 該筆倉位從開倉至結束的累計平倉數量 |
 | `closePrice` | string | 無法使用 | 供應 | 存儲平均收盤價 |
 | `pnl` | string | 無法使用 | 供應 | 歷史持倉損益；不要將其與交易 realizedPnl 結合起來簡單​​地重複和累積 |
 | `roe` | string | 無法使用 | 供應 | 歷史倉位收益比例值，不乘以100；例如，`"0.043"`代表`4.3%`，`"-0.05"`代表`-5%` |
 | `fundingFeeAccum` | string | 供應 | 供應 | 累計資金費用，保留來源符號和準確性 |
 | `openedAt` | integer | 供應 | 供應 | 建倉時間，毫秒 |
-| `updatedAt` | integer | 供應 | 無法使用 | 當前位置更新時間，毫秒 |
+| `updatedAt` | integer | 供應 | 無法使用 | 目前倉位更新時間，毫秒 |
 | `closedAt` | integer | 無法使用 | 供應 | 關閉時間，毫秒；使用該字段過濾歷史持倉時間 |
 
 歷史`roe`的計算口徑為`pnl / (entryPrice × maxQuantity / leverage)`，接口直接返回保存的比例值。顯示百分比時，使用小數運算，乘以100，然後加上`%`；分母使用歷史持倉記錄的名義保證金，而不是賬戶錢包餘額。當開倉價或最大持倉數量為0、槓桿無效等無法計算時，來源保存為0。因此，不能僅根據`roe=0`推斷盈虧為0。

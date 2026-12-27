@@ -7,11 +7,13 @@ canonical-url: https://docs.6mm.com/uk/developer-api/rest-api/position
 
 > **Примітка**
 >
-> Кінцеві точки позиції потребують дозволу на торгівлю.
+> Кінцеві точки позицій потребують дозволу на торгівлю.
+
+<span id="важіль-для-набору" data-sixmm-anchor-target="set-leverage" aria-hidden="true"></span>
 
 <span id="set-leverage" data-sixmm-canonical-anchor="set-leverage" aria-hidden="true"></span>
 
-## Важіль для набору
+## Встановити кредитне плече
 
 ```http
 POST /v1/private/position/leverage
@@ -32,12 +34,14 @@ Content-Type: application/json
 | Поле       | Тип   | Опис |
 | ----------- | ------ | ----------- |
 | `symbol`    | string | Символ      |
-| `leverage`  | int32  | Важіль    |
+| `leverage`  | int32  | Кредитне плече    |
 | `timestamp` | int64  | Часова мітка   |
+
+<span id="режим-налаштування-поля" data-sixmm-anchor-target="set-margin-mode" aria-hidden="true"></span>
 
 <span id="set-margin-mode" data-sixmm-canonical-anchor="set-margin-mode" aria-hidden="true"></span>
 
-## Режим налаштування поля
+## Налаштування режиму маржі
 
 ```http
 POST /v1/private/position/margin-mode
@@ -53,7 +57,7 @@ Content-Type: application/json
 }
 ```
 
-`marginMode`: `1` хрест, `2` ізольований.
+`marginMode`: `1` крос-маржа, `2` ізольована маржа.
 
 <span id="position-settings" data-sixmm-canonical-anchor="position-settings" aria-hidden="true"></span>
 
@@ -68,12 +72,14 @@ GET /v1/private/position/settings?symbol=BTCUSDT
 | Поле        | Тип   | Опис             |
 | ------------ | ------ | ----------------------- |
 | `symbol`     | string | Символ                  |
-| `marginMode` | int32  | `1` схрестя, `2` ізольована |
-| `leverage`   | int32  | Важіль                |
+| `marginMode` | int32  | `1` крос-маржа, `2` ізольована маржа |
+| `leverage`   | int32  | Кредитне плече                |
+
+<span id="поточні-посади" data-sixmm-anchor-target="current-positions" aria-hidden="true"></span>
 
 <span id="current-positions" data-sixmm-canonical-anchor="current-positions" aria-hidden="true"></span>
 
-## Поточні посади
+## Поточні позиції
 
 ```http
 GET /v1/private/position/positions?symbol=BTCUSDT
@@ -90,11 +96,11 @@ GET /v1/private/position/positions?symbol=BTCUSDT
 | Поле                         | Тип   | Опис                |
 | ----------------------------- | ------ | -------------------------- |
 | `positions[].symbol`          | string | Символ                     |
-| `positions[].marginMode`      | string | Режим margin                |
-| `positions[].positionSide`    | string | Позиція              |
-| `positions[].leverage`        | int32  | Важіль                   |
-| `positions[].quantity`        | string | Кількість позицій          |
-| `positions[].entryPrice`      | string | Вартість входу                |
+| `positions[].marginMode`      | string | Режим маржі                 |
+| `positions[].positionSide`    | string | Напрямок позиції              |
+| `positions[].leverage`        | int32  | Кредитне плече                   |
+| `positions[].quantity`        | string | Розмір позиції          |
+| `positions[].entryPrice`      | string | Ціна відкриття позиції                |
 | `positions[].breakEvenPrice`  | string | Ціна на беззбитковість           |
 | `positions[].liqPrice`        | string | Ціна ліквідації          |
 | `positions[].marginRatio`     | string | Коефіцієнт маржі               |
@@ -105,9 +111,11 @@ GET /v1/private/position/positions?symbol=BTCUSDT
 | `positions[].tpPrice`         | string | Ціна take-profit          |
 | `positions[].slPrice`         | string | Стоп-лосс ціна            |
 
+<span id="історія-посади" data-sixmm-anchor-target="position-history" aria-hidden="true"></span>
+
 <span id="position-history" data-sixmm-canonical-anchor="position-history" aria-hidden="true"></span>
 
-## Історія посади
+## Історія позицій
 
 ```http
 GET /v1/private/position/history?symbol=BTCUSDT&page=1&pageSize=20
@@ -120,7 +128,7 @@ GET /v1/private/position/history?symbol=BTCUSDT&page=1&pageSize=20
 | `symbol`    | string | Ні       | Символ                       |
 | `side`      | string | Ні       | `long` / `short`             |
 | `startTime` | int64  | Ні       | Час початку                   |
-| `endTime`   | int64  | Ні       | Кінець часу                     |
+| `endTime`   | int64  | Ні       | Час завершення                     |
 | `page`      | int64  | Ні       | Номер сторінки, стандартний `1`     |
 | `pageSize`  | int64  | Ні       | Пункти на сторінку, стандартні `20` |
 
@@ -129,17 +137,17 @@ GET /v1/private/position/history?symbol=BTCUSDT&page=1&pageSize=20
 | Поле                    | Тип   | Опис               |
 | ------------------------ | ------ | ------------------------- |
 | `list[].symbol`          | string | Символ                    |
-| `list[].positionSide`    | string | Позиція             |
-| `list[].leverage`        | int32  | Важіль                  |
-| `list[].maxQuantity`     | string | Максимальна кількість позиції |
-| `list[].entryPrice`      | string | Вартість входу               |
+| `list[].positionSide`    | string | Напрямок позиції             |
+| `list[].leverage`        | int32  | Кредитне плече                  |
+| `list[].maxQuantity`     | string | Максимальний розмір позиції |
+| `list[].entryPrice`      | string | Ціна відкриття позиції               |
 | `list[].closePrice`      | string | Ціна закриття               |
 | `list[].pnl`             | string | Реалізований PnL              |
 | `list[].roe`             | string | Рентабельність власного капіталу          |
-| `list[].marginMode`      | string | Режим margin               |
-| `list[].triggerMode`     | int32  | Режим закриття тригера        |
+| `list[].marginMode`      | string | Режим маржі                |
+| `list[].triggerMode`     | int32  | Спосіб закриття позиції        |
 | `list[].fundingFeeAccum` | string | Накопичена плата за фінансування   |
-| `list[].openedAt`        | int64  | Відкритий час                 |
+| `list[].openedAt`        | int64  | Час відкриття позиції                 |
 | `list[].closedAt`        | int64  | Час закриття                |
 | `total`                  | int64  | Загальна кількість               |
 

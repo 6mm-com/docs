@@ -22,17 +22,17 @@ Nutzen Sie diese Empfehlungen als Basis für die Produktionsbereitschaft. Sie er
 
 - Vor der Order `/v1/public/market/symbols` Abfrage und Validierung `tickSize`, `stepSize`, des minimalen Nominalwerts und der maximalen Menge lokal.
 - Generiere für jeden Order-Write ein eindeutiges `clientOrderId` , damit Anfragen nach einer Trennung abgestimmt werden können.
-- Erhalte die ursprüngliche Kennung, wenn ein HTTP Ergebnis unsicher ist. Abfrage der bestehenden Reihenfolge vor der Erstellung einer Ersatzanfrage.
+- Behalten Sie bei einem unklaren HTTP-Ergebnis die ursprüngliche Kennung bei. Fragen Sie die bestehende Order ab, bevor Sie eine Ersatzanfrage erstellen.
 - Behandle Dezimalbeträge und Preise als Strings oder Dezimaltypen, nicht als binäre Gleitkommawerte.
 
 <span id="order-and-websocket-state" data-sixmm-canonical-anchor="order-and-websocket-state" aria-hidden="true"></span>
 
 ## Order und WebSocket Zustand
 
-- Bestimmen Sie den Endzustand nach Operationen zum Cancel-, Cancel-All oder Ändern von [privaten WebSocket Events](/de/developer-api/websocket/private-user-channel) oder einer REST Abfrage.
+- Ermitteln Sie nach dem Stornieren einer Order, dem Stornieren aller Orders oder dem Ändern einer Order den endgültigen Status anhand von [privaten WebSocket-Ereignissen](/de/developer-api/websocket/private-user-channel) oder einer REST-Abfrage.
 - Jede Wiederverbindung als neue WebSocket Sitzung behandeln und alle erforderlichen Abonnements wiederherstellen.
 - Überprüfen Sie die Kontinuität des Orderbuchs mit `endVersion`. Tritt eine Versionslücke auf, verwerfen Sie das lokale Buch und abonnieren Sie erneut für eine neue Snapshotaufnahme.
-- Duplizieren Sie private Bestell- und Kontenereignisse, bevor sie auf Salden, Positionen oder Partneraufzeichnungen angewendet werden.
+- Deduplizieren Sie private Order- und Kontoereignisse, bevor Sie diese auf Kontostände, Positionen oder Partnerdaten anwenden.
 
 <span id="logging-monitoring-and-retries" data-sixmm-canonical-anchor="logging-monitoring-and-retries" aria-hidden="true"></span>
 
@@ -40,7 +40,7 @@ Nutzen Sie diese Empfehlungen als Basis für die Produktionsbereitschaft. Sie er
 
 - Record Request ID, Client Order ID, HTTP Status, API Geschäftscode, Latenz und Wiederholungsanzahl ohne Protokollierung von Geheimnissen oder vollständigen Tokens.
 - Nur als sicher dokumentierte Wiederholungsoperationen unter Verwendung von begrenztem exponentiellem Backoff und Jitter.
-- Warnung bei Authentifizierungsfehlern, Signaturfehlern, Ratenbegrenzungsantworten, WebSocket Wiederverbindungsschleifen, Sequenzlücken und Unterschieden bei der Reihenfolgeabstimmung.
+- Richten Sie Warnungen für fehlgeschlagene Authentifizierungen, Signaturfehler, Antworten wegen überschrittener Ratenlimits, WebSocket-Wiederverbindungsschleifen, Sequenzlücken und Abweichungen beim Orderabgleich ein.
 - Server-Uhren synchron halten, da Authentifizierung und Signierung von Zeitstempeln abhängen.
 
 <span id="before-production" data-sixmm-canonical-anchor="before-production" aria-hidden="true"></span>

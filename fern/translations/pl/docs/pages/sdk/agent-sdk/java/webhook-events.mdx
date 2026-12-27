@@ -15,8 +15,8 @@ Wszystkie cztery typy zdarzeń korzystają z pojedynczego skonfigurowanego wywo�
 
 | `event` | Oznaczający | `targetStatus` / klucz deduplikacji |
 | --- | --- | --- |
-| `transfer.completed` | Przeniesienie stanu końcowego, w tym aktualizacja pierwotnego zlecenia po jego cofnięciu; niekoniecznie udane | `SUCCESS` / `FAILED` / `REVERSED`; `orderType:orderId:targetStatus` |
-| `reverse.completed` | Stan terminala zlecenia odwrócenia | `SUCCESS` / `FAILED`; `orderType:orderId:targetStatus` |
+| `transfer.completed` | Stan końcowy transferu, w tym aktualizacja pierwotnego zlecenia po odwróceniu transferu. Nie musi oznaczać powodzenia | `SUCCESS` / `FAILED` / `REVERSED`; `orderType:orderId:targetStatus` |
+| `reverse.completed` | Stan końcowy zlecenia odwrócenia transferu | `SUCCESS` / `FAILED`; `orderType:orderId:targetStatus` |
 | `transfer.dead` | Ostateczny stan zamówienia środków pozostaje niepotwierdzony po ponownych próbach i wymaga ręcznego uzgodnienia; nie jest to potwierdzona awaria | `DEAD`; `orderType:orderId:targetStatus` |
 | `liquidation.warning` | Ostrzeżenie o ryzyku likwidacji, bez pól stanu końcowego zamówienia | `liquidation.warning:notificationId` |
 
@@ -38,13 +38,13 @@ Utrzymaj deduplikację w zakresie sprzedawcy i `environment` i zatwierdź ją at
 | `eventType` | `FIRST`: pierwsze ostrzeżenie w bieżącym odcinku; `UPGRADE`: w tym odcinku normalne ryzyko zostało zwiększone do wysokiego ryzyka; `REMINDER`: kolejne przypomnienie o ciągłym ryzyku. |
 | `severity` | `NORMAL` / `HIGH`. `FIRST` może już być `HIGH`; `UPGRADE` to `HIGH`; `REMINDER` może oznaczać `NORMAL` lub `HIGH`. |
 | `occurredAt` | JSON numer; Unix w milisekundach, kiedy ostrzeżenie zostało wyzwolone, a nie kiedy nadeszła dostawa HTTP. |
-| `object` | `type=CROSS`: konto z depozytem krzyżowym, z pustymi ciągami znaków dla `symbol`, `side` i `positionId`. `ISOLATED`: pozycja z izolowanym depozytem zabezpieczającym, zawierająca odpowiedni identyfikator kontraktu, strony i pozycji. |
-| `episode` | Smyczkowy; bieżący odcinek ostrzegawczy. `FIRST` nie oznacza pierwszego ostrzeżenia użytkownika. |
-| `stateVersion` / `configVersion` | Smyczki; stan nadrzędny/wersja konfiguracji. Nie odrzucaj samodzielnie powiadomień opartych na tych polach. |
+| `object` | `type=CROSS`: konto z depozytem krzyżowym, z pustymi ciągami znaków dla `symbol`, `side` i `positionId`. `ISOLATED`: pozycja z izolowanym depozytem zabezpieczającym, zawierająca odpowiedni kontrakt, kierunek pozycji i identyfikator pozycji. |
+| `episode` | Ciąg znaków; bieżący odcinek ostrzegawczy. `FIRST` nie oznacza pierwszego ostrzeżenia użytkownika. |
+| `stateVersion` / `configVersion` | Ciągi znaków; stan nadrzędny/wersja konfiguracji. Nie odrzucaj samodzielnie powiadomień opartych na tych polach. |
 | `riskRatio` / `minLargePositionValue` / `liquidationHighRiskThreshold` | Ciągi dziesiętne określające współczynnik ryzyka, normalny próg ostrzegawczy i próg wysokiego ryzyka. Zachowaj precyzję; Upstream oblicza zasady progowe. |
 | `environment` | `PRODUCTION` / `SIMULATED`; izolować na podstawie skonfigurowanego środowiska funduszy, a nie nazwy serwera. |
-| `agentId` / `agentCode` / `agentUserId` | Smyczki; identyfikator agenta, kod agenta i identyfikator użytkownika po stronie sprzedawcy. |
-| `platformUserId` | Smyczkowy; identyfikator użytkownika platformy publicznej pasujący do wiążącego wyniku, a nie wewnętrzny identyfikator usługi `user_id`. |
+| `agentId` / `agentCode` / `agentUserId` | Ciągi znaków; identyfikator agenta, kod agenta i identyfikator użytkownika po stronie sprzedawcy. |
+| `platformUserId` | Ciąg znaków; identyfikator użytkownika platformy publicznej pasujący do wiążącego wyniku, a nie wewnętrzny identyfikator usługi `user_id`. |
 
 ```json
 {

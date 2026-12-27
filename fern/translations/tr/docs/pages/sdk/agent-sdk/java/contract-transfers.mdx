@@ -68,8 +68,7 @@ TransferResponse resp = client.transfer(TransferRequest.fixedByPlatformUserId(
 
 ### Her İki Kimliği de Sağlayın
 
-Her iki kimlik de sağlanırsa hizmet, bunların aynı şeyi işaret ettiğini doğrular
-bağlı kullanıcı
+Her iki kimlik de belirtilirse hizmet, ikisinin de aynı bağlı kullanıcıya ait olduğunu doğrular.
 
 ```java
 TransferRequest req = TransferRequest
@@ -149,13 +148,13 @@ TransferAllOutResponse resp = client.transferAllOut(
 Yanıttaki `amount` aktarılan gerçek tutardır.
 
 
+<span id="ters-sıralama" data-sixmm-anchor-target="reverse-order" aria-hidden="true"></span>
+
 <span id="reverse-order" data-sixmm-canonical-anchor="reverse-order" aria-hidden="true"></span>
 
-## Ters Sıralama
+## Transferi Tersine Çevirme Emri
 
-Arka uç başarılı bir transfer emrini telafi etmek için ters kullanılır.
-ters akışı destekler. Tipik durumlar arasında iş ortağının yerel sipariş istisnaları yer alır
-veya manuel mutabakatın geri alınması.
+Sunucu destekliyorsa başarıyla tamamlanan bir transferi tersine çevirebilirsiniz. Örneğin, iş ortağının sisteminde emir işlenirken bir hata oluştuğunda veya manuel mutabakat sonucunda transferin geri alınması gerektiğinde bu işlem uygulanabilir.
 
 ```java
 import com.sixmm.agent.model.ReverseOrderRequest;
@@ -174,15 +173,14 @@ Alanlar:
 | Alan | Tip | Gerekli | Tanım |
 | --- | --- | --- | --- |
 | `origOrderNo` | string | Evet | Orijinal transfer emri numarası |
-| `reverseOrderNo` | string | Evet | Global olarak benzersiz ters sipariş numarası |
-| `reverseReason` | string | Evet | Ters neden |
+| `reverseOrderNo` | string | Evet | Sistem genelinde benzersiz olan transferi tersine çevirme emri numarası |
+| `reverseReason` | string | Evet | Transferi tersine çevirme nedeni |
 
 Notlar:
 
 - Tersine çevirme normal bir iptal işlemi değildir.
-- Ters emirlerin de sıra numarasına göre bağımsız olması gerekir.
-- Orijinal bir emir tersine çevrildikten sonra, webhook orijinal emrin geri alınmasını sağlayabilir
-`REVERSED` son ​​durum.
+- Transferi tersine çevirme emirleri de emir numarasına göre idempotent olarak işlenmelidir.
+- Transfer tersine çevrildikten sonra Webhook, asıl emrin `REVERSED` nihai durumuna geçtiğini bildirebilir.
 
 
 <span id="query-order" data-sixmm-canonical-anchor="query-order" aria-hidden="true"></span>
@@ -259,11 +257,13 @@ Sayfalandırma önerileri:
 - [Finansman cüzdanı](/tr/sdk/agent-sdk/java/funding-wallet)
 - [Yükseltme kılavuzu](/tr/sdk/agent-sdk/java/upgrade)
 
+<span id="etkinlik-geri-aramalarına-fon-sağlar" data-sixmm-anchor-target="funds-event-callbacks" aria-hidden="true"></span>
+
 <span id="funds-event-callbacks" data-sixmm-canonical-anchor="funds-event-callbacks" aria-hidden="true"></span>
 
-## Etkinlik geri aramalarına fon sağlar
+## Fon hareketleri için geri çağrılar
 
-`transfer.completed`, `SUCCESS`, `FAILED` veya `REVERSED` orijinal sipariş güncellemesini taşıyabilir; `reverse.completed` bir ters sıra terminal olayıdır. `transfer.dead`, yeniden denemelerden sonra nihai durumun onaylanmadan kaldığı ve onaylanmış bir hata değil, manuel mutabakat gerektirdiği anlamına gelir. Etkinlik adı tek başına paranın yatırıldığını kanıtlamaz.
+`transfer.completed` olayı, `SUCCESS` veya `FAILED` durumunu ya da tersine çevirme sonrasında asıl emrin `REVERSED` durumuna geçtiğini bildirebilir. `reverse.completed` tersine çevirme emrinin nihai durumunu bildirir. `transfer.dead`, yeniden denemelere rağmen nihai durumun doğrulanamadığını ve manuel mutabakat gerektiğini belirtir. İşlemin başarısız olduğu kesinleşmiş değildir. Olay adı tek başına tutarın hesaba geçtiğini kanıtlamaz.
 
 Başarılı onay, başarılı fon hareketinden farklıdır: geçerli bir `targetStatus=FAILED` bildirimi kaydettikten sonra, HTTP 2xx'i de döndürün. Satıcı ve `environment` kapsamında `orderType:orderId:targetStatus` tarafından fon olaylarının tekilleştirilmesine devam edin.
 

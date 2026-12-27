@@ -1,7 +1,10 @@
 import { readFile, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { Script } from "node:vm";
+import { minify_sync } from "terser";
 import { browserLocales } from "./locale-config.mjs";
+import { fernPath, readDocsConfig, robotsPath, translationPath } from "./documentation-config.mjs";
+import { documentationIndex } from "./documentation-index.mjs";
 import { orderedBatches } from "./ordered-batches.mjs";
 import { readOptionalText } from "./read-optional-text.mjs";
 import { writeGeneratedFile } from "./write-generated-file.mjs";
@@ -26,17 +29,17 @@ function normalizeLines(text) {
 
 const sources = {
   css: cssFiles,
-  js: ["host-state.js", "host-navigation.js", "sidebar-prefetch.js", "labels.json", "language-menu.js"],
+  shared: ["locale-route.js"],
+  js: ["host-state.js", "host-navigation.js", "sidebar-prefetch.js", "code-toolbar.js", "labels.json", "language-menu.js"],
   support: ["labels.json", "01-state.js", "02-status-and-accessibility.js", "03-navigation-persistence.js",
     "04-language-and-theme.js", "05-sdk-loader.js"],
   interface: ["labels.json", "sync.js"],
+  seo: ["structured-data.js"],
+  standalone: ["card-effects.js", "locale-direction.js", "safari-hydration.js"],
 };
 
 const labelBundles = {
-  js: labels => [
-    `var locales = [\n${browserLocales.map(locale => `  ${JSON.stringify(locale)},`).join("\n")}\n];`,
-    bundleDictionaries("interfaceLabels", labels),
-  ].join("\n\n"),
+  js: labels => bundleDictionaries("interfaceLabels", labels),
   support: labels => bundleDictionaries("supportLabels", labels),
   interface: ({ dictionaries, aliases }) => [
     bundleDictionaries("interfaceDictionaries", dictionaries),
@@ -48,25 +51,64 @@ const labelBundles = {
 const files = Object.entries(sources).flatMap(([folder, names]) =>
   names.map(name => ({ folder, name, url: new URL(`${folder}/${name}`, sourceRoot) })));
 const parts = {};
+let hostState;
 for await (const [{ folder, name }, text] of orderedBatches(files, file => readFile(file.url, "utf8"))) {
   const source = normalizeLines(text);
-  const part = name === "labels.json" ? labelBundles[folder](JSON.parse(source)) : source.trimEnd();
+  let part = name === "labels.json" ? labelBundles[folder](JSON.parse(source)) : source.trimEnd();
+  if (folder === "js" && name === "host-state.js") {
+    hostState = [
+      "var locales = window.__sixmmDocsLocales || [",
+      ...browserLocales.map(locale => `  ${JSON.stringify(locale)},`),
+      "];",
+      ...parts.shared,
+      part,
+      "window.__sixmmDocsLocales = locales;",
+      'window.dispatchEvent(new Event("sixmm:host-ready"));',
+    ].join("\n");
+    part = hostState;
+  }
   (parts[folder] ??= []).push(part);
 }
 
-function bundle(name, guard, sourceFolder) {
-  const content = [
-    `/* Generated from fern/asset-source/${sourceFolder} by npm run assets:build. */`,
-    "(function () {",
-    `  if (window.${guard}) return;`,
-    `  window.${guard} = true;`,
-    "",
-    parts[sourceFolder].map(part => part.replace(/^(?!$)/gm, "  ")).join("\n\n"),
-    "})();",
-    "",
-  ].join("\n");
+// A failed language-menu download must not disable support or the interface.
+// The fallback reuses the same helpers and mappings without another request.
+// Fern loads this local script after locale-direction.js, before the SDK.
+// Reuse its guarded initializer if the independent request failed.
+const direction = parts.standalone[sources.standalone.indexOf("locale-direction.js")];
+parts.support.unshift([
+  "if (!window.__sixmmDocsHost || !window.__sixmmDocsLocales) {",
+  "  (function () {",
+  hostState.replace(/^(?!$)/gm, "    "),
+  "  })();",
+  "}",
+].join("\n"), direction);
+
+// Keep named stack frames and all property names. Only compact syntax and
+// local bindings, without rewriting control flow or folding expressions.
+function browserScript(name, source, origin) {
+  const result = minify_sync({ [name]: source }, {
+    compress: false,
+    mangle: true,
+    keep_fnames: true,
+    safari10: true,
+    format: {
+      max_line_len: 1024,
+      preamble: `/* Generated from fern/asset-source/${origin} by npm run assets:build. */`,
+    },
+  });
+  const content = result.code + "\n";
   new Script(content, { filename: `fern/${name}` });
   return [name, content];
+}
+
+function bundle(name, guard, sourceFolder) {
+  return browserScript(name, [
+    "(function () {",
+    `if (window.${guard}) return;`,
+    `window.${guard} = true;`,
+    ...parts[sourceFolder],
+    "})();",
+  ].join("\n\n"), sourceFolder);
 }
 
 // Reuse identical ordered key lists. Keeping each locale's insertion order
@@ -89,11 +131,32 @@ function bundleDictionaries(variable, dictionaries) {
   ].join("\n");
 }
 
+// Use the same tab names as the navigation, including when a locale changes
+// its terminology. Missing translations must not silently become empty crumbs.
+const config = await readDocsConfig();
+robotsPath(config);
+if (typeof config.css !== "string" || fernPath(config.css) !== fernPath("styles.css")) {
+  throw new Error("Configure css in fern/docs.yml to load the generated styles.css");
+}
+const localizedTabs = {};
+for await (const [{ lang }, overlay] of orderedBatches(config.translations, locale =>
+  locale.default ? config : readDocsConfig(translationPath(locale.lang)))) {
+  localizedTabs[lang] = Object.fromEntries(Object.keys(config.tabs).map(key => {
+    const label = overlay.tabs?.[key]?.["display-name"];
+    if (typeof label !== "string" || !label.trim()) throw new Error(`Missing tab name: ${lang}/${key}`);
+    return [key, label];
+  }));
+}
+parts.seo.unshift(...parts.shared, bundleDictionaries("breadcrumbLabelsByLocale", localizedTabs));
+
 const assets = [
+  ["llms.txt", await documentationIndex(config, page => readFile(fernPath(page), "utf8"))],
   ["styles.css", parts.css.join("\n\n") + "\n"],
+  bundle("seo-structured-data.js", "__sixmmSeoStructuredData", "seo"),
   bundle("language-modal.js", "__sixmmLanguageModalInitialized", "js"),
   bundle("support-widget.js", "__sixmmSupportWidgetLoader", "support"),
   bundle("docs-interface.js", "__sixmmDocsInterface", "interface"),
+  ...sources.standalone.map((name, i) => browserScript(name, parts.standalone[i], `standalone/${name}`)),
 ];
 
 const readExisting = ([name]) => readOptionalText(new URL(name, fern));
@@ -105,9 +168,9 @@ for await (const [[name, content], previous] of orderedBatches(assets, readExist
 }
 
 if (stale.length) {
-  console.error(`Regenerate stale front-end assets with npm run assets:build: ${stale.join(", ")}`);
+  console.error(`Regenerate stale assets with npm run assets:build: ${stale.join(", ")}`);
   process.exitCode = 1;
 } else {
   const jsCount = files.filter(file => file.url.pathname.endsWith(".js")).length;
-  console.log(`Front-end assets ${option.length ? "verified" : "built"}: ${cssFiles.length} CSS sections, ${jsCount} JS sources, ${assets.length} assets.`);
+  console.log(`Docs assets ${option.length ? "verified" : "built"}: ${cssFiles.length} CSS sections, ${jsCount} JS sources, ${assets.length} assets including llms.txt.`);
 }

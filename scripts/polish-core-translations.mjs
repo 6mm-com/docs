@@ -1,10 +1,8 @@
 import { fileURLToPath } from "node:url";
-import { realpathSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFileSync, realpathSync } from "node:fs";
 import { projectRoot, translationPath } from "./documentation-config.mjs";
 import { listDocumentationFiles } from "./documentation-pages.mjs";
 import { writeGeneratedFile } from "./write-generated-file.mjs";
-import { orderedBatches } from "./ordered-batches.mjs";
 import path from "node:path";
 import { locales } from "./locale-config.mjs";
 
@@ -27,6 +25,7 @@ const orderFocusedPaths =
 const positionFocusedPaths =
   /^(?:docs\.yml|docs\/pages\/(?:trading|getting-started|developer-api\/(?:rest-api(?:\/position)?|common-enums|websocket|websocket\/private-user-channel|authentication)|sdk\/trading-widget|solutions\/(?:matching-engine|operations-console))\/?)/;
 const agentSdkOverviewPath = /^docs\/pages\/sdk\/agent-sdk\/overview\.mdx$/;
+const securityReportingPaths = /^(?:docs\.yml|docs\/pages\/(?:security\/bug-bounty-program|company\/security-reporting|resources\/support-request-template)\.mdx)$/;
 const severeWebhookTerminologyPaths =
   /^(?:docs\.yml|docs\/pages\/(?:security-compliance\/security-architecture|sdk\/security\/(?:troubleshooting|secrets-signing)|sdk\/agent-sdk\/(?:overview|php\/quick-start|java\/quick-start))\.mdx)$/;
 const localesWithJoinedUrlWords = new Set(["ja", "zh-CN", "zh-TW"]);
@@ -49,16 +48,22 @@ function mapOutsideProtectedMdx(content, transform) {
   return segments.join("");
 }
 
-function findUnexpectedUrlJoins(content, locale, relativePath) {
-  if (!shouldCheckUrlJoins(content, locale, relativePath)) return [];
-  const tokens = new Set();
+function findUnexpectedWordJoins(content, locale, relativePath) {
+  if (localesWithJoinedUrlWords.has(locale) ||
+      (relativePath !== "docs.yml" && !relativePath.endsWith(".mdx"))) return [];
+  // Korean particles can attach to 6MM and ticker symbols. Allow uppercase
+  // trading pairs such as USDCUSDT in every language.
+  const checkNames = locale !== "ko" && /6MM\p{L}|USD[TC]\p{Ll}/u.test(content);
+  if (!checkNames && !joinedUrlWord.test(content)) return [];
+  const issues = new Set();
   const segments = splitProtectedMdx(content);
   for (let index = 0; index < segments.length; index += 2) {
-    for (const match of segments[index].matchAll(/URL\p{L}+/gu)) {
-      if (match[0] !== "URLs") tokens.add(match[0]);
+    for (const [token, name] of segments[index].matchAll(/(URL|6MM|USD[TC](?=\p{Ll}))\p{L}+/gu)) {
+      if (token === "URLs" || (!checkNames && name !== "URL")) continue;
+      issues.add(`unexpected ${name} word join: ${token}`);
     }
   }
-  return [...tokens];
+  return [...issues];
 }
 
 function polishUnexpectedUrlJoins(content, locale, relativePath) {
@@ -140,6 +145,7 @@ const qualityRulesByLocale = {
     { pattern: /положений/g, replacement: "позиций", paths: positionFocusedPaths },
     { pattern: /Положение/g, replacement: "Позиция", paths: positionFocusedPaths },
     { pattern: /положение/g, replacement: "позиция", paths: positionFocusedPaths },
+    { pattern: /Условия и позиции/g, replacement: "Условия и положения", paths: /^docs\.yml$/ },
     { pattern: /API звонки/g, replacement: "API-вызовы" },
     { pattern: /обратные звонки/g, replacement: "обратные вызовы" },
     { pattern: /Обратные звонки/g, replacement: "Обратные вызовы" },
@@ -173,6 +179,7 @@ const qualityRulesByLocale = {
     { pattern: /порядок/g, replacement: "ордер", paths: orderFocusedPaths },
     { pattern: /Положення/g, replacement: "Позиції", paths: positionFocusedPaths },
     { pattern: /положення/g, replacement: "позиції", paths: positionFocusedPaths },
+    { pattern: /Умови та позиції/g, replacement: "Умови та положення", paths: /^docs\.yml$/ },
     {
       pattern: /Система обміну білими марками/g,
       replacement: "White-label біржа",
@@ -344,7 +351,7 @@ const qualityRulesByLocale = {
     },
   ],
   "zh-TW": [
-    { pattern: /昆蟲(?:懸賞|賞金)計畫/g, replacement: "漏洞懸賞計畫" },
+    { pattern: /(?:昆蟲|蟲子)(?:懸賞|賞金)計畫/g, replacement: "漏洞懸賞計畫" },
     {
       pattern: /Webhook 與冪性/g,
       replacement: "Webhook 與冪等",
@@ -373,6 +380,7 @@ const qualityRulesByLocale = {
     { pattern: /冪性/g, replacement: "冪等性" },
   ],
   ko: [
+    { pattern: /벌레 현상금 프로그램/g, replacement: "버그 바운티 프로그램", paths: securityReportingPaths },
     { pattern: /영구 계약/g, replacement: "무기한 계약" },
     { pattern: /계급 및 직책/g, replacement: "주문 및 포지션" },
     { pattern: /수업료 구조/g, replacement: "수수료 구조" },
@@ -933,6 +941,31 @@ function polishPredictionCopy(content, locale, relativePath) {
   return mapOutsideProtectedMdx(output, text => replacePhrases(text, entries));
 }
 
+// Navigation generation passes a raw label. The offline polisher sees a
+// quoted YAML section or the corresponding resource card title.
+const launchMaterials = {
+  ja: ["打ち上げ材料", "本番公開資料"],
+  "zh-TW": ["發射材料", "上線資料"],
+  vi: ["Vật liệu phóng", "Tài liệu ra mắt"],
+  tr: ["Fırlatma Malzemeleri", "Canlıya Geçiş Belgeleri"],
+  ko: ["발사 재료", "출시 자료"],
+  el: ["Υλικά εκτόξευσης", "Υλικό για την έναρξη λειτουργίας"],
+};
+
+function polishLaunchMaterials(content, locale, relativePath) {
+  const labels = launchMaterials[locale];
+  if (!labels) return content;
+  const [previous, reviewed] = labels;
+  if (relativePath === "docs.yml") {
+    if (content === previous) return reviewed;
+    return content.replace('- section: "' + previous + '"', '- section: "' + reviewed + '"');
+  }
+  if (relativePath === "docs/pages/resources/overview.mdx") {
+    return content.replace('<Card title="' + previous + '"', '<Card title="' + reviewed + '"');
+  }
+  return content;
+}
+
 export function polishMachineTranslation(content, locale, relativePath) {
   let output = polishUnexpectedUrlJoins(content, locale, relativePath);
   for (const rule of qualityRulesByLocale[locale] ?? []) {
@@ -942,6 +975,7 @@ export function polishMachineTranslation(content, locale, relativePath) {
   output = replacePhrases(output, replacementEntriesByFile[`fern/translations/${locale}/${relativePath}`]);
   output = applyApprovedCoreCopy(output, locale, relativePath);
   output = polishPredictionCopy(output, locale, relativePath);
+  output = polishLaunchMaterials(output, locale, relativePath);
   return output;
 }
 
@@ -997,7 +1031,7 @@ const forbiddenChecksByLocale = {
     /[Hh]ợp đồng [Vv]ĩnh viễn/,
   ],
   "zh-TW": [
-    /昆蟲(?:懸賞|賞金)計畫/,
+    /(?:昆蟲|蟲子)(?:懸賞|賞金)計畫/,
     /"秩序"/,
     /"職位"/,
     /永久合約/,
@@ -1040,7 +1074,106 @@ const agentCardForbiddenChecksByLocale = {
   vi: [/Idmpotency/],
   "zh-TW": [/Webhook 與冪性/],
 };
+// In these guides "bug" is a vulnerability and "reporter" is the person
+// who disclosed it. Limit these checks to the relevant copy and navigation.
+const securityReportingErrors = {
+  ar: /للمراسل|^## مشاكل النقل$|خطوات التكاثر/m,
+  de: /an den Reporter|^## Übertragene Probleme$|Fortpflanzungsschritte/m,
+  "es-419": /por Bichos|al reportero/i,
+  "es-ES": /por Bichos|al reportero/i,
+  fr: /au journaliste|prime d[’']insectes/i,
+  id: /Hadiah Serangga/i,
+  it: /al giornalista|Taglia per Insetti/i,
+  ja: /記者への|^## 再移植版の問題点$|一般的な積分問題/m,
+  ko: /벌레 현상금|기자에게|^## 재전송 문제점$|일반적인 적분 문제/m,
+  pl: /reporterowi/i,
+  "pt-BR": /ao repórter/i,
+  "pt-PT": /ao repórter/i,
+  ru: /за (?:насекомых|жучки)|репортёру|мер по рекультивации/i,
+  tr: /Muhabirine/,
+  uk: /за жуки|репортеру/i,
+  vi: /phóng viên/i,
+  "zh-TW": /向記者|^## 可重裝問題$|建議投稿詳情|再生步驟/m,
+};
+// A better price need not be higher. A limit order can also be filled
+// immediately, and triggering it does not guarantee execution.
+const orderExecutionGuides = /^docs\/pages\/(?:getting-started\/trading-workflow|trading\/(?:order-types|take-profit-stop-loss))\.mdx$/;
+const orderExecutionErrors = {
+  ar: /لا يجوز ملؤه فورا|أمر السوق أو النهاية|يظل شاغر|^## ترتيب الحدود$/m,
+  de: /und kann nicht ausgeführt werden|sofort besetzt werden|bis es besetzt oder abgesagt wird|^## Marktordnung$/m,
+  el: /παραμείνει απλήρωτη|ξεκουραστεί στο βιβλίο/,
+  "es-419": /No puede llenarse de inmediato/,
+  "es-ES": /No puede ser rellenado inmediatamente/,
+  fr: /Ne peut pas être rempli immédiatement|se reposer dans le carnet/,
+  id: /Tidak dapat langsung diisi|Tatanan pasar bergantung|diistirahatkan di buku/,
+  it: /prezzo specificato o superiore|Non può essere riempito immediatamente/,
+  ja: /指定された価格以上でのみ|営業を続ける場合|^## 利益剥削/m,
+  ko: /지정된 가격이나 그 이상|지정된 가격에서만 거래|영업 상태를 유지|하가 주문|^## 한가 주문$/m,
+  pl: /określonej cenie lub wyższej|książce zamówień/,
+  "pt-BR": /Não pode ser preenchido imediatamente/,
+  "pt-PT": /preço especificado ou superior|Não pode ser preenchido imediatamente/,
+  ru: /указанной цене или выше|Не может быть заполнено сразу|отдохнуть в книге заказов|отдыхнуть в книге заказов/,
+  tr: /Sipariş defterinde dinlenebilir|^## Piyasa Sıralaması$/m,
+  uk: /вказаною ціною або вище|Не може бути заповнений одразу|відпочивати в книзі замовлень/,
+  vi: /Không được điền ngay lập tức/,
+  "zh-TW": /指定價格或更高價格|持續營業，直到報滿|不會立即填滿/,
+};
+const markPriceGuides = /^docs\/pages\/(?:getting-started\/trading-workflow|trading\/(?:margin-rules|leverage-mechanics|risk-and-liquidations))\.mdx$/;
+const marginGuides = /^docs\/pages\/(?:getting-started\/trading-workflow|trading\/(?:margin-rules|leverage-mechanics|risk-and-liquidations|perpetual-contracts))\.mdx$/;
 const scopedForbiddenChecksByLocale = {
+  ar: [{
+    pattern: /تكامل المركز والتطبيق/,
+    paths: /^docs\.yml$/,
+  }, {
+    pattern: /^(?!<span )[^\n]*(?:مارك برايس|تدر على المخلفات|فتح وظيفة عند التنفيذ)/m,
+    paths: markPriceGuides,
+  }],
+  pl: [{
+    // A trading position is not a job vacancy, and margin is collateral here.
+    pattern: /^(?!<span )[^\n]*(?:margines|otwarcia stanowiska|wolnego stanowiska|marża konserwacyjna|Dostępna marża może być wykorzystana tylko)/im,
+    paths: marginGuides,
+  }],
+  ru: [{
+    pattern: /Условия и позиции/,
+    paths: /^docs\.yml$/,
+  }, {
+    pattern: /^(?!<span )[^\n]*(?:Марка Прайс|Марка цена|на основе цены марки|Вечный сч[её]т)/im,
+    paths: markPriceGuides,
+  }],
+  uk: [{
+    pattern: /Умови та позиції/,
+    paths: /^docs\.yml$/,
+  }, {
+    pattern: /^(?!<span )[^\n]*(?:Марка Прайс|Марка ціна|на основі ціни марки|Оновлення поля та PnL)/im,
+    paths: markPriceGuides,
+  }],
+  "zh-TW": [
+    {
+      pattern: /^(?!<span )[^\n]*(?:先進行重複事件|若事件可能未被漏接|若私人事件未被遺漏)/m,
+      paths: /^docs\/pages\/developer-api\/websocket\/(?:private-user-channel|connection-subscription-and-heartbeat)\.mdx$/,
+    },
+    {
+      pattern: /^(?!<span )[^\n]*(?:修會狀態|最大提領金額|未開放部位|駕駛命令證件|駕駛令證件|預設邊距模式)/m,
+      paths: /^docs\/pages\/developer-api\//,
+    },
+    {
+      // Older translated headings remain valid bookmark IDs on these pages.
+      pattern: /^(?!<span )[^\n]*(?:初始利裕|維持利差|初始邊際|維持邊際|可用邊際|利潤餘額|交叉邊緣|孤立邊緣|利差比率|馬克·普萊斯|馬克價格|U 邊界永續合約|可無限期被扣押|永續永續)/m,
+      paths: marginGuides,
+    },
+    {
+      pattern: /^(?!<span )[^\n]*(?:執行死刑|倉位空缺|邊際與平均差|創客費|取樣者費用|出賽者費用|命令簿|費用與滑落|製作者訂單|顯示的匯率)/m,
+      paths: /^docs\/pages\/(?:getting-started\/trading-workflow|trading\/(?:fees-and-slippage|fee-structure))\.mdx$/,
+    },
+    {
+      pattern: /^## 利潤率\s*$/m,
+      paths: /^docs\/pages\/trading\/margin-rules\.mdx$/,
+    },
+    {
+      pattern: /價格變動約會使你的利潤率增加約5%/,
+      paths: /^docs\/pages\/trading\/leverage-mechanics\.mdx$/,
+    },
+  ],
   fr: [
     {
       pattern: /Crochets et Idempotence/,
@@ -1058,17 +1191,45 @@ const scopedForbiddenChecksByLocale = {
 export function findTranslationQualityIssues(content, locale, relativePath) {
   const issues = [];
   const agentOverview = agentSdkOverviewPath.test(relativePath);
+  if (polishLaunchMaterials(content, locale, relativePath) !== content) issues.push("incorrect launch materials label");
   function check(pattern) {
     if (pattern.test(content)) issues.push(pattern.source);
   }
   forbiddenChecksByLocale[locale]?.forEach(check);
+  if (securityReportingErrors[locale] && securityReportingPaths.test(relativePath)) {
+    check(securityReportingErrors[locale]);
+  }
+  if (orderExecutionErrors[locale] && orderExecutionGuides.test(relativePath)) {
+    check(orderExecutionErrors[locale]);
+  }
+  if (markPriceGuides.test(relativePath)) {
+    // In these guides Mark Price is a market reference. A literal translation
+    // can instead mean a nominal price or the price of a brand.
+    check(/^(?!<span )[^\n]*(?:prix nominal|precio nominal|preço nominal|preço marcante|precio margen|prezzo di marca|Markenpreis|cen(?:a|ę|ie|y) marki\b)/imu);
+  }
+  if (relativePath === "docs/pages/trading/fees-and-slippage.mdx") {
+    // The timing column describes an order fill. Several translators
+    // interpret "execution" as carrying out a sentence in this short cell.
+    check(/^\|[^|\n]+\|[ \t]*(?:عند الإعدام|(?:Nach|Während) der Hinrichtung|処刑(?:後|中に)|처형 (?:후|중)|(?:Po|Podczas) egzekucji|(?:После|Во время) казни|İdam sonrası|İcrada|(?:Після|Під час) страти|Khi thi hành|Trong quá trình thi hành án)[ \t]*\|/m);
+  }
+  // Status and account movements appear as short table labels. In isolation,
+  // "Won" can become a currency, and "Settlement" can become a village.
+  if (relativePath === "docs/pages/prediction/orders-statuses.mdx") {
+    check(/^\|[ \t]*(?:Γουόν|ضائع|Hilang|잃어버린|Zaginiony|Загублений)[ \t]*\|/m);
+  }
+  if (/^docs\/pages\/prediction\/(?:workflow|transfers-ledger)\.mdx$/.test(relativePath)) {
+    check(/^\|[ \t]*(?:مستعمرة|Siedlung|Asentamiento|Hunian|Insediamento|Osada|Povoado|Yerleşim|Поселення|Versöhnung|和解|화해|Pojednanie|Примирение|Примирення)[ \t]*\|/m);
+  }
+  if (/^docs\/pages\/developer-api\/(?:common-enums|rest-api\/position)\.mdx$/.test(relativePath)) {
+    // In marginMode, value 1 means cross margin. A literal translation of
+    // "cross" can instead describe a symbol or an unrelated action.
+    check(/`1`\s+(?:十字架|십자가|thánh giá|salib|haç|крест|хрест|схрестя|скрест|Kreuz|σταυρός|cruz|cruzar|croix|croce|krzyż)(?=[,，、\s])/iu);
+  }
   if (agentOverview) agentCardForbiddenChecksByLocale[locale]?.forEach(check);
   for (const rule of scopedForbiddenChecksByLocale[locale] ?? []) {
     if (rule.paths.test(relativePath)) check(rule.pattern);
   }
-  for (const token of findUnexpectedUrlJoins(content, locale, relativePath)) {
-    issues.push(`unexpected URL word join: ${token}`);
-  }
+  issues.push(...findUnexpectedWordJoins(content, locale, relativePath));
   approvedMetadata[locale]?.[relativePath]?.forEach(({ line, missing }) => {
     if (!content.includes(line)) issues.push(missing);
   });
@@ -1086,6 +1247,11 @@ export function findTranslationQualityIssues(content, locale, relativePath) {
 }
 
 const replacementEntriesByFile = Object.fromEntries(Object.entries({
+  // The Arabic position rule also matches the word for website. Restore
+  // this label for both raw navigation generation and existing YAML.
+  "fern/translations/ar/docs.yml": {
+    "تكامل المركز والتطبيق": "تكامل الموقع والتطبيق",
+  },
   "fern/translations/ja/docs.yml": {
     '"解決策"': '"ソリューション"',
     '"SDKs"': '"SDK"',
@@ -1117,7 +1283,6 @@ const replacementEntriesByFile = Object.fromEntries(Object.entries({
     '"ウェブフックと冪等性"': '"Webhook と冪等性"',
     '"埋め込みトークンの作成"': '"Embed Token を作成"',
     '"セキュリティと作戦"': '"セキュリティと運用"',
-    '"打ち上げ材料"': '"本番公開資料"',
     '"ビジネス問い合わせ"': '"ビジネスに関するお問い合わせ"',
     '"支援"': '"サポート"',
   },
@@ -1156,7 +1321,6 @@ const replacementEntriesByFile = Object.fromEntries(Object.entries({
     '"安全與行動"': '"安全與維運"',
     '"昆蟲懸賞計畫"': '"漏洞懸賞計畫"',
     '"條款與條件"': '"服務條款"',
-    '"發射材料"': '"上線資料"',
     '"合作夥伴入職"': '"合作夥伴接入流程"',
     '"安全報告"': '"安全通報"',
     '"商業諮詢"': '"商務合作"',
@@ -1246,7 +1410,7 @@ if (isMain) {
 
   for (const [relativePath, entries] of Object.entries(replacementEntriesByFile)) {
     const filePath = path.join(projectRoot, relativePath);
-    const original = await readFile(filePath, "utf8");
+    const original = readFileSync(filePath, "utf8");
     let content = original;
     for (const [from, to] of entries) {
       const heading = nativeHeading(from);
@@ -1264,14 +1428,12 @@ if (isMain) {
   for (const locale of locales.filter((item) => !item.default)) {
     const localeRoot = translationPath(locale.code);
     const files = await listDocumentationFiles(localeRoot, name => name === "docs.yml" || name.endsWith(".mdx"));
-    for await (const [relativePath, content] of orderedBatches(files, relative => {
-      const filePath = path.join(localeRoot, relative);
-      return updates.get(filePath)?.output ?? readFile(filePath, "utf8");
-    })) {
+    for (const relativePath of files) {
+      const filePath = path.join(localeRoot, relativePath);
+      const content = updates.get(filePath)?.output ?? readFileSync(filePath, "utf8");
       const polished = polishMachineTranslation(content, locale.code, relativePath);
       if (polished !== content) {
         replacements += 1;
-        const filePath = path.join(localeRoot, relativePath);
         updates.set(filePath, { original: updates.get(filePath)?.original ?? content, output: polished });
       }
     }

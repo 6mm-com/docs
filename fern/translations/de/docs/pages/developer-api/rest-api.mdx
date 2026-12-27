@@ -33,13 +33,13 @@ Sofern nicht anders angegeben, können die folgenden Endpunkte JWT oder API Key 
 | Endpunkt                 | Methode | Verlauf                                      | Genehmigung   | Beschreibung                                 |
 | ------------------------ | ------ | ----------------------------------------- | ------------ | ------------------------------------------- |
 | Benutzerinformationen                | GET    | `/v1/private/user/info`                   | Lesen         | Aktuelles Benutzerprofil abfragen                  |
-| Nutzerressourcen              | GET    | `/v1/private/user/asset`                  | Lesen         | Abfragen von Wallet-Saldo und Margennutzung       |
+| Nutzervermögen              | GET    | `/v1/private/user/asset`                  | Lesen         | Abfragen von Wallet-Saldo und Margennutzung       |
 | Erstellen Sie listenKey         | POST   | `/v1/private/user/listen-key`             | Lesen         | Private WebSocket Authentifizierungsschlüssel erstellen |
 | Erneuern Sie listenKey          | PUT    | `/v1/private/user/listen-key`             | Lesen         | Verlängern listenKey Gültigkeit                   |
 | Schließen Sie listenKey          | DELETE | `/v1/private/user/listen-key`             | Lesen         | Schließen Sie listenKey                             |
-| Kontoänderungsprotokolle      | GET    | `/v1/private/user/account-change-log`     | Lesen         | Abfrage von Fondsbewegungsaufzeichnungen                 |
+| Kontobewegungen      | GET    | `/v1/private/user/account-change-log`     | Lesen         | Abfrage von Fondsbewegungsaufzeichnungen                 |
 | 30-Tage-Volumenstatistiken | GET    | `/v1/private/user/volume-stats`           | Lesen         | Abfrage des aktuellen 30-Tage-Handelsvolumens und der Gebühren |
-| Bilanzgeschichte          | GET    | `/v1/private/user/balance-history`        | Lesen         | Abfragebilanz                       |
+| Kontostandsverlauf          | GET    | `/v1/private/user/balance-history`        | Lesen         | Kontostandsverlauf abfragen                       |
 | Handelsübersicht           | GET    | `/v1/private/user/trade-overview`         | Lesen         | Abfrage von PnL, Volumen und Vermögenstrend          |
 | Zusammenfassung der Vermögenswerte   | GET    | `/v1/private/user/asset/overview/summary` | Lesen         | Abfrage von Asset-Zusammenfassungsmetriken                 |
 | Der Trend zur Vermögensübersicht     | GET    | `/v1/private/user/asset/overview/trend`   | Lesen         | Abfrage-Asset-Trend                           |
@@ -65,41 +65,41 @@ API Key Management-Endpunkte akzeptieren nur JWT.
 
 ## Order-Endpunkte
 
-Order-Endpunkte erfordern eine Handelserlaubnis.
+Order-Endpunkte erfordern eine Handelsberechtigung.
 
 | Endpunkt                    | Methode | Verlauf                                  | Beschreibung                                                       |
 | --------------------------- | ------ | ------------------------------------- | ----------------------------------------------------------------- |
-| Abfrage einzelner Reihenfolge          | GET    | `/v1/private/order`                   | Genaue Abfrage von `symbol + orderId/clientOrderId`                   |
-| Platzreihenfolge                 | POST   | `/v1/private/order/place`             | Limit- oder Marktordnung                                             |
-| Platzzustandsreihenfolge       | POST   | `/v1/private/order/place-condition`   | Stop-Loss-, Take-Profit-, Trailing-Stop- und andere Zustandsaufträge |
-| Strategische Reihenfolge platzieren        | POST   | `/v1/private/order/place-strategy`    | OTO / OCO / OTOCO Strategiereihenfolge                                  |
-| ChargenOrders          | POST   | `/v1/private/order/batch-place`       | Reichen Sie mehrere normale Orders ein                                     |
+| Einzelne Order abfragen | GET    | `/v1/private/order`                   | Exakte Abfrage anhand von `symbol + orderId/clientOrderId` |
+| Order platzieren | POST   | `/v1/private/order/place`             | Limit- oder Market-Order |
+| Bedingte Order platzieren | POST   | `/v1/private/order/place-condition`   | Stop-Loss-, Take-Profit-, Trailing-Stop- und andere bedingte Orders |
+| Strategieorder platzieren | POST   | `/v1/private/order/place-strategy`    | Strategieorder vom Typ OTO / OCO / OTOCO |
+| Mehrere Orders platzieren | POST   | `/v1/private/order/batch-place`       | Mehrere reguläre Orders gleichzeitig übermitteln |
 | Order stornieren                | POST   | `/v1/private/order/cancel`            | Storniere eine bestimmte normale Order                                   |
-| Änderungsanordnung                 | POST   | `/v1/private/order/move`              | Normale ausstehende Orderpreise und -menge ändern                    |
-| Chargenänderungsanordnungen          | POST   | `/v1/private/order/batch-move`        | Batch-modifiziere normale ausstehende Orders für dasselbe Symbol            |
-| Orders in Chargen stornieren         | POST   | `/v1/private/order/batch-cancel`      | Batch-Stornierung von NormalOrders                                        |
-| Alle abbrechen                  | POST   | `/v1/private/order/batch-cancel-all`  | Orders nach Typ stornieren                                       |
-| Bedingungsreihenfolge stornieren      | POST   | `/v1/private/order/cancel-condition`  | Storniere eine bestimmte Bedingungsordnung                                |
-| Aktuelle Normalordnungen       | GET    | `/v1/private/order/current`           | Abfrage aktueller normaler, ausstehender Orders                               |
-| Aktuelle Orders    | GET    | `/v1/private/order/current-condition` | Abfrage aktueller, nicht ausgelöster Konditionsreihenfolge                        |
-| Historische Normalordnungen    | GET    | `/v1/private/order/history`           | Historische Normalordnungen der Seiten                                 |
-| Historische Zustandsordnungen | GET    | `/v1/private/order/history-condition` | Paginierte historische Zustandsordnungen                              |
-| Handelsrekorde               | GET    | `/v1/private/order/trades`            | Paginate-Handelsaufzeichnungen                                            |
-| Details der Strategiereihenfolge       | GET    | `/v1/private/order/strategy`          | Abfragestrategie-Reihenfolge und Unterordnungen                               |
+| Order ändern | POST   | `/v1/private/order/move`              | Preis und Menge einer offenen regulären Order ändern |
+| Mehrere Orders ändern | POST   | `/v1/private/order/batch-move`        | Offene reguläre Orders für dasselbe Symbol gesammelt ändern |
+| Mehrere Orders stornieren | POST   | `/v1/private/order/batch-cancel`      | Reguläre Orders gesammelt stornieren |
+| Alle Orders stornieren | POST   | `/v1/private/order/batch-cancel-all`  | Orders nach Typ gesammelt stornieren |
+| Bedingte Order stornieren | POST   | `/v1/private/order/cancel-condition`  | Eine bestimmte bedingte Order stornieren |
+| Aktuelle reguläre Orders | GET    | `/v1/private/order/current`           | Abfrage aktueller normaler, ausstehender Orders                               |
+| Aktuelle bedingte Orders | GET    | `/v1/private/order/current-condition` | Aktuelle bedingte Orders abfragen, die noch nicht ausgelöst wurden |
+| Historische reguläre Orders | GET    | `/v1/private/order/history`           | Historische reguläre Orders seitenweise abfragen |
+| Historische bedingte Orders | GET    | `/v1/private/order/history-condition` | Historische bedingte Orders seitenweise abfragen |
+| Ausführungshistorie | GET    | `/v1/private/order/trades`            | Ausführungen seitenweise abfragen |
+| Details zur Strategieorder | GET    | `/v1/private/order/strategy`          | Strategieorder und zugehörige Unterorders abfragen |
 
 <span id="position-endpoints" data-sixmm-canonical-anchor="position-endpoints" aria-hidden="true"></span>
 
 ## Positionsendpunkte
 
-Positionsendpunkte erfordern eine Handelserlaubnis.
+Positionsendpunkte erfordern eine Handelsberechtigung.
 
 | Endpunkt          | Methode | Verlauf                               | Beschreibung                                  |
 | ----------------- | ------ | ---------------------------------- | -------------------------------------------- |
-| Set-Margin-Modus   | POST   | `/v1/private/position/margin-mode` | Schalter isoliert / Kreuzmarge               |
-| Hebelwirkung setzen      | POST   | `/v1/private/position/leverage`    | Set-Symbol-Hebelwirkung                          |
-| Positionseinstellungen | GET    | `/v1/private/position/settings`    | Abfrage von Hebelwirkung und Margin-Modus für ein Symbol  |
+| Margin-Modus festlegen | POST   | `/v1/private/position/margin-mode` | Zwischen isolierter Margin und Cross-Margin wechseln |
+| Hebelwirkung setzen      | POST   | `/v1/private/position/leverage`    | Hebel für ein Symbol festlegen |
+| Positionseinstellungen | GET    | `/v1/private/position/settings`    | Hebel und Margin-Modus für ein Symbol abfragen            |
 | Aktuelle Positionen | GET    | `/v1/private/position/positions`   | Aktuelle Positionen abfragen                      |
-| Positionsgeschichte  | GET    | `/v1/private/position/history`     | Abfrage historischer Positionen und Close Records |
+| Positionsgeschichte  | GET    | `/v1/private/position/history`     | Historische Positionen und Aufzeichnungen ihrer Schließung abfragen |
 
 <span id="endpoint-groups" data-sixmm-canonical-anchor="endpoint-groups" aria-hidden="true"></span>
 
@@ -107,6 +107,6 @@ Positionsendpunkte erfordern eine Handelserlaubnis.
 
 - [Öffentliche Endpunkte](/de/developer-api/rest-api/public-endpoints)
 - [Benutzer & Konto](/de/developer-api/rest-api/user-and-account)
-- [Befehle](/de/developer-api/rest-api/order)
+- [Orders](/de/developer-api/rest-api/order)
 - [Positionen](/de/developer-api/rest-api/position)
 - [Marktdaten](/de/developer-api/rest-api/market-data)

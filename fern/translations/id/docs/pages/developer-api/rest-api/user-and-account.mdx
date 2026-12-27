@@ -1,6 +1,6 @@
 ---
 title: "Pengguna dan Akun"
-description: "Gunakan endpoint pengguna dan akun 6MM untuk mengambil profil, saldo, status akun, izin, dan informasi akun yang terhubung dengan mitra."
+description: "Lihat endpoint REST 6MM untuk profil pengguna, saldo, riwayat perubahan akun, volume perdagangan, PnL, serta pengelolaan listenKey dan pasangan favorit."
 slug: developer-api/rest-api/user-and-account
 canonical-url: https://docs.6mm.com/id/developer-api/rest-api/user-and-account
 ---
@@ -60,6 +60,11 @@ Membuat kunci autentikasi untuk aliran WebSocket privat.
 
 ```http
 PUT /v1/private/user/listen-key
+Content-Type: application/json
+```
+
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
 Memperpanjang validitas listenKey .
@@ -70,13 +75,20 @@ Memperpanjang validitas listenKey .
 
 ```http
 DELETE /v1/private/user/listen-key
+Content-Type: application/json
+```
+
+```json
+{ "listenKey": "f57cb61ef604ce76be09e753a5dbdd8c" }
 ```
 
 Menutup listenKeyyang ditentukan .
 
+<span id="log-perubahan-akun" data-sixmm-anchor-target="account-change-logs" aria-hidden="true"></span>
+
 <span id="account-change-logs" data-sixmm-canonical-anchor="account-change-logs" aria-hidden="true"></span>
 
-## Log Perubahan Akun
+## Riwayat mutasi saldo
 
 ```http
 GET /v1/private/user/account-change-log?assetType=USDT&page=1&pageSize=20
@@ -87,7 +99,7 @@ Parameter permintaan:
 | Parameter    | Tipe   | Wajib | Deskripsi                  |
 | ------------ | ------ | -------- | ---------------------------- |
 | `assetType`  | string | Tidak       | Jenis aset, seperti `USDT`   |
-| `changeType` | string | Tidak       | Ubah tipe                  |
+| `changeType` | string | Tidak       | Jenis perubahan akun                  |
 | `startTime`  | int64  | Tidak       | Waktu mulai                   |
 | `endTime`    | int64  | Tidak       | Waktu akhir                     |
 | `page`       | int32  | Tidak       | Nomor halaman, `1` default     |
@@ -100,10 +112,10 @@ Bidang respons:
 | `list[].assetType`           | string | Jenis aset                   |
 | `list[].amount`              | string | Jumlah yang diubah               |
 | `list[].walletBalanceBefore` | string | Saldo dompet sebelum perubahan |
-| `list[].walletBalanceAfter`  | string | Saldo dompet setelah kembalian  |
+| `list[].walletBalanceAfter`  | string | Saldo dompet setelah perubahan  |
 | `list[].frozenBalanceBefore` | string | Saldo beku sebelum perubahan |
 | `list[].frozenBalanceAfter`  | string | Saldo beku setelah perubahan  |
-| `list[].changeType`          | string | Ubah tipe                  |
+| `list[].changeType`          | string | Jenis perubahan akun                  |
 | `list[].referenceId`         | string | ID bisnis terkait          |
 | `list[].createdAt`           | int64  | Waktu penciptaan                |
 | `total`                      | int64  | Total jumlah                  |
@@ -123,9 +135,11 @@ Bidang respons:
 | `volume30d`   | string | Volume perdagangan kumulatif selama 30 hari terakhir |
 | `feeTotal30d` | string | Biaya kumulatif selama 30 hari terakhir           |
 
+<span id="sejarah-balance" data-sixmm-anchor-target="balance-history" aria-hidden="true"></span>
+
 <span id="balance-history" data-sixmm-canonical-anchor="balance-history" aria-hidden="true"></span>
 
-## Sejarah Balance
+## Riwayat saldo
 
 ```http
 GET /v1/private/user/balance-history?period=1D&limit=30
@@ -168,10 +182,10 @@ Bidang respons:
 | `todayVolume`        | string | Volume perdagangan kontrak hari ini                                      |
 | `totalVolume`        | string | Volume perdagangan kontrak kumulatif                                   |
 | `totalPnl`           | string | Kumulatif PnL yang direalisasikan                                              |
-| `maxDrawdown30d`     | string | Jumlah penarikan maksimum selama 30 hari terakhir                        |
-| `maxDrawdown30dRate` | string | Tingkat penarikan maksimum selama 30 hari terakhir, desimal dari `0` ke `1` |
+| `maxDrawdown30d`     | string | Nilai drawdown maksimum selama 30 hari terakhir                        |
+| `maxDrawdown30dRate` | string | Rasio drawdown maksimum selama 30 hari terakhir, dalam bentuk desimal dari `0` hingga `1` |
 | `transferIn`         | string | Dana kumulatif yang ditransfer masuk                                      |
-| `transferOut`        | string | Dana yang dipindahkan secara kumulatif                                     |
+| `transferOut`        | string | Dana kumulatif yang ditransfer keluar                                     |
 | `items[]`            | array  | Data tren aset                                                     |
 
 <span id="asset-overview-summary" data-sixmm-canonical-anchor="asset-overview-summary" aria-hidden="true"></span>
@@ -203,9 +217,9 @@ Bidang respons:
 | Lapangan                  | Tipe   | Deskripsi                     |
 | ---------------------- | ------ | ------------------------------- |
 | `items[].snapshotTime` | int64  | Waktu snapshot                   |
-| `items[].balance`      | string | Saldo neraca berjalan         |
+| `items[].balance`      | string | Saldo akun saat ini         |
 | `items[].pnl`          | string | PnL untuk periode saat ini      |
-| `items[].pnlRate`      | string | Tarif PnL untuk periode saat ini |
+| `items[].pnlRate`      | string | Rasio PnL untuk periode saat ini |
 | `items[].totalPnl`     | string | Kumulatif PnL                  |
 
 <span id="favorite-symbols" data-sixmm-canonical-anchor="favorite-symbols" aria-hidden="true"></span>
@@ -241,7 +255,7 @@ Bidang respons:
 
 | Lapangan     | Tipe      | Deskripsi          |
 | --------- | --------- | -------------------- |
-| `symbols` | senar\[] | Daftar simbol favorit |
+| `symbols` | string\[] | Daftar simbol favorit |
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 

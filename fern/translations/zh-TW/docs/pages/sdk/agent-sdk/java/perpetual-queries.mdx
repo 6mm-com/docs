@@ -1,6 +1,6 @@
 ---
-title: "永久查詢和分頁"
-subtitle: "永久查詢和分頁：Agent Java SDK v0.3.0 集成、示例、參數和響應語義。"
+title: "永續合約查詢與分頁"
+subtitle: "永續合約查詢與分頁：Agent Java SDK v0.3.0 集成、示例、參數和響應語義。"
 slug: sdk/agent-sdk/java/perpetual-queries
 canonical-url: https://docs.6mm.com/zh-TW/sdk/agent-sdk/java/perpetual-queries
 ---
@@ -38,7 +38,7 @@ import java.util.*;
 | `/positions/history` | `listPerpetualPositionHistory(PerpetualPositionHistoryRequest)` | 玩家可以省略 |
 | `/account/ledger` | `listPerpetualLedger(PerpetualLedgerRequest)` | 玩家可以省略 |
 
-`platformUserIds` 是公共平臺 ID 的字符串數組。如果指定，則需要 1 到 100 名具有訪問權限的唯一玩家；在允許省略的端點上，僅查詢當前商戶可以訪問的直接玩家範圍。交易填充查詢始終需要此數組；條件順序查詢還需要顯式的用戶 ID。省略不等於`[]`，空數組是非法的。範圍由簽約商戶決定，不能通過其他商戶ID來擴大範圍。
+`platformUserIds` 是公共平臺 ID 的字符串數組。如果指定，則需要 1 到 100 名具有訪問權限的唯一玩家；在允許省略的端點上，僅查詢當前商戶可以訪問的直接玩家範圍。成交明細查詢始終需要此數組；條件訂單查詢還需要顯式的用戶 ID。省略不等於`[]`，空數組是非法的。範圍由簽約商戶決定，不能通過其他商戶ID來擴大範圍。
 
 在加入簽名有效負載之前，數組值被序列化為緊湊的 JSON。例如，`platformUserIds` 標記為 `["1188041528"]`，在 `k=v` 有效負載中給出 `platformUserIds=["1188041528"]`。保留數組元素順序、雙引號和字符串 ID；請勿插入格式空格或使用 Java `List.toString()`（例如 `[1188041528]`）。 SDK 自動處理此序列化。
 
@@ -48,18 +48,18 @@ import java.util.*;
 
 ### 過濾條件
 
-| 詢問 | 可用的業務過濾器 |
+| 查詢 | 可用的業務過濾器 |
 | --- | --- |
-| 當前訂單 | `orderCategory`，`symbol` |
-| 歷史秩序 | `orderCategory`、`symbol`、`startTime`、`endTime`、`orderId`、`conditionId`、`clientOrderId`、`side`、 `status` |
-| 達成協議 | `symbol`、`startTime`、`endTime`、`orderId` |
-| 當前位置 | `symbol` |
-| 歷史立場 | `symbol`、`startTime`、`endTime`、`positionSide` |
-| 合同變更 | `startTime`、`endTime`、`assetType`、`changeType` |
+| 目前訂單 | `orderCategory`，`symbol` |
+| 歷史訂單 | `orderCategory`、`symbol`、`startTime`、`endTime`、`orderId`、`conditionId`、`clientOrderId`、`side`、 `status` |
+| 成交明細 | `symbol`、`startTime`、`endTime`、`orderId` |
+| 目前倉位 | `symbol` |
+| 歷史倉位 | `symbol`、`startTime`、`endTime`、`positionSide` |
+| 合約帳務異動 | `startTime`、`endTime`、`assetType`、`changeType` |
 
-歷史查詢的時間為Unix**毫秒**，間隔為`[startTime, endTime)`；請求籤名的時間是 `timestamp` 是 Unix **秒**。建議固定UTC時間窗口，分段查詢；使用 UTC 進行日常核對。狀態和類型使用平臺合約枚舉，不會自行翻譯成中文字符串。
+歷史查詢使用 Unix **毫秒**時間戳，區間為 `[startTime, endTime)`。請求簽名的 `timestamp` 則使用 Unix **秒**。建議固定 UTC 時間範圍並分段查詢。每日對帳以 UTC 為日期分界。狀態與類型請使用平台規範的列舉值，請勿自行翻譯為中文字串。
 
-`limit` 默認為 500，範圍為 1~1000；頁面大小不保證每次都會返回相同的數字。目前6個接口共享每個商戶每秒2次、4個突發的查詢配額，實例內每個商戶最大併發數限制為2。商戶側採用統一隊列，建議從順序分頁和較小的歷史窗口開始。
+`limit` 預設為 500，取值範圍為 1 至 1000。每頁傳回的筆數可能不同。每個商戶的 6 個端點共用每秒 2 次查詢的額度，突發請求上限為 4 次。每個執行個體中，每個商戶最多可同時執行 2 次查詢。請為每個商戶使用共用佇列，建議先從較短的歷史時段開始，依序逐頁查詢。
 
 <span id="java-query-examples" data-sixmm-canonical-anchor="java-query-examples" aria-hidden="true"></span>
 
@@ -76,7 +76,7 @@ current.limit = 100;
 PerpetualResponse currentPage = client.listCurrentPerpetualOrders(current);
 ```
 
-查詢最近一小時的合約變動情況並處理游標。以下示例不會自動重試；當實際應用遇到電流限制或暫時故障時，請按照鏈接的相關指南恢復相同頁面。
+範例使用游標分頁查詢最近一小時的合約帳戶異動紀錄，不會自動重試。遇到請求頻率限制或暫時性故障時，請依下方說明重試同一頁。包含此程式碼的 Java 方法需捕捉 `Thread.sleep` 拋出的 `InterruptedException`，或宣告 `throws InterruptedException`。
 
 ```java
 PerpetualLedgerRequest ledger = new PerpetualLedgerRequest();
@@ -107,7 +107,7 @@ while (true) {
 
 ### 返回結構和保存規則
 
-看 [通用響應和分頁](#common-response-and-pagination) 對於共享字段。資源字段記錄在 [訂單](/zh-TW/sdk/agent-sdk/java/perpetual-orders), [貿易填補](/zh-TW/sdk/agent-sdk/java/perpetual-trades), [職位](/zh-TW/sdk/agent-sdk/java/perpetual-positions) 和 [合同臺賬](/zh-TW/sdk/agent-sdk/java/perpetual-ledger).
+共用欄位請參閱[通用響應和分頁](#common-response-and-pagination)。各資源的欄位請分別參閱[訂單](/zh-TW/sdk/agent-sdk/java/perpetual-orders)、[成交明細](/zh-TW/sdk/agent-sdk/java/perpetual-trades)、[倉位](/zh-TW/sdk/agent-sdk/java/perpetual-positions)和[合約帳務異動明細](/zh-TW/sdk/agent-sdk/java/perpetual-ledger)。
 
 六個接口統一返回`PerpetualResponse`：
 
@@ -123,60 +123,60 @@ while (true) {
 }
 ```
 
-每個 `items` 包含 `platformUserId`、`entityType`、`entityId`、`data`。實體類型包括 `ORDER`、`CONDITION_ORDER`、`TRADE_FILL`、`POSITION`、`ACCOUNT_LEDGER`。使用這三個身份字段構建冪等密鑰；請勿將條件訂單 ID、訂單 ID 和填寫 ID 視為相同的數字。
+`items` 中的每筆資料均包含 `platformUserId`、`entityType`、`entityId`、`data`。實體類型包括 `ORDER`、`CONDITION_ORDER`、`TRADE_FILL`、`POSITION`、`ACCOUNT_LEDGER`。使用這三個識別欄位組成冪等鍵；請勿將條件訂單 ID、訂單 ID 和成交明細 ID 視為相同的數字。
 
 `data` 提供價格、數量、狀態、費用、損益或按資源的餘額變化等字段。金額、價格、數量、實體ID作為字符串處理；業務時間以毫秒為單位。缺失的字段不會填充為 0，也不會從其他實體推斷出來。
 
-游標是查詢的分頁位置，不是可靠的增量訂閱，也不是有保證的跨頁原子快照。當前光標自第一輪生成起24小時內有效；後續分頁保留相同的商家、資源、玩家收藏和過濾條件。歷史拉取固定窗口，重複拉取時冪等；重新查詢後刷新當前訂單/持倉狀態。當需要實時接口時，採用平臺前端的數據機制，輪詢六接口不能視為高頻行情接口。
+游標是查詢的分頁位置，不是可靠的增量訂閱，也不是有保證的跨頁原子快照。目前游標自第一輪生成起24小時內有效；後續分頁保留相同的商家、資源、玩家集合和過濾條件。歷史拉取固定窗口，重複拉取時冪等；重新查詢後刷新當前訂單/持倉狀態。當需要實時接口時，採用平臺前端的數據機制，輪詢六接口不能視為高頻行情接口。
 
 <span id="errors-and-recovery" data-sixmm-canonical-anchor="errors-and-recovery" aria-hidden="true"></span>
 
 ### 錯誤和恢復
 
-HTTP成功並不代表事業成功，您必須勾選`code`。 Java SDK 將引發業務錯誤，如 `AgentApiException`。
+即使 HTTP 請求成功，仍須檢查 `code`。若業務碼不為零，Java SDK 會拋出 `AgentApiException`。若 `platformUserIds` 是空清單，SDK 會在送出請求前直接拋出 `AgentSdkException`，此時沒有伺服器錯誤碼。
 
 | 業務代碼 | 典型含義 | 處理 |
 | --- | --- | --- |
 | `102001` | 缺少必需的參數，例如條件訂單查詢缺少玩家。 | 提供缺少的參數 |
 | `102002` | 非法參數、空數組、游標不匹配或過期 | 修正參數；清除過期游標後重新檢查固定窗口並冪等保存。 |
-| `102003` | 非法限制、玩家數量或時間範圍 | 縮小或正確的範圍 |
+| `102003` | limit、玩家人數或時間範圍不合法 | 縮小或修正範圍 |
 | `6001` | 簽名錯誤 | 檢查密鑰、數組序列化和簽名字段 |
 | `6009` | 商戶訪問方式或訪問範圍不允許 | 檢查商家權限和玩家所有權 |
 | `6904` | 服務暫時不可用、併發或查詢資源保護 | 減少併發並縮小窗口；如果錯誤仍然存​​在，請聯繫支持人員 |
-| `6905` | 六種查詢的共享配額已用完 | 退出，然後重試最初的失敗頁面 |
+| `6905` | 六種查詢的共享配額已用完 | 等待一段時間後，再次請求原本失敗的同一頁 |
 
-限流、超時或臨時失效後，`cursor`及原失效頁面的所有過濾條件將被保留；每次重新調用 SDK 時，都會生成新的 `timestamp`、`nonce`、`sign`。不能直接跳轉到下一頁，也不能將失敗視為空結果。 SDK 不負責自動重試資金交易。
+遇到請求頻率限制、逾時或暫時性故障時，請保留失敗頁面的 `cursor` 和所有篩選條件，重試同一頁。每次重新呼叫 SDK 都會產生新的 `timestamp`、`nonce` 和 `sign`。請勿直接跳到下一頁或將失敗視為空結果。SDK 不會自動重試資金交易。
 
 
 <span id="common-response-and-pagination" data-sixmm-canonical-anchor="common-response-and-pagination" aria-hidden="true"></span>
 
 ## 通用響應和分頁
 
-| 場地 | JSON 類型 | 闡明 |
+| 欄位 | JSON 類型 | 說明 |
 | --- | --- | --- |
 | `code` | integer | 業務代碼，0表示成功；如果不為0，則會被視為錯誤，失敗不會被視為空頁。 |
 | `message` | string | 結果的描述並不是商業判斷的唯一依據。 |
 | `data` | object | 成功的分頁結果 |
 | `data.items` | array | 本頁記錄；合法的空白頁是 `[]` |
-| `data.nextCursor` | string | 下一頁光標；如果沒有後續頁面，通常為空字符串 |
+| `data.nextCursor` | string | 下一頁游標；如果沒有後續頁面，通常為空字符串 |
 | `data.hasMore` | boolean | 是否有後續頁面；當 true 時，使用 nextCursor 繼續相同的查詢 |
 
 每個`data.items[]`的結構：
 
-| 場地 | JSON 類型 | 闡明 |
+| 欄位 | JSON 類型 | 說明 |
 | --- | --- | --- |
 | `platformUserId` | string | 平臺公共用戶ID，保存為字符串；不是內部數據庫用戶 ID |
 | `entityType` | string | 記錄所屬的實體類型，見下表 |
 | `entityId` | string | 當前實體的標識符與平臺用戶和實體類型相結合，構造本地冪等密鑰。 |
-| `data` | object | 該實體的業務領域；不同的資源領域不同 |
+| `data` | object | 該實體的業務欄位；不同資源的欄位不同 |
 
-| 查詢資源 | `entityType` | `entityId` 通訊 |
+| 查詢資源 | `entityType` | `entityId` 對應關係 |
 | --- | --- | --- |
 | 普通訂單 | `ORDER` | `data.orderId` |
-| 有條件命令 | `CONDITION_ORDER` | `data.conditionId` |
-| 交易填寫詳細信息 | `TRADE_FILL` | `data.fillId`，而不是 tradeId |
-| 當前/歷史位置 | `POSITION` | `data.positionId` |
-| 合同賬簿記錄 | `ACCOUNT_LEDGER` | 單賬戶變更明細標識，**不是數據。ledgerId** |
+| 條件訂單 | `CONDITION_ORDER` | `data.conditionId` |
+| 成交明細 | `TRADE_FILL` | `data.fillId`，而不是 tradeId |
+| 目前／歷史倉位 | `POSITION` | `data.positionId` |
+| 合約帳務異動明細 | `ACCOUNT_LEDGER` | 單筆帳務異動明細的識別碼。**請勿以 `data.ledgerId` 取代此識別碼。** |
 
 同一個`ledgerId`可以分離出手續費、盈虧等多個明細；按 ledgerId 刪除重複項將導致數據丟失。來自不同資源的 ID 不能混合。分頁和字段保存規則請參見《接入指南》鏈接相關指南。
 
@@ -197,27 +197,27 @@ HTTP成功並不代表事業成功，您必須勾選`code`。 Java SDK 將引發
 
 ## 狀態和保證金模式的區別
 
-| 資源 | 當前返回值 |
+| 資源 | 目前回傳值 |
 | --- | --- |
 | 目前普通訂單狀態 | NEW，PENDING，PARTIALLY_FILLED |
 | 歷史普通訂單狀態 | FILLED、CANCELED、REJECTED、PARTIAL_FILLED_CANCELED或PARTIALLY_FILLED_CANCELED；保留實際來源拼寫 |
-| 當前條件訂單狀態 / triggerStatus | PENDING_ACTIVATION，PENDING，TRIGGERING |
+| 目前條件訂單狀態 / triggerStatus | PENDING_ACTIVATION，PENDING，TRIGGERING |
 | 歷史條件訂單狀態 / triggerStatus | TRIGGERED、CANCELLED、REJECTED、FIRED |
-| 當前位置狀態 | 數字串“1”處於平倉狀態，“3”處於平倉狀態 |
-| 歷史倉位狀況 | 數字串“2”已平倉，“4”已強制平倉 |
+| 目前倉位狀態 | 數字字串「1」表示持倉中，「3」表示強制平倉中 |
+| 歷史倉位狀態 | 數字字串「2」表示已平倉，「4」表示已強制平倉 |
 
 普通訂單的CANCELED的拼寫與條件訂單的CANCELLED的拼寫不同；觸發條件訂單並不意味著生成的普通訂單已被成交。不要對所有資源重複使用同一組狀態轉換表。
 
-條件訂單 marginMode 返回 CROSS / ISOLATED;歷史普通訂單和倉位目前返回“1”/“2”，分別為全倉/逐倉保證金。 marginMode目前不適用於普通訂單。商家可以在自己的展示層按資源進行歸一化，原始值仍需保存。
+條件委託的 marginMode 回傳 CROSS 或 ISOLATED。歷史普通委託、目前倉位和歷史倉位回傳字串"1"（全倉）或"2"（逐倉）。目前的普通委託不回傳 marginMode。商戶可依資源類型統一顯示格式，仍須保留原始值。
 
 
 <span id="fields-declared-in-the-model-but-not-provided-in-this-query" data-sixmm-canonical-anchor="fields-declared-in-the-model-but-not-provided-in-this-query" aria-hidden="true"></span>
 
 ## 模型中聲明但未在此查詢中提供的字段
 
-Generic RecordData / Java PerpetualData 模型還聲明瞭以下字段，但當前的六類生產讀取邏輯不會填充它們。 **不應列為可用業務數據，也不應使用字段默認值來替代實際結果。 **
+通用 RecordData 模型和 Java 的 PerpetualData 模型也宣告了下列欄位。目前正式環境的六類查詢都不會填入這些欄位。**請勿將這些欄位列為可用的業務資料，也不要用欄位預設值取代實際結果。**
 
-| 場地 | 型號類型 | 當前邊界 |
+| 欄位 | 模型類型 | 當前邊界 |
 | --- | --- | --- |
 | `closeReason` | string | 未提供歷史平倉原因 |
 | `walletDelta` | string | 賬戶變更接口不返回錢包Delta |
@@ -228,7 +228,7 @@ Generic RecordData / Java PerpetualData 模型還聲明瞭以下字段，但當�
 | `accountVersion` | string | 賬戶變更接口不會返回賬戶版本，無法進行可靠的增量同步。 |
 | `occurredAt` | integer | 賬戶變更接口使用createdAt，並且不提供另一組事件發生時間。 |
 
-實際現場應用範圍以上述資源表為準；當平臺更新字段或枚舉時，應根據新的接口描述和SDK版本進行適配。
+欄位的實際適用範圍以上述資源表為準；當平臺更新字段或枚舉時，應根據新的接口描述和SDK版本進行適配。
 
 <span id="source-and-related-guides" data-sixmm-canonical-anchor="source-and-related-guides" aria-hidden="true"></span>
 

@@ -1,65 +1,69 @@
 ---
-title: "常見的列舉"
-description: "參考常見 6MM API 列舉順序狀態、邊、順序類型、生效時間、倉位模式、轉移及積分響應。"
+title: "常用列舉"
+description: "查閱 6MM API 列舉值，包括訂單方向、類型、狀態與有效期限、持倉方向、保證金模式及平倉觸發方式。"
 slug: developer-api/common-enums
 canonical-url: https://docs.6mm.com/zh-TW/developer-api/common-enums
 ---
 
+<span id="命令" data-sixmm-anchor-target="orders" aria-hidden="true"></span>
+
 <span id="orders" data-sixmm-canonical-anchor="orders" aria-hidden="true"></span>
 
-## 命令
+## 訂單
 
-| 列舉                 | 價值觀                                                                                                    |
+| 列舉 | 取值 |
 | -------------------- | --------------------------------------------------------------------------------------------------------- |
-| 順序端           | `BUY` / `SELL`                                                                                            |
-| 倉位側        | `BOTH` / `LONG` / `SHORT`                                                                                 |
-| 正規順序類型    | `LIMIT` / `MARKET`                                                                                        |
-| 條件順序類型 | `STOP_MARKET` / `STOP_LIMIT` / `TAKE_PROFIT_MARKET` / `TAKE_PROFIT_LIMIT` / `TRAILING_STOP`               |
+| 訂單方向 | `BUY` / `SELL` |
+| 持倉方向 | `BOTH` / `LONG` / `SHORT` |
+| 普通訂單類型 | `LIMIT` / `MARKET` |
+| 條件單類型 | `STOP_MARKET` / `STOP_LIMIT` / `TAKE_PROFIT_MARKET` / `TAKE_PROFIT_LIMIT` / `TRAILING_STOP` |
 | 有效期限        | `GTC` / `IOC` / `FOK` / `GTE_GTC`                                                                         |
 | 觸發價格類型   | `MARK_PRICE` / `CONTRACT_PRICE`                                                                           |
-| 修會狀態         | `NEW` / `PENDING` / `PARTIALLY_FILLED` / `FILLED` / `CANCELED` / `REJECTED` / `PARTIALLY_FILLED_CANCELED` |
+| 訂單狀態 | `NEW` / `PENDING` / `PARTIALLY_FILLED` / `FILLED` / `CANCELED` / `REJECTED` / `PARTIALLY_FILLED_CANCELED` |
 
-`NEW` 表示訂單請求已被接受並退回。 `PENDING` 表示訂單已進入待處理或未開訂單狀態。
+`NEW` 表示系統已接受下單請求並回傳結果。`PENDING` 表示訂單已進入待成交或掛單狀態。
 
 <span id="positions" data-sixmm-canonical-anchor="positions" aria-hidden="true"></span>
 
 ## 倉位
 
-| 列舉                      | 價值觀                                                      |
+| 列舉 | 取值 |
 | ------------------------- | ----------------------------------------------------------- |
-| 保證金模式請求值 | `1` 十字架， `2` 孤立                                     |
-| 邊界模式字串        | `ISOLATED` / `CROSS`                                        |
-| 關閉觸發模式        | `1` 手動操作， `2` 獲利了結， `3` 停損， `4` 清倉 |
+| 保證金模式請求值 | `1` 全倉，`2` 逐倉                                       |
+| 保證金模式字串       | `ISOLATED` / `CROSS`                                        |
+| 平倉觸發方式 | `1` 手動，`2` 止盈，`3` 止損，`4` 強制平倉 |
+
+<span id="積分規則" data-sixmm-anchor-target="integration-rules" aria-hidden="true"></span>
 
 <span id="integration-rules" data-sixmm-canonical-anchor="integration-rules" aria-hidden="true"></span>
 
-## 積分規則
+## 整合規則
 
-- 將列舉值視為大小寫區分線路值。
+- 列舉值在介面傳輸時區分大小寫。
 - 將未知值保存在日誌中並安全失效，而非靜默地將它們映射到已知狀態。
-- 不要推斷每個非最終順序狀態都可以安全重試。查詢該順序或將其與私有 WebSocket 事件調和。
+- 訂單尚未進入最終狀態時，請勿假設可以安全重試。請查詢訂單或透過私有 WebSocket 事件對帳。
 - 同時儲存原始 API 值與面向合作夥伴的顯示標籤，以便在不更改歷史紀錄的情況下支援新值。
 
 <span id="order-state-handling" data-sixmm-canonical-anchor="order-state-handling" aria-hidden="true"></span>
 
 ## 訂單狀態處理
 
-| 國家集團 | 價值觀 | 建議操作方法 |
+| 狀態群組 | 取值 | 建議處理方式 |
 | --- | --- | --- |
-| 接受或開放 | `NEW`， `PENDING`， `PARTIALLY_FILLED` | 保持訂單有效，並與 WebSocket 或 REST 更新進行對帳。 |
-| 完成 | `FILLED` | 套用最終填滿的數量與執行紀錄。 |
-| 未完全填滿即封閉 | `CANCELED`， `REJECTED`， `PARTIALLY_FILLED_CANCELED` | 停止主動處理，保留原因及任何已執行的數量。 |
+| 已接受或處理中 | `NEW`， `PENDING`， `PARTIALLY_FILLED` | 保持訂單有效，並與 WebSocket 或 REST 更新進行對帳。 |
+| 完成 | `FILLED` | 記錄最終成交數量與成交明細。 |
+| 未完全成交即關閉 | `CANCELED`， `REJECTED`， `PARTIALLY_FILLED_CANCELED` | 停止主動處理，保留原因及已成交數量。 |
 
 <span id="related-documentation" data-sixmm-canonical-anchor="related-documentation" aria-hidden="true"></span>
 
 ## 相關文件
 
-- [訂單 API]（/developer-api/rest-api/order）：請求欄位及訂單生命週期操作。
-- [訂單類型]（/trading/order-types）：限價單、市價單及條件單的產品行為。
-- [私人用戶通道]（/developer-api/websocket/private-user-channel）：即時訂單與帳戶狀態。
-- [錯誤代碼與故障排除]（/developer-api/error-codes-and-troubleshooting）：商業代碼與診斷工作流程。
+- [訂單 API](/zh-TW/developer-api/rest-api/order)：請求欄位及訂單生命週期操作。
+- [訂單類型](/zh-TW/trading/order-types)：限價單、市價單及條件單的產品行為。
+- [私人用戶通道](/zh-TW/developer-api/websocket/private-user-channel)：即時訂單與帳戶狀態。
+- [錯誤代碼與故障排除](/zh-TW/developer-api/error-codes-and-troubleshooting)：商業代碼與診斷工作流程。
 {/* sixmm-localized-link-repair:start */}
-<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" aria-hidden="true"></span>
+<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" data-sixmm-related-locales="zh-TW ar" data-sixmm-related-fallback="related-documentation" aria-hidden="true"></span>
 
 ## 相關頁面
 

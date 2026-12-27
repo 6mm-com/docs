@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { expectedLocales } from './locale-config.mjs';
 import { readBrowserScript } from './test-browser-host.mjs';
 import test from 'node:test';
 
@@ -134,6 +135,53 @@ test('unavailable storage produces an actionable notice, never an automatic loop
   const f = fixture({ storageBlocked: true }); f.document.documentElement.lang = 'zh-CN';
   f.addIsland(); f.boot(); f.tick(4000);
   assert.equal(f.reloads, 0); assert.equal(f.notice.children[1].textContent, '重新载入');
+});
+
+test('a silent or unverifiable session storage write cannot cause a Safari reload loop', () => {
+  for (const failure of ['discarded', 'stale', 'readback denied']) {
+    const f = fixture();
+    const storage = f.window.sessionStorage;
+    storage.setItem = key => {
+      if (failure === 'stale') f.storage.set(key, '1');
+      if (failure === 'readback denied') storage.getItem = () => { throw new Error('denied'); };
+    };
+    f.addIsland();
+    f.boot();
+    f.tick(4000);
+    assert.equal(f.reloads, 0, failure);
+    assert.equal(f.notice.attributes.role, 'alert');
+    f.notice.children[1].handlers.click();
+    assert.equal(f.reloads, 1);
+  }
+});
+
+test('an offline Safari recovery notice follows the page language without replacing its retry button', () => {
+  const f = fixture();
+  f.navigator.onLine = false;
+  f.addIsland();
+  f.boot();
+  f.tick(2500);
+  const notice = f.notice;
+  const [message, button] = notice.children;
+  const original = [message.textContent, button.textContent];
+  assert.deepEqual(original, ['Page controls could not load. Reload to continue.', 'Reload page']);
+  for (const lang of expectedLocales.slice(1)) {
+    f.document.documentElement.lang = lang;
+    f.emit('astro:page-load');
+    f.tick(2500);
+    assert.equal(f.notice, notice);
+    assert.equal(f.notice.children[1], button);
+    assert.ok(message.textContent && message.textContent !== original[0], lang);
+    assert.ok(button.textContent && button.textContent !== original[1], lang);
+    if (lang === 'zh-TW') assert.equal(button.textContent, '重新載入');
+  }
+  f.document.documentElement.lang = 'unknown';
+  f.emit('pageshow');
+  f.tick(2500);
+  assert.deepEqual([message.textContent, button.textContent], original);
+  assert.equal(f.reloads, 0);
+  button.handlers.click();
+  assert.equal(f.reloads, 1);
 });
 
 test('a changed Astro API or failed retry still reaches bounded recovery', async () => {

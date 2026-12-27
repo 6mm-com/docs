@@ -37,10 +37,10 @@ Trừ khi có chỉ định khác, các điểm cuối sau đây có thể sử 
 | Tạo listenKey         | POST   | `/v1/private/user/listen-key`             | Đọc         | Tạo khóa xác thực WebSocket riêng tư |
 | Gia hạn listenKey          | PUT    | `/v1/private/user/listen-key`             | Đọc         | Gia hạn hiệu lực listenKey                   |
 | Đóng listenKey          | DELETE | `/v1/private/user/listen-key`             | Đọc         | Đóng listenKey                             |
-| Nhật ký thay đổi tài khoản      | GET    | `/v1/private/user/account-change-log`     | Đọc         | Truy vấn hồ sơ di chuyển quỹ                 |
+| Lịch sử biến động số dư      | GET    | `/v1/private/user/account-change-log`     | Đọc         | Truy vấn hồ sơ di chuyển quỹ                 |
 | Thống kê khối lượng 30 ngày | GET    | `/v1/private/user/volume-stats`           | Đọc         | Tra cứu khối lượng giao dịch 30 ngày gần đây và phí |
-| Lịch sử cân bằng          | GET    | `/v1/private/user/balance-history`        | Đọc         | Lịch sử cân bằng truy vấn                       |
-| Tổng quan thương mại           | GET    | `/v1/private/user/trade-overview`         | Đọc         | Truy vấn PnL, khối lượng và xu hướng tài sản          |
+| Lịch sử số dư          | GET    | `/v1/private/user/balance-history`        | Đọc         | Truy vấn lịch sử số dư                       |
+| Tổng quan về giao dịch           | GET    | `/v1/private/user/trade-overview`         | Đọc         | Truy vấn PnL, khối lượng và xu hướng tài sản          |
 | Tổng quan tài sản   | GET    | `/v1/private/user/asset/overview/summary` | Đọc         | Chỉ số tóm tắt tài sản truy vấn                 |
 | Tổng quan về xu hướng tài sản     | GET    | `/v1/private/user/asset/overview/trend`   | Đọc         | Truy vấn xu hướng tài sản                           |
 | Lưu các biểu tượng yêu thích    | POST   | `/v1/private/user/favorite-symbols`       | Đọc         | Ghi đè các biểu tượng yêu thích                  |
@@ -61,45 +61,49 @@ API Key đầu cuối quản lý chỉ chấp nhận JWT.
 | Xóa API Key      | POST   | `/v1/private/user/api-key/delete`     | Xóa một API Key được chỉ định                          |
 | Xóa tất cả các khóa API | POST   | `/v1/private/user/api-key/delete-all` | Xóa tất cả các Khóa API của người dùng hiện tại             |
 
+<span id="các-điểm-cuối-đơn-hàng" data-sixmm-anchor-target="order-endpoints" aria-hidden="true"></span>
+
 <span id="order-endpoints" data-sixmm-canonical-anchor="order-endpoints" aria-hidden="true"></span>
 
-## Các điểm cuối đơn hàng
+## Điểm cuối lệnh
 
 Các điểm cuối lệnh yêu cầu quyền giao dịch.
 
 | Điểm cuối                    | Phương pháp | Đường đi                                  | Mô tả                                                       |
 | --------------------------- | ------ | ------------------------------------- | ----------------------------------------------------------------- |
-| Truy vấn đơn hàng đơn          | GET    | `/v1/private/order`                   | Truy vấn chính xác theo `symbol + orderId/clientOrderId`                   |
-| Đặt hàng                 | POST   | `/v1/private/order/place`             | Giới hạn hoặc lệnh thị trường                                             |
-| Lệnh điều kiện đặt       | POST   | `/v1/private/order/place-condition`   | Lệnh dừng lỗ, chốt lời, lệnh dừng lỗ theo sau và các lệnh điều kiện khác |
+| Truy vấn một lệnh | GET    | `/v1/private/order`                   | Truy vấn chính xác theo `symbol + orderId/clientOrderId`                   |
+| Đặt lệnh | POST   | `/v1/private/order/place`             | Lệnh giới hạn hoặc lệnh thị trường |
+| Đặt lệnh điều kiện | POST   | `/v1/private/order/place-condition`   | Lệnh dừng lỗ, chốt lời, dừng lỗ động và các lệnh điều kiện khác |
 | Đặt lệnh chiến lược        | POST   | `/v1/private/order/place-strategy`    | Lệnh chiến lược OTO / OCO / OTOCO                                  |
-| Đặt hàng theo lô          | POST   | `/v1/private/order/batch-place`       | Gửi nhiều đơn hàng bình thường                                     |
-| Hủy đơn hàng                | POST   | `/v1/private/order/cancel`            | Hủy một đơn hàng bình thường được chỉ định                                   |
-| Sửa đổi lệnh                 | POST   | `/v1/private/order/move`              | Chỉnh sửa giá và số lượng đơn hàng thông thường đang chờ xử lý                    |
-| Đơn hàng sửa đổi theo lô          | POST   | `/v1/private/order/batch-move`        | Chỉnh sửa hàng loạt các đơn hàng đang chờ thông thường cho cùng một ký hiệu            |
-| Hủy đơn hàng theo lô         | POST   | `/v1/private/order/batch-cancel`      | Hủy đơn hàng thông thường theo lô                                        |
-| Hủy tất cả                  | POST   | `/v1/private/order/batch-cancel-all`  | Hủy đơn hàng theo lô theo loại                                       |
-| Hủy đơn hàng điều kiện      | POST   | `/v1/private/order/cancel-condition`  | Hủy một lệnh điều kiện được chỉ định                                |
-| Đơn đặt hàng bình thường hiện tại       | GET    | `/v1/private/order/current`           | Truy vấn các lệnh chờ xử lý bình thường hiện tại                               |
-| Đơn hàng tình trạng hiện tại    | GET    | `/v1/private/order/current-condition` | Truy vấn các lệnh điều kiện chưa được kích hoạt hiện tại                        |
-| Lệnh chuẩn mực lịch sử    | GET    | `/v1/private/order/history`           | Lệnh chuẩn lịch sử phân trang                                 |
-| Đơn đặt hàng tình trạng lịch sử | GET    | `/v1/private/order/history-condition` | Lệnh điều kiện lịch sử phân trang                              |
-| Hồ sơ thương mại               | GET    | `/v1/private/order/trades`            | Hồ sơ giao dịch theo số trang                                            |
-| Chi tiết lệnh chiến lược       | GET    | `/v1/private/order/strategy`          | Lệnh chiến lược truy vấn và các lệnh con                               |
+| Đặt lệnh hàng loạt | POST   | `/v1/private/order/batch-place`       | Gửi nhiều lệnh thông thường |
+| Hủy lệnh | POST   | `/v1/private/order/cancel`            | Hủy lệnh thông thường được chỉ định |
+| Sửa lệnh | POST   | `/v1/private/order/move`              | Sửa giá và số lượng của một lệnh thông thường đang chờ |
+| Sửa lệnh hàng loạt | POST   | `/v1/private/order/batch-move`        | Sửa hàng loạt các lệnh thông thường đang chờ của cùng một cặp giao dịch |
+| Hủy lệnh hàng loạt | POST   | `/v1/private/order/batch-cancel`      | Hủy hàng loạt các lệnh thông thường |
+| Hủy tất cả                  | POST   | `/v1/private/order/batch-cancel-all`  | Hủy lệnh hàng loạt theo loại |
+| Hủy lệnh điều kiện | POST   | `/v1/private/order/cancel-condition`  | Hủy một lệnh điều kiện được chỉ định                                |
+| Lệnh thông thường hiện tại | GET    | `/v1/private/order/current`           | Truy vấn các lệnh thông thường hiện đang chờ |
+| Lệnh điều kiện hiện tại | GET    | `/v1/private/order/current-condition` | Truy vấn các lệnh điều kiện chưa được kích hoạt hiện tại                        |
+| Lịch sử lệnh thông thường | GET    | `/v1/private/order/history`           | Truy vấn lịch sử lệnh thông thường theo từng trang |
+| Lịch sử lệnh điều kiện | GET    | `/v1/private/order/history-condition` | Truy vấn lịch sử lệnh điều kiện theo từng trang |
+| Lịch sử khớp lệnh | GET    | `/v1/private/order/trades`            | Truy vấn lịch sử khớp lệnh theo từng trang |
+| Chi tiết lệnh chiến lược       | GET    | `/v1/private/order/strategy`          | Truy vấn lệnh chiến lược và các lệnh con |
+
+<span id="điểm-cuối-vị-trí" data-sixmm-anchor-target="position-endpoints" aria-hidden="true"></span>
 
 <span id="position-endpoints" data-sixmm-canonical-anchor="position-endpoints" aria-hidden="true"></span>
 
-## Điểm cuối vị trí
+## Điểm cuối vị thế
 
-Các điểm cuối vị trí yêu cầu quyền giao dịch.
+Các điểm cuối vị thế yêu cầu quyền giao dịch.
 
 | Điểm cuối          | Phương pháp | Đường đi                               | Mô tả                                  |
 | ----------------- | ------ | ---------------------------------- | -------------------------------------------- |
-| Thiết lập chế độ lề   | POST   | `/v1/private/position/margin-mode` | Công tắc cách ly / lề chéo               |
-| Thiết lập đòn bẩy      | POST   | `/v1/private/position/leverage`    | Thiết lập đòn bẩy biểu tượng                          |
-| Cài đặt vị trí | GET    | `/v1/private/position/settings`    | Truy vấn đòn bẩy và chế độ ký quỹ cho một biểu tượng  |
-| Vị trí hiện tại | GET    | `/v1/private/position/positions`   | Truy vấn vị trí hiện tại                      |
-| Lịch sử vị trí  | GET    | `/v1/private/position/history`     | Truy vấn vị trí lịch sử và đóng hồ sơ |
+| Thiết lập chế độ ký quỹ | POST   | `/v1/private/position/margin-mode` | Chuyển đổi giữa ký quỹ cô lập và ký quỹ chéo |
+| Thiết lập đòn bẩy      | POST   | `/v1/private/position/leverage`    | Thiết lập đòn bẩy cho một cặp giao dịch |
+| Cài đặt vị thế | GET    | `/v1/private/position/settings`    | Tra cứu đòn bẩy và chế độ ký quỹ của một mã giao dịch |
+| Vị thế hiện tại | GET    | `/v1/private/position/positions`   | Truy vấn các vị thế hiện tại |
+| Lịch sử vị thế | GET    | `/v1/private/position/history`     | Truy vấn lịch sử vị thế và các bản ghi đóng vị thế |
 
 <span id="endpoint-groups" data-sixmm-canonical-anchor="endpoint-groups" aria-hidden="true"></span>
 
@@ -108,5 +112,5 @@ Các điểm cuối vị trí yêu cầu quyền giao dịch.
 - [Điểm cuối công khai](/vi/developer-api/rest-api/public-endpoints)
 - [Người dùng & Tài khoản](/vi/developer-api/rest-api/user-and-account)
 - [Lệnh](/vi/developer-api/rest-api/order)
-- [Vị trí](/vi/developer-api/rest-api/position)
+- [Vị thế](/vi/developer-api/rest-api/position)
 - [Dữ liệu thị trường](/vi/developer-api/rest-api/market-data)

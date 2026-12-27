@@ -1,8 +1,10 @@
-import { projectRoot, fernRoot, translationsRoot, manifestPath, translationPath, readDocsConfig } from "./documentation-config.mjs";
-import { parse as parseYaml } from "yaml";
+import {
+  projectRoot, fernRoot, translationsRoot, manifestPath, translationPath, readDocsConfig, readPageTextSync,
+  hasPublicRobotsRules, robotsPath,
+} from "./documentation-config.mjs";
 import { readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
-import { inspectLanguageHost } from "./test-browser-host.mjs";
+import { inspectLanguageHost, inspectLocaleDirection, inspectStructuredData } from "./test-browser-host.mjs";
 import {
   expectedLocales,
   generatedLocaleSpecs,
@@ -14,9 +16,13 @@ import {
   widgetLocaleAliases,
 } from "./locale-config.mjs";
 import { findTranslationQualityIssues } from "./polish-core-translations.mjs";
-import { frontmatter, internalDestinations, predictionAmounts } from "./documentation-text.mjs";
+import {
+  frontmatter, hasPageBody, hasPageMetadata, indexingDisabled, inspectPageLinks, internalDestinations, predictionAmounts,
+} from "./documentation-text.mjs";
+import { pageBookmarks } from "./heading-anchors.mjs";
+import { isTableType } from "./translation-text.mjs";
 import { orderedBatches } from "./ordered-batches.mjs";
-import { activeDocumentationPages, assertSourcePagesListed } from "./documentation-pages.mjs";
+import { activeDocumentationPages, assertSourcePagesListed, navigationOverlayError } from "./documentation-pages.mjs";
 
 const args = [...new Set(process.argv.slice(2))];
 if (args.some((argument) => !argument.startsWith("--locales="))) {
@@ -57,15 +63,27 @@ function tableSignatures(content) {
   if (!content.includes("|")) return [];
   const signatures = [];
   for (const [line] of content.matchAll(/(?:^|\n)[^\S\n]*\|[^\n]*/g)) {
-    signatures.push((line.match(/(?<!\\)\|/g) ?? []).length);
+    // Keep both column count and empty cell positions, including intentional blanks.
+    signatures.push(line.split(/(?<!\\)\|/).map(cell => cell.trim() ? "1" : "0").join(""));
   }
   return signatures;
 }
 
+function fieldTypes(prose) {
+  if (!prose.includes("|")) return [];
+  const types = [];
+  for (const [, key, type] of prose.matchAll(/^\|[ \t]*`([^`|\n]+)`[ \t]*\|([^|\n]+)\|/gm)) {
+    if (isTableType(type.trim())) types.push(key + " " + type.trim());
+  }
+  return types;
+}
+
 function blockquoteSignatures(prose) {
   const signatures = [];
-  for (const [prefix] of prose.matchAll(/(?:^|\n)[^\S\n]*(?:>[^\S\n]*)+/g)) {
-    signatures.push(prefix.replace(/\s/g, ""));
+  for (const [, prefix, body] of prose.matchAll(/^[^\S\n]*((?:>[^\S\n]*)+)([^\n]*)/gm)) {
+    // Spaces inside ** leave a warning title unformatted and its delimiters visible.
+    const strong = /^\*\*\S(?:.*\S)?\*\*\s*$/.test(body);
+    signatures.push(prefix.replace(/\s/g, "") + (strong ? "**" : ""));
   }
   return signatures;
 }
@@ -79,6 +97,7 @@ function documentSignatures(content) {
     "inline code": inlineCode(prose),
     "image source": imageSources(content),
     "Markdown table structure": tableSignatures(content),
+    "field types": fieldTypes(prose),
   };
 }
 
@@ -95,14 +114,14 @@ async function validateRepositoryAssetUrls(content, context) {
     const asset = match[1];
     if (!repositoryAssets.has(asset)) {
       try {
-        await stat(path.join(projectRoot, asset));
-        repositoryAssets.set(asset, true);
+        const entry = await stat(path.join(projectRoot, asset));
+        repositoryAssets.set(asset, entry.isFile() && entry.size > 0);
       } catch {
         repositoryAssets.set(asset, false);
       }
     }
     if (!repositoryAssets.get(asset)) {
-      pushError(`[${context}] missing repository asset ${match[1]}`);
+      pushError(`[${context}] expected a nonempty repository file: ${asset}`);
     }
   }
 }
@@ -115,6 +134,42 @@ function pushError(message) {
   errors.push(message);
 }
 
+function pagePath(locale, slug) {
+  const prefix = locale === "en" ? "" : "/" + locale;
+  return slug === "/" ? prefix || "/" : prefix + "/" + slug;
+}
+
+function checkPageLinks(content, locale, file, slug) {
+  function bookmarks(target) {
+    const key = locale === "en" ? target : translationPath(locale, target);
+    if (!bookmarkCache.has(key)) {
+      let document = target === file ? content : undefined;
+      try {
+        document ??= locale === "en" ? sourceByFile.get(target) : readPageTextSync(key);
+      } catch (error) {
+        // Missing translations are also reported by the main page loop.
+        if (error.code !== "ENOENT") throw error;
+        document = "";
+      }
+      bookmarkCache.set(key, pageBookmarks(document));
+    }
+    return bookmarkCache.get(key);
+  }
+  const links = inspectPageLinks(content, pagePath(locale, slug), routes.get(locale), bookmarks, locale === "en" ? "" : locale);
+  for (const link of links.missing) {
+    pushError(`[${locale}] unresolved page or bookmark in ${file}: ${link}`);
+  }
+  for (const link of links.malformed) {
+    pushError(`[${locale}] malformed page link in ${file}: ${link}`);
+  }
+  for (const url of links.examples) {
+    pushError(`[${locale}] use code for sample URLs or an explicit link for a real service in ${file}: ${url}`);
+  }
+  return links;
+}
+
+// Load YAML only after validating the requested locale scope.
+const { parse: parseYaml } = await import("yaml");
 const config = await readDocsConfig();
 const configuredLocales = (config.translations ?? []).map((translation) => translation.lang);
 if (!sameArray(configuredLocales, expectedLocales)) {
@@ -176,10 +231,12 @@ function hasSitelink(home, href, label, prefix = "") {
 // only for the homepage and the pages revisited by the SEO checks.
 const reusedSourcePages = new Set([homePage, ...sitelinkTargets.map(target => target.relativePagePath)]);
 const seoDocuments = new Map();
-async function readDocument(file, retain = false) {
+// This CLI checks small documents in order. Read them directly to avoid
+// scheduling open, stat, read and close callbacks per page and locale.
+function readDocument(file, retain = false) {
   if (seoDocuments.has(file)) return seoDocuments.get(file);
-  const content = await readFile(file, "utf8");
-  const document = { content, metadata: frontmatter(content) };
+  const content = readPageTextSync(file);
+  const document = { content, metadata: frontmatter(content, parseYaml) };
   if (retain) seoDocuments.set(file, document);
   return document;
 }
@@ -204,7 +261,9 @@ function createSeoCheck(locale, report) {
     if (existing && existing !== file) {
       report(`[${locale}] duplicate ${field} in ${existing} and ${file}`);
     } else {
-      index.set(value, file);
+      // V8 can keep an entire MDX document alive through a sliced string.
+      // Retain only the small SEO key for cross-page duplicate checks.
+      index.set(structuredClone(value), file);
     }
   }
 
@@ -217,23 +276,30 @@ function createSeoCheck(locale, report) {
 
 const checkSourceSeo = createSeoCheck("en", pushError);
 const sourceDocuments = [];
-for await (const [relativePagePath, document] of orderedBatches(activePages, readSource)) {
+for (const relativePagePath of activePages) {
+  const document = readSource(relativePagePath);
   sourceDocuments.push({ relativePagePath, ...document });
   const { content: source, metadata: meta } = document;
-  const description = meta.description || meta.subtitle;
-  if (!meta.title || !description || !meta.slug) {
+  if (!hasPageMetadata(meta)) {
     pushError(`[en] incomplete SEO frontmatter in ${relativePagePath}`);
     continue;
   }
-  if (/(?:^|\n)(?:noindex|nofollow):\s*true\b/i.test(source)) {
+  if (indexingDisabled(meta)) {
     pushError(`[en] indexing disabled in ${relativePagePath}`);
   }
+  if (!hasPageBody(source)) pushError(`[en] missing article body in ${relativePagePath}`);
   checkSourceSeo(meta, relativePagePath);
 }
 
-const { content: sourceHome, metadata: homeMeta } = await readHome("en");
+const sourceByFile = new Map(sourceDocuments.map(page => [page.relativePagePath, page.content]));
+const bookmarkCache = new Map();
+const routes = new Map(["en", ...translatedLocales].map(locale => [
+  locale, new Map(sourceDocuments.map(page => [pagePath(locale, page.metadata.slug), page.relativePagePath])),
+]));
+const { content: sourceHome, metadata: homeMeta } = readHome("en");
 // Homepage architecture: product, solution, integration, and launch groups.
-for await (const [locale, { content: home }] of orderedBatches(["en", ...translatedLocales], readHome)) {
+for (const locale of ["en", ...translatedLocales]) {
+  const { content: home } = readHome(locale);
   const groups = [...home.matchAll(/<CardGroup cols=\{(\d+)\}>([\s\S]*?)<\/CardGroup>/g)];
   const counts = groups.map(group => (group[2].match(/<Card\s/g) ?? []).length);
   if (counts.join(",") !== "2,2,4,6" || groups.map(group => group[1]).join(",") !== "2,2,2,3") pushError(`[${locale}] unexpected homepage group layout`);
@@ -248,7 +314,7 @@ for (const { en: label, relativePagePath, href } of sitelinkTargets) {
   if (!hasSitelink(sourceHome, href, label)) {
     pushError(`[en] homepage is missing the ${label} sitelink to ${href}`);
   }
-  const { metadata: meta } = await readSource(relativePagePath);
+  const { metadata: meta } = readSource(relativePagePath);
   if (!meta.headline || meta.headline.length < 45 || meta.headline.length > 60) {
     pushError(
       `[en] ${relativePagePath} headline should be 45-60 characters; found ${meta.headline?.length ?? 0}`,
@@ -275,15 +341,11 @@ if (
 ) {
   pushError("[en] homepage description should be 140-165 characters");
 }
-const robotsText = await readFile(path.join(fernRoot, "robots.txt"), "utf8");
-if (
-  !/User-Agent:\s*\*/i.test(robotsText) ||
-  !/Allow:\s*\/\s*$/im.test(robotsText) ||
-  !/Sitemap:\s*https:\/\/docs\.6mm\.com\/sitemap\.xml/i.test(robotsText)
-) {
+const robotsText = await readFile(robotsPath(config), "utf8");
+if (!hasPublicRobotsRules(robotsText)) {
   pushError("robots.txt must allow public crawling and declare the canonical sitemap");
 }
-const { content: simplifiedChineseHome } = await readHome("zh-CN");
+const { content: simplifiedChineseHome } = readHome("zh-CN");
 for (const { zh: label, href } of sitelinkTargets) {
   if (!hasSitelink(simplifiedChineseHome, href, label, "/zh-CN")) {
     pushError(`[zh-CN] homepage is missing the ${label} core entry`);
@@ -291,8 +353,8 @@ for (const { zh: label, href } of sitelinkTargets) {
 }
 const chineseRoot = translationPath("zh-CN");
 for (const { relativePagePath } of sitelinkTargets) {
-  const { metadata: meta } = await readDocument(path.join(chineseRoot, relativePagePath), true);
-  if (!meta.headline || !meta.description) {
+  const { metadata: meta } = readDocument(path.join(chineseRoot, relativePagePath), true);
+  if (!meta.headline?.trim() || !meta.description?.trim()) {
     pushError(`[zh-CN] approved SEO metadata missing in ${relativePagePath}`);
   }
 }
@@ -366,21 +428,39 @@ const translationChecks = translatedLocales.map(locale => {
     root: translationPath(locale),
     generated: generatedLocaleCodes.has(locale),
     duplicates,
+    guideLabels: new Map(),
     checkSeo: createSeoCheck(locale, message => duplicates.push(message)),
   };
 });
 
-const baseTabCount = Object.keys(config.tabs ?? {}).length;
-const baseNavigationCount = (config.navigation ?? []).length;
+// These pages use the reviewed page name in the sidebar. A source hash
+// cannot detect mistranslated labels in an otherwise complete overlay.
+const mirroredGuides = new Set([
+  "docs/pages/mpc-wallet/request-signing.mdx",
+  "docs/pages/mpc-wallet/transactions.mdx",
+  "docs/pages/mpc-wallet/receiving-and-collection.mdx",
+  "docs/pages/mpc-wallet/balances-and-reconciliation.mdx",
+  "docs/pages/customer-support/integration.mdx",
+  "docs/pages/customer-support/tickets.mdx",
+  "docs/pages/developer-api/rest-api/order.mdx",
+  "docs/pages/developer-api/rest-api/position.mdx",
+]);
+const guideLocations = [];
+for (const [i, tab] of config.navigation.entries()) {
+  for (const [j, section] of (tab.layout ?? []).entries()) {
+    for (const [k, { path: file }] of (section.contents ?? []).entries()) {
+      if (mirroredGuides.has(file)) guideLocations.push({ file, i, j, k });
+    }
+  }
+}
 const readOverlay = ({ root }) => readFile(path.join(root, "docs.yml"), "utf8");
-for await (const [{ locale }, overlayContent] of orderedBatches(translationChecks, readOverlay)) {
+for await (const [{ locale, guideLabels }, overlayContent] of orderedBatches(translationChecks, readOverlay)) {
   const overlay = parseYaml(overlayContent);
-  if (Object.keys(overlay.tabs ?? {}).length !== baseTabCount) {
-    pushError(`[${locale}] navigation tab count does not match the English source`);
+  for (const { file, i, j, k } of guideLocations) {
+    guideLabels.set(file, overlay?.navigation?.[i]?.layout?.[j]?.contents?.[k]?.page);
   }
-  if ((overlay.navigation ?? []).length !== baseNavigationCount) {
-    pushError(`[${locale}] navigation group count does not match the English source`);
-  }
+  const issue = navigationOverlayError(config, overlay);
+  if (issue) pushError(`[${locale}] ${issue}`);
   for (const issue of findTranslationQualityIssues(
     overlayContent,
     locale,
@@ -391,6 +471,7 @@ for await (const [{ locale }, overlayContent] of orderedBatches(translationCheck
 }
 
 for (const { relativePagePath, content: source, metadata: sourceMeta } of sourceDocuments) {
+  const { external: sourceExternal, cards: sourceCards } = checkPageLinks(source, "en", relativePagePath, sourceMeta.slug);
   await validateRepositoryAssetUrls(source, `en:${relativePagePath}`);
   if (!translationChecks.length) continue;
 
@@ -398,29 +479,42 @@ for (const { relativePagePath, content: source, metadata: sourceMeta } of source
   const sourceDestinations = internalDestinations(source);
   const amounts = relativePagePath.startsWith("docs/pages/prediction/") ? predictionAmounts(source) : null;
 
-  // Limit concurrent reads to one page's locales; diagnostics retain locale order.
-  const translatedDocuments = await Promise.all(translationChecks.map(async ({ root }) => {
+  for (const { root, locale, generated, checkSeo, guideLabels } of translationChecks) {
+    let document;
     try {
-      return await readDocument(path.join(root, relativePagePath));
+      document = readDocument(path.join(root, relativePagePath));
     } catch {
-      return null;
-    }
-  }));
-  for (const [localeIndex, { locale, generated, checkSeo }] of translationChecks.entries()) {
-    const document = translatedDocuments[localeIndex];
-    if (document === null) {
       pushError(`[${locale}] missing ${relativePagePath}`);
       continue;
     }
     const { content: translated, metadata: meta } = document;
     await validateRepositoryAssetUrls(translated, `${locale}:${relativePagePath}`);
 
+    if (!hasPageBody(translated)) pushError(`[${locale}] missing article body in ${relativePagePath}`);
     checkSeo(meta, relativePagePath);
+    if (guideLabels.has(relativePagePath)) {
+      const label = guideLabels.get(relativePagePath);
+      const prefix = relativePagePath === "docs/pages/mpc-wallet/request-signing.mdx" ? "MPC · " : "";
+      if (!label || meta.title !== prefix + label) {
+        pushError("[" + locale + "] sidebar label does not match title in " + relativePagePath);
+      }
+    }
+    const { external: translatedExternal, cards } = checkPageLinks(translated, locale, relativePagePath, sourceMeta.slug);
+    for (const [target, count] of sourceCards) {
+      if ((cards.get(target) ?? 0) < count) {
+        pushError(`[${locale}] missing card target in ${relativePagePath}: ${target}`);
+      }
+    }
     const translatedDestinations = internalDestinations(translated);
+    // Manually authored Chinese pages may cite additional sources.
+    if (generated ? !sameArray(sourceExternal, translatedExternal)
+      : sourceExternal.some(url => !translatedExternal.includes(url))) {
+      pushError(`[${locale}] external links changed in ${relativePagePath}; expected: ${sourceExternal.join(", ") || "none"}; found: ${translatedExternal.join(", ") || "none"}`);
+    }
     if (amounts && !sameArray(amounts, predictionAmounts(translated))) {
       pushError(`[${locale}] prediction example amounts changed in ${relativePagePath}`);
     }
-    if (!meta.title || !(meta.description || meta.subtitle) || !meta.slug) {
+    if (!hasPageMetadata(meta)) {
       pushError(`[${locale}] incomplete SEO frontmatter in ${relativePagePath}`);
     }
     if (meta.slug !== sourceMeta.slug) {
@@ -434,7 +528,7 @@ for (const { relativePagePath, content: source, metadata: sourceMeta } of source
         `[${locale}] canonical mismatch in ${relativePagePath}: ${meta["canonical-url"] ?? "missing"}`,
       );
     }
-    if (/(?:noindex|nofollow|ZXQ|XXQ|ZZQ|\[\[\[(?:ph|attr|seg)|class="notranslate")/i.test(translated)) {
+    if (indexingDisabled(meta) || /(?:ZXQ|XXQ|ZZQ|\[\[\[(?:ph|attr|seg)|class="notranslate")/i.test(translated)) {
       pushError(`[${locale}] indexing directive or translation placeholder in ${relativePagePath}`);
     }
     if (/<!--|-->/.test(translated)) {
@@ -487,17 +581,11 @@ for (const { relativePagePath, content: source, metadata: sourceMeta } of source
 
 for (const { duplicates } of translationChecks) duplicates.forEach(pushError);
 
-const { content: arabicHome } = await readHome("ar");
+const { content: arabicHome } = readHome("ar");
 if (!/[\u0600-\u06ff]/.test(arabicHome)) {
   pushError("[ar] Arabic page does not contain Arabic text");
 }
 const directionScript = await readFile(path.join(fernRoot, "locale-direction.js"), "utf8");
-if (!/locale === "ar" \? "rtl" : "ltr"/.test(directionScript)) {
-  pushError("Arabic RTL direction rule is missing");
-}
-if (!directionScript.includes("lastLocaleSignature")) {
-  pushError("Locale direction sync must handle the browser locale map loading after the script");
-}
 
 const styles = await readFile(path.join(fernRoot, "styles.css"), "utf8");
 if (
@@ -550,10 +638,13 @@ if (configuredScripts[0] !== "./language-modal.js") {
 }
 
 const languageScript = await readFile(path.join(fernRoot, "language-modal.js"), "utf8");
+// The browser build shortens local variable names. Inspect source for control
+// bindings and the shipped script for translated labels and runtime behavior.
+const menuSource = await readFile(path.join(fernRoot, "asset-source/js/language-menu.js"), "utf8");
 if (
-  !languageScript.includes('button[aria-label="Open menu"]') ||
-  !languageScript.includes('button[aria-label="Close menu"]') ||
-  !languageScript.includes('ensureControlClass(menuButton, "sixmm-mobile-menu-trigger")')
+  !menuSource.includes('button[aria-label="Open menu"]') ||
+  !menuSource.includes('button[aria-label="Close menu"]') ||
+  !menuSource.includes('ensureControlClass(menuButton, "sixmm-mobile-menu-trigger")')
 ) {
   pushError(
     "The native mobile navigation trigger must receive the stable mobile control class",
@@ -569,7 +660,7 @@ for (const mobileDialogContract of [
   "document.activeElement === last",
   'window.addEventListener("resize"',
 ]) {
-  if (!languageScript.includes(mobileDialogContract)) {
+  if (!menuSource.includes(mobileDialogContract)) {
     pushError(
       `The stable mobile language dialog is missing ${mobileDialogContract}`,
     );
@@ -686,17 +777,6 @@ const seoScript = await readFile(
   path.join(fernRoot, "seo-structured-data.js"),
   "utf8",
 );
-for (const requiredSeoSignal of [
-  '"@type": "WebSite"',
-  '"@type": "WebPage"',
-  '"@type": "BreadcrumbList"',
-  'url: siteUrl + "/"',
-  '"docs.6mm.com"',
-]) {
-  if (!seoScript.includes(requiredSeoSignal)) {
-    pushError(`SEO script is missing required signal: ${requiredSeoSignal}`);
-  }
-}
 if (
   seoScript.includes("data-sixmm-seo") ||
   seoScript.includes("syncAlternates")
@@ -704,6 +784,42 @@ if (
   pushError(
     "Fern must remain the single owner of server-rendered hreflang alternates",
   );
+}
+
+const schemaForPath = inspectStructuredData(seoScript);
+const directionForPath = inspectLocaleDirection(directionScript, languageWindow);
+for (const locale of ["en", ...translatedLocales]) {
+  const base = "https://docs.6mm.com";
+  const prefix = locale === "en" ? "" : "/" + locale;
+  const home = base + (prefix || "/");
+  const paths = [...routes.get(locale).keys()];
+  const urls = new Set(paths.map(pathname => base + pathname));
+  for (const pathname of paths) {
+    const url = base + pathname;
+    const { lang, dir } = directionForPath(pathname);
+    if (lang !== locale || dir !== (locale === "ar" ? "rtl" : "ltr")) {
+      pushError(`[${locale}] incorrect document language or direction at ${url}`);
+    }
+    const { website, webpage, breadcrumb } = schemaForPath(pathname);
+    if (webpage?.["@type"] !== "WebPage" || webpage.url !== url || webpage.inLanguage !== locale ||
+        webpage.isPartOf?.["@id"] !== base + "/#website" || Boolean(website) !== (url === base + "/")) {
+      pushError(`[${locale}] structured page metadata mismatch at ${url}`);
+    }
+    if (website && (website["@type"] !== "WebSite" || website.url !== base + "/" ||
+        website["@id"] !== base + "/#website" || !website.alternateName?.includes("docs.6mm.com"))) {
+      pushError(`[${locale}] invalid website metadata at ${url}`);
+    }
+    if (url === home) {
+      if (breadcrumb) pushError(`[${locale}] unexpected home breadcrumb at ${url}`);
+      continue;
+    }
+    const items = breadcrumb?.itemListElement ?? [];
+    const trail = items.map(item => item.item);
+    if (breadcrumb?.["@type"] !== "BreadcrumbList" || trail[0] !== home || trail.at(-1) !== url || new Set(trail).size !== trail.length ||
+        items.some((item, index) => !item.name || !urls.has(item.item) || item.position !== index + 1)) {
+      pushError(`[${locale}] invalid breadcrumb at ${url}: ${trail.join(" > ")}`);
+    }
+  }
 }
 
 if (errors.length > 0) {

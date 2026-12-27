@@ -16,7 +16,11 @@ if (process.argv.includes('--against-head')) {
   })]);
 }
 
-const cards = Array.from({ length: 6 }, (_, i) =>
+const cardCount = 6;
+const steps = 60;
+const stride = 390;
+const lastTarget = 3;
+const cards = Array.from({ length: cardCount }, (_, i) =>
   `<a class="fern-card" href="#section-${i}"><h2>Integration ${i}</h2><p>Documentation and examples</p></a>`).join('');
 const sections = Array.from({ length: 160 }, (_, i) =>
   `<section id="section-${i}"><h2>Reference ${i}</h2><p>Configuration <code>example</code> and limits.</p>
@@ -53,6 +57,8 @@ try {
 
 async function sample(source, scenario, instrument) {
   const page = await browser.newPage({ viewport: { width: 1400, height: 950 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error));
   try {
     await page.setContent(`<main style="width:900px;margin:24px auto"><article>
       <div class="fern-card-group" style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px">${cards}</div>
@@ -79,19 +85,19 @@ async function sample(source, scenario, instrument) {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Performance.enable');
     const before = await readDurations(cdp);
-    const counts = await page.evaluate(async scenario => {
+    const counts = await page.evaluate(async ({ scenario, steps, stride, lastTarget }) => {
       const cards = Array.from(document.querySelectorAll('.fern-card'));
       // Fixed physical coordinates; these initial reads are not part of the effect.
       const rects = cards.map(card => card.getBoundingClientRect());
       if (window.cardWork) window.cardWork.rectReads = 0;
-      for (let i = 0; i < 60; i++) {
+      for (let i = 0; i < steps; i++) {
         // Deliver input after the frame, as opposed to dispatching 60 moves in
         // one task that collapses into a single render.
         await new Promise(requestAnimationFrame);
         if (scenario === 'scroll') {
-          scrollTo(0, i * 390);
+          scrollTo(0, i * stride);
         } else {
-          const index = i < 30 ? 0 : 3;
+          const index = i < 30 ? 0 : lastTarget;
           const rect = rects[index];
           const x = rect.left + 30 + (i % 30) * 6;
           const y = rect.top + 40 + (i % 13) * 3;
@@ -102,8 +108,23 @@ async function sample(source, scenario, instrument) {
       }
       for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
       return window.cardWork;
-    }, scenario);
+    }, { scenario, steps, stride, lastTarget });
     const after = await readDurations(cdp);
+    if (errors.length) throw errors[0];
+    // A broken effect or a locked page would otherwise look faster.
+    // Check each sample after recording the counters, including both revisions.
+    await page.evaluate(({ cardCount, lastTarget, expectedScroll }) => {
+      const cards = document.querySelectorAll('.fern-card.sixmm-content-card');
+      if (cards.length !== cardCount) throw new Error('Card effects did not initialize');
+      if (expectedScroll !== null) {
+        if (scrollY !== expectedScroll) throw new Error(`Card scroll reached ${scrollY}px instead of ${expectedScroll}px`);
+      } else {
+        const target = cards[lastTarget];
+        if (target.dataset.sixmmCardHovered !== 'true' || !(Number(target.style.getPropertyValue('--sixmm-card-intensity')) > 0)) {
+          throw new Error('Card hover did not activate the final target');
+        }
+      }
+    }, { cardCount, lastTarget, expectedScroll: scenario === 'scroll' ? (steps - 1) * stride : null });
     return { ...elapsedMs(before, after), counts };
   } finally {
     await page.close();

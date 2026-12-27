@@ -205,8 +205,8 @@ SDK istisnalar iki kategoriye ayrılmıştır:
 
 | İstisna | Senaryo | Önerilen kullanım |
 | --- | --- | --- |
-| `AgentApiException` | HTTP durumu 2xx değil veya Temsilci yanıtı `code != 0` değil | `getHttpStatus()`, `getCode()` ve `getResponseBody()`'yi okuyun ve bunu bir iş/API hatası olarak değerlendirin |
-| `AgentSdkException` | Ağ, serileştirme, yapılandırma veya imzalama hatası | Günlüğe kaydedin ve sistem istisnası olarak değerlendirin |
+| `AgentApiException` | HTTP durum kodu 2xx aralığında değil veya Agent yanıtında `code != 0` koşulu sağlanıyor | `getHttpStatus()`, `getCode()` ve `getResponseBody()`'yi okuyun ve bunu bir iş/API hatası olarak değerlendirin |
+| `AgentSdkException` | Ağ, serileştirme, yapılandırma veya imzalama hatası | Günlüğe istisna ayrıntılarını içermeyen sabit bir hata mesajı yazın ve hatayı sistem istisnası olarak ele alın |
 
 Örnek:
 
@@ -220,11 +220,11 @@ try {
     // Update the local order according to resp.orderStatus.
 } catch (AgentApiException e) {
     // Business rejection or HTTP error.
-    log.warn("6mm agent api rejected request, httpStatus={}, code={}, body={}",
-            e.getHttpStatus(), e.getCode(), e.getResponseBody());
+    log.warn("6mm agent api rejected request, httpStatus={}, code={}",
+            e.getHttpStatus(), e.getCode());
 } catch (AgentSdkException e) {
     // Local SDK error or network error.
-    log.error("6mm agent sdk request failed", e);
+    log.error("6mm agent sdk request failed");
 }
 ```
 

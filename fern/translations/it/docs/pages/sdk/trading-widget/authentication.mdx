@@ -1,13 +1,15 @@
 ---
 title: "Trading Widget Autenticazione"
-subtitle: "Utilizza il token partner per le nuove integrazioni di trading integrate SSO."
+subtitle: "Utilizza partner-token per le nuove integrazioni di trading integrate SSO."
 slug: sdk/trading-widget/authentication
 canonical-url: https://docs.6mm.com/it/sdk/trading-widget/authentication
 ---
 
+<span id="modalità-consigliata-token-partner" data-sixmm-anchor-target="recommended-mode-partner-token" aria-hidden="true"></span>
+
 <span id="recommended-mode-partner-token" data-sixmm-canonical-anchor="recommended-mode-partner-token" aria-hidden="true"></span>
 
-## Modalità consigliata: token partner
+## Modalità consigliata: partner-token
 
 partner-token evita di inserire token brevi negli URL e mantiene apiSecret nel backend del partner.
 
@@ -48,11 +50,11 @@ const widget = TradingWidget.create('#trading-widget', {
 ## Flusso di back-end
 
 ```text
-1. Partner frontend receives auth_request from the iframe.
-2. SDK calls tokenProvider.
-3. Partner frontend calls its own backend.
-4. Partner backend validates the partner session.
-5. Partner backend calls 6MM Agent API or Java SDK createEmbedToken.
+1. SDK calls tokenProvider. On initial load, this can precede auth_request.
+2. Partner frontend calls its own backend.
+3. Partner backend validates the partner session.
+4. Partner backend calls 6MM Agent API or Java SDK createEmbedToken.
+5. SDK waits for both auth_request from the iframe and the tokenProvider result.
 6. SDK sends embedToken to the iframe through postMessage.
 7. iframe exchanges embedToken for a 6MM access token.
 8. iframe continues initialization and emits ready.
@@ -65,8 +67,8 @@ const widget = TradingWidget.create('#trading-widget', {
 | Campo | Direzione | Descrizione |
 | --- | --- | --- |
 | channelId | SDK -> Backend partner | Identificatore univoco della sessione del widget. Il backend dovrebbe passarlo a createEmbedToken. |
-| simbolo | SDK -> Backend partner | Simbolo commerciale attuale o iniziale passato come contesto di integrazione; non è una restrizione del permesso della coppia di scambio di token. |
-| motivo | SDK -> Backend partner | Perché SDK richiede un token, ad esempio il caricamento iniziale o l'aggiornamento. |
+| symbol | SDK -> Backend partner | Simbolo commerciale attuale o iniziale passato come contesto di integrazione; non è una restrizione del permesso della coppia di scambio di token. |
+| reason | SDK -> Backend partner | Perché SDK richiede un token, ad esempio il caricamento iniziale o l'aggiornamento. |
 | embedToken | Backend partner -> SDK | Token di breve durata creato dal Agent SDK o dall'agente API. |
 | expireAt | Backend partner -> SDK | Timestamp di scadenza del token restituito da 6MM. |
 
@@ -85,7 +87,7 @@ const widget = TradingWidget.create('#trading-widget', {
 
 ## Modalità di compatibilità: agent-sso
 
-agent-sso mantiene il vecchio flusso del ticket /agent-entry. Preferisci il token partner per le nuove integrazioni.
+agent-sso mantiene il vecchio flusso dei ticket di /agent-entry. Preferisci partner-token per le nuove integrazioni.
 
 ```js
 const widget = TradingWidget.create('#trading-widget', {

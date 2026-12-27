@@ -22,7 +22,7 @@ Cette section explique le flux de travail principal du trading et les mécanisme
 * Type de contrat : Contrats perpétuels à marge en U
 * Actif de règlement : stablecoin (par exemple USDT)
 * Pas d’expiration : Les positions n’expirent pas et peuvent être conservés indéfiniment
-* Contrôle du risque basé sur le prix Mark : utilisé pour le calcul et la liquidation des marges
+* Contrôle des risques fondé sur le prix de marquage (Mark Price) : utilisé pour le calcul de la marge et la liquidation.
 
 ***
 
@@ -32,34 +32,40 @@ Cette section explique le flux de travail principal du trading et les mécanisme
 
 6MM prend en charge les types d’ordres couramment utilisés pour s’adapter à différentes stratégies de trading :
 
+<span id="ordre-du-marché" data-sixmm-anchor-target="market-order" aria-hidden="true"></span>
+
 <span id="market-order" data-sixmm-canonical-anchor="market-order" aria-hidden="true"></span>
 
-## Ordre du marché
+## Ordre au marché
 
 Un ordre au marché vise à être exécuté sur la liquidité disponible aux meilleurs prix disponibles. L'exécution dépend de la profondeur du carnet d'ordres et des restrictions de négociation : l'ordre peut être exécuté à plusieurs prix, exécuté partiellement ou ne pas être exécuté. Vérifiez l'état réel de la commande et les exécutions.
 
 ***
 
+<span id="ordre-limite" data-sixmm-anchor-target="limit-order" aria-hidden="true"></span>
+
 <span id="limit-order" data-sixmm-canonical-anchor="limit-order" aria-hidden="true"></span>
 
-## Ordre Limite
+## Ordre à cours limité
 
-* Exécute uniquement au prix spécifié ou mieux
-* Assure le contrôle des prix
-* Peut rester ouvert jusqu’à ce qu’il soit rempli ou annulé
+* Ne s’exécute qu’au prix indiqué ou à un prix plus avantageux
+* Permet de maîtriser le prix
+* Peut rester ouvert jusqu’à son exécution ou son annulation
+
+<span id="ordre-darrêt" data-sixmm-anchor-target="stop-order" aria-hidden="true"></span>
 
 <span id="stop-order" data-sixmm-canonical-anchor="stop-order" aria-hidden="true"></span>
 
-## Ordre d’arrêt
+## Ordre à seuil de déclenchement
 
-* Déclenche un ordre à marché ou à limite une fois le prix déclencheur atteint
+* Déclenche un ordre au marché ou à cours limité lorsque le seuil de déclenchement est atteint
 * Couramment utilisé pour les stratégies stop-loss ou breakout
 
 > disponibilité des ordres peut varier selon la paire de trading et le mode d’intégration.
 
 ***
 
-Soumission signifie qu’une demande de commande a été envoyée ; l'acceptation, le déclenchement et l'exécution sont des états distincts. Un ordre de marché déclenché dépend de la liquidité disponible. Un ordre limité déclenché doit également satisfaire son prix limite et peut rester non exécuté.
+La soumission signifie que la demande d’ordre a été envoyée. L’acceptation, le déclenchement et l’exécution sont des états distincts. Une fois l’ordre au marché déclenché, son exécution dépend de la liquidité disponible. Un ordre à cours limité déclenché doit également respecter son cours limite et peut rester inexécuté.
 
 <span id="leverage-and-margin" data-sixmm-canonical-anchor="leverage-and-margin" aria-hidden="true"></span>
 
@@ -69,7 +75,7 @@ Soumission signifie qu’une demande de commande a été envoyée ; l'acceptati
 * La marge est calculée sur la base de :
   * Taille de la position
   * Niveau de levier
-  * Marque prix
+  * Prix de marquage
 
 Un levier plus élevé augmente les rendements potentiels mais aussi le risque de liquidation.
 
@@ -83,7 +89,7 @@ Les contrats perpétuels utilisent un mécanisme de taux de financement pour mai
 
 * Les paiements de financement ont lieu à intervalles programmés
 * Si le taux de financement est positif :
-  * Les positions longues rémunèrent à court
+  * Les détenteurs de positions longues versent les frais de financement aux détenteurs de positions courtes
 * Si le taux de financement est négatif :
   * Les positions courtes paient les positions longues
 
@@ -91,9 +97,11 @@ Les contrats perpétuels utilisent un mécanisme de taux de financement pour mai
 
 ***
 
+<span id="frais-et-dégagements" data-sixmm-anchor-target="fees-and-slippage" aria-hidden="true"></span>
+
 <span id="fees-and-slippage" data-sixmm-canonical-anchor="fees-and-slippage" aria-hidden="true"></span>
 
-## Frais et dégagements
+## Frais et glissement
 
 <span id="trading-fees" data-sixmm-canonical-anchor="trading-fees" aria-hidden="true"></span>
 
@@ -101,7 +109,7 @@ Les contrats perpétuels utilisent un mécanisme de taux de financement pour mai
 
 * Les frais sont facturés lors de l’exécution des ordres
 * Les tarifs peuvent différer pour :
-  * Ordres de fabricant
+  * Ordres Maker
   * Ordres de preneur
 
 Les tarifs Maker/Taker applicables suivent les règles du partenaire ou de la plateforme en marque blanche et peuvent varier selon la paire de trading et la configuration.

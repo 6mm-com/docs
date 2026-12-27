@@ -1,6 +1,6 @@
 ---
 title: "توقيع الطلبات"
-description: "توقيع 6MM API الطلبات باستخدام HMAC-SHA256 باستخدام الحمولة المطلوبة، والطابع الزمني، ومفتاح API ، ورؤوس التوقيع، وقواعد التحقق."
+description: "وقّع طلبات API لمنصة 6MM باستخدام HMAC-SHA256. أرسل X-API-KEY في ترويسة الطلب، وأرسل timestamp وsignature ضمن معلمات الاستعلام في عنوان URL."
 slug: developer-api/request-signing
 canonical-url: https://docs.6mm.com/ar/developer-api/request-signing
 ---
@@ -9,16 +9,18 @@ canonical-url: https://docs.6mm.com/ar/developer-api/request-signing
 
 ## تنسيق الطلب
 
-| الموقع | الميدان       | مطلوب            | الوصف                                   |
+| الموقع | الحقل       | مطلوب            | الوصف                                   |
 | -------- | ----------- | ------------------- | --------------------------------------------- |
 | الرأس   | `X-API-KEY` | نعم                 | `apiKey` يعود عند إنشاء API Key |
 | استعلام    | `timestamp` | نعم                 | طابع زمني بمللي ثانية يونكس                    |
-| استعلام    | `signature` | نعم                 | HMAC- توقيعSHA256 ، وتر سداسي صغير   |
+| استعلام    | `signature` | نعم                 | توقيع HMAC-SHA256 كسلسلة نصية بالنظام الست عشري بأحرف صغيرة   |
 | الجسم     | JSON        | يعتمد على نقطة النهاية | POST / PUT / DELETE هيئة الطلب              |
+
+<span id="الحمولة-المميزة" data-sixmm-anchor-target="signature-payload" aria-hidden="true"></span>
 
 <span id="signature-payload" data-sixmm-canonical-anchor="signature-payload" aria-hidden="true"></span>
 
-## الحمولة المميزة
+## البيانات المراد توقيعها
 
 ```
 payload = queryStringWithoutSignature + requestBody
@@ -32,7 +34,7 @@ signature = HMAC-SHA256(apiSecret, payload)
 * يتحقق الخادم من سلسلة الاستعلام الأصلية بعد إزالة `signature`; لا يعيد ترتيب معلمات الاستعلام.
 * يجب أن يتطابق ترتيب معلمات الاستعلام المستخدم للتوقيع مع الطلب الفعلي URL.
 * إذا كان هناك جسم طلب، يجب أن يتطابق السلسلة JSON المستخدمة للتوقيع تماما مع الجسم المرسل الفعلي.
-* المسارات المتعلقة بالترتيب تقوم بفحص إعادة تشغيل التوقيع. إعادة استخدام نفس التوقيع خلال فترة قصيرة تعود `Signature replay detected`.
+* تتحقق المسارات المرتبطة بأوامر التداول من إعادة استخدام التوقيع. تؤدي إعادة استخدام التوقيع نفسه خلال فترة قصيرة إلى إرجاع `Signature replay detected`.
 
 <span id="server-time" data-sixmm-canonical-anchor="server-time" aria-hidden="true"></span>
 
@@ -58,11 +60,13 @@ GET /v1/time
 }
 ```
 
-يجب على العملاء حساب `timeOffsetMs = serverTimestampMs - localTimestampMs`، ثم استخدام `timestamp = nowMs + timeOffsetMs` للطلبات الموقعة لاحقا. إذا أعاد الخادم `Timestamp outside of tolerance window`، يعيد المزامنة فورا ويعيد توليد التوقيع.
+يجب على العملاء حساب `timeOffsetMs = serverTimestampMs - localTimestampMs`، ثم استخدام `timestamp = nowMs + timeOffsetMs` للطلبات الموقعة لاحقا. إذا أعاد الخادم `Timestamp outside of tolerance window`، فعلى العميل إعادة مزامنة الوقت فورًا وإنشاء التوقيع من جديد.
+
+<span id="مثال-get-على-الإشارة" data-sixmm-anchor-target="get-signing-example" aria-hidden="true"></span>
 
 <span id="get-signing-example" data-sixmm-canonical-anchor="get-signing-example" aria-hidden="true"></span>
 
-## مثال GET على الإشارة
+## مثال على توقيع طلب GET
 
 الطلب الفعلي:
 
@@ -76,9 +80,11 @@ GET /v1/private/order/current?symbol=BTCUSDT&timestamp=1772710377808&signature=.
 symbol=BTCUSDT&timestamp=1772710377808
 ```
 
+<span id="مثال-post-على-الإشارة" data-sixmm-anchor-target="post-signing-example" aria-hidden="true"></span>
+
 <span id="post-signing-example" data-sixmm-canonical-anchor="post-signing-example" aria-hidden="true"></span>
 
-## مثال POST على الإشارة
+## مثال على توقيع طلب POST
 
 الطلب الفعلي:
 
@@ -162,11 +168,11 @@ print(signed_request("GET", "/v1/private/order/current", {"symbol": "BTCUSDT"}))
 ## أدلة أمنية ذات صلة
 
 - [توثيق](/ar/developer-api/authentication)
-- [API Key الإدارة] (/developer-api/api-key-management)
-- [أسرار وإشارة] (/sdk/security/secrets-signing)
-- [رموز الخطأ واستكشاف الأخطاء] (/developer-api/error-codes-and-troubleshooting)
+- [API Key الإدارة](/ar/developer-api/api-key-management)
+- [الأسرار والتوقيع](/ar/sdk/security/secrets-signing)
+- [رموز الخطأ واستكشاف الأخطاء](/ar/developer-api/error-codes-and-troubleshooting)
 {/* sixmm-localized-link-repair:start */}
-<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" aria-hidden="true"></span>
+<span id="localized-page-links" data-sixmm-canonical-anchor="localized-page-links" data-sixmm-related-locales="es-419 it fr zh-TW pt-BR pl pt-PT es-ES ar" data-sixmm-related-fallback="related-security-guides" aria-hidden="true"></span>
 
 ## صفحات ذات صلة
 

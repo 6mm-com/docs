@@ -213,7 +213,7 @@ SDK 异常分为两类：
 | 异常 | 场景 | 处理建议 |
 | --- | --- | --- |
 | `AgentApiException` | HTTP 非 2xx，或 agent 响应 `code != 0` | 读取 `getHttpStatus()`、`getCode()`、`getResponseBody()`，按业务失败处理 |
-| `AgentSdkException` | 网络、序列化、配置、签名计算异常 | 记录日志并按系统异常处理 |
+| `AgentSdkException` | 网络、序列化、配置、签名计算异常 | 记录固定的错误提示，不记录异常详情，按系统异常处理 |
 
 示例：
 
@@ -227,11 +227,11 @@ try {
     // 根据 resp.orderStatus 更新本地订单
 } catch (AgentApiException e) {
     // 业务失败或 HTTP 错误
-    log.warn("6mm agent api rejected request, httpStatus={}, code={}, body={}",
-            e.getHttpStatus(), e.getCode(), e.getResponseBody());
+    log.warn("6mm agent api rejected request, httpStatus={}, code={}",
+            e.getHttpStatus(), e.getCode());
 } catch (AgentSdkException e) {
     // SDK 本地错误或网络错误
-    log.error("6mm agent sdk request failed", e);
+    log.error("6mm agent sdk request failed");
 }
 ```
 
